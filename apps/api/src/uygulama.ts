@@ -8,6 +8,7 @@ import { yetkiYukle, type Yetki } from './yetki.js';
 import { organizasyonRotalari } from './rotalar/organizasyon.js';
 import { cariRotalari } from './rotalar/cari.js';
 import { stokRotalari } from './rotalar/stok.js';
+import { aktarimRotalari } from './rotalar/aktarim.js';
 
 export interface UygulamaAyarlari {
   sql: Sql;
@@ -29,7 +30,7 @@ declare module 'fastify' {
 export function uygulamaOlustur(ayar: UygulamaAyarlari): FastifyInstance {
   if (ayar.jwtGizli.length < 32) throw new Error('JWT gizli anahtarı en az 32 karakter olmalı');
   const anahtar = new TextEncoder().encode(ayar.jwtGizli);
-  const app = Fastify({ logger: false });
+  const app = Fastify({ logger: false, bodyLimit: 10 * 1024 * 1024 });
   const sahteOzet = bcrypt.hashSync('kullanici-yok', 10);
 
   app.setErrorHandler((hata, _istek, yanit) => {
@@ -115,5 +116,6 @@ export function uygulamaOlustur(ayar: UygulamaAyarlari): FastifyInstance {
   app.register(organizasyonRotalari);
   app.register(cariRotalari);
   app.register(stokRotalari);
+  app.register(aktarimRotalari);
   return app;
 }

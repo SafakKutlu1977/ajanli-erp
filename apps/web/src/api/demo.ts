@@ -3,6 +3,7 @@
  * (firma görünürlüğü, ortak ürünler, eksi stok engeli) uygular. Veriler bu
  * tarayıcıda saklanır; başka kimse görmez.
  */
+import { aktarimPlanla, cariSatiriDogrula, urunSatiriDogrula } from '@erp/ortak';
 import { ApiHatasi, type Api, type Ben, type Cari, type CariHareket, type Depo, type FirmaTuru, type StokHareket, type Sube, type Urun } from './tipler';
 
 interface Firma { id: string; unvan: string; tur: FirmaTuru }
@@ -280,6 +281,40 @@ export function demoApi(): Api & { sifirla(): void } {
       hareketYaz(firmaId, { ...ortak, depoId: g.hedefDepoId, yon: 1 });
       kaydet();
       return bekle({});
+    },
+    async aktar(firmaId, tur, g) {
+      izin(firmaId, tur === 'cari' ? 'cari.yaz' : 'stok.yaz');
+      if (g.satirlar.length > 5000) throw hata(400, 'gecersiz_girdi', 'Tek seferde en fazla 5000 satır aktarılabilir.');
+      if (tur === 'cari') {
+        const mevcut = new Set(d.cariler.filter((c) => c.firmaId === firmaId).map((c) => c.kod.toLocaleUpperCase('tr')));
+        const { gecerli, sonuc } = aktarimPlanla(g.satirlar, cariSatiriDogrula, mevcut);
+        if (!g.kaydet || !gecerli.length) return bekle({ ...sonuc, kaydedildi: false });
+        for (const { veri: v } of gecerli) {
+          const id = yeniId();
+          d.cariler.push({ id, firmaId, kod: v.kod, tur: v.tur, unvan: v.unvan, vergiNo: v.vergiNo ?? null, vergiDairesi: v.vergiDairesi ?? null,
+            telefon: v.telefon ?? null, eposta: v.eposta ?? null, adres: v.adres ?? null, riskLimiti: v.riskLimiti ?? null, aktif: true });
+          if (v.bakiye) d.cariHareketler.push({ id: yeniId(), cariId: id, tarih: gunOnce(0), belgeTuru: 'acilis', belgeNo: null,
+            aciklama: 'Aktarım açılış bakiyesi', borc: Math.max(v.bakiye, 0), alacak: Math.max(-v.bakiye, 0), zaman: Date.now() });
+        }
+        kaydet();
+        return bekle({ ...sonuc, kaydedildi: true });
+      }
+      const mevcut = new Set(d.urunler.filter((u) => u.ortak || u.sahipFirmaId === firmaId).map((u) => u.kod.toLocaleUpperCase('tr')));
+      const { gecerli, sonuc } = aktarimPlanla(g.satirlar, urunSatiriDogrula, mevcut);
+      if (!g.kaydet || !gecerli.length) return bekle({ ...sonuc, kaydedildi: false });
+      if (gecerli.some((x) => x.veri.miktar)) {
+        if (!g.depoId) throw hata(400, 'gecersiz_girdi', 'Açılış stoğu için bir depo seçilmeli.');
+        firmaDeposu(firmaId, g.depoId);
+      }
+      for (const { veri: v } of gecerli) {
+        const id = yeniId();
+        d.urunler.push({ id, kod: v.kod, ad: v.ad, barkod: v.barkod ?? null, birim: v.birim, kdvOrani: v.kdvOrani, kritikStok: v.kritikStok,
+          lotTakibi: false, sktTakibi: false, ortak: false, aktif: true, sahipFirmaId: firmaId });
+        if (v.miktar) hareketYaz(firmaId, { depoId: g.depoId!, urunId: id, tur: 'acilis', yon: 1, miktar: v.miktar,
+          birimMaliyet: v.birimMaliyet ?? null, lotNo: null, skt: null, belgeNo: null, aciklama: 'Aktarım açılış stoğu' });
+      }
+      kaydet();
+      return bekle({ ...sonuc, kaydedildi: true });
     },
   };
 }

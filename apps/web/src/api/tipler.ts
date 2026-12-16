@@ -58,6 +58,10 @@ export interface StokHareketGirdisi {
 }
 export interface TransferGirdisi { kaynakDepoId: string; hedefDepoId: string; urunId: string; miktar: number; aciklama?: string }
 
+import type { AktarimSonucu, AktarimTuru, HamSatir } from '@erp/ortak';
+export type { AktarimSonucu, AktarimTuru, HamSatir };
+export interface AktarimIstegi { satirlar: HamSatir[]; kaydet: boolean; depoId?: string; kaynak?: string }
+
 /** Arayüzün ihtiyaç duyduğu tüm sunucu işlemleri. Gerçek API ve demo aynı arayüzü uygular. */
 export interface Api {
   giris(eposta: string, parola: string): Promise<void>;
@@ -77,6 +81,7 @@ export interface Api {
   stokHareketleri(firmaId: string, f?: { depoId?: string; urunId?: string }): Promise<StokHareket[]>;
   stokHareketEkle(firmaId: string, g: StokHareketGirdisi): Promise<unknown>;
   transfer(firmaId: string, g: TransferGirdisi): Promise<unknown>;
+  aktar(firmaId: string, tur: AktarimTuru, g: AktarimIstegi): Promise<AktarimSonucu>;
 }
 
 export class ApiHatasi extends Error {

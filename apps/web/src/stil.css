@@ -95,3 +95,9 @@ dialog form{padding:22px;display:grid;gap:14px}
   .giris{grid-template-columns:minmax(0,1fr)}
 }
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--cizgi)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--soluk)}.stack td:empty{display:none}}
+.adim{display:grid;gap:14px}
+.adim h2{margin:0}
+.secenekler{display:flex;flex-wrap:wrap;gap:8px 24px}
+.secenekler input{width:20px;min-height:20px}
+.esleme{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:12px}
+input[type=file]{padding:8px}

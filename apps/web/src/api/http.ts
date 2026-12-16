@@ -46,5 +46,6 @@ export function httpApi(taban = ''): Api {
     stokHareketleri: (id, fl) => istek('GET', `${f(id)}/stok/hareketler${q({ ...fl })}`),
     stokHareketEkle: (id, g) => istek('POST', `${f(id)}/stok/hareketler`, g),
     transfer: (id, g) => istek('POST', `${f(id)}/stok/transfer`, g),
+    aktar: (id, tur, g) => istek('POST', `${f(id)}/aktarim/${tur}`, g),
   };
 }

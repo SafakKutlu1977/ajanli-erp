@@ -8,6 +8,7 @@ import { CariDetay, Cariler } from './sayfalar/Cariler';
 import { Urunler } from './sayfalar/Urunler';
 import { Depolar } from './sayfalar/Depolar';
 import { Stok } from './sayfalar/Stok';
+import { Aktarim } from './sayfalar/Aktarim';
 
 const MENU = [
   { rota: 'panel', ad: 'Özet', izin: '' },
@@ -15,6 +16,7 @@ const MENU = [
   { rota: 'urunler', ad: 'Ürünler', izin: 'stok.oku' },
   { rota: 'depolar', ad: 'Depolar', izin: 'stok.oku' },
   { rota: 'stok', ad: 'Stok', izin: 'stok.oku' },
+  { rota: 'aktarim', ad: 'Veri aktarımı', izin: 'cari.yaz|stok.yaz' },
 ];
 
 const hashOku = () => location.hash.slice(1) || 'panel';
@@ -63,6 +65,7 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
   else if (rota === 'urunler') sayfa = <Urunler />;
   else if (rota === 'depolar') sayfa = <Depolar />;
   else if (rota === 'stok') sayfa = <Stok key="stok" />;
+  else if (rota === 'aktarim') sayfa = <Aktarim />;
   else sayfa = <Panel />;
 
   return (
@@ -79,7 +82,7 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
             </select>
           )}
           <nav>
-            {MENU.filter((m) => !m.izin || baglam.izin(m.izin)).map((m) => (
+            {MENU.filter((m) => !m.izin || m.izin.split('|').some(baglam.izin)).map((m) => (
               <a key={m.rota} href={`#${m.rota}`} className={anaRota === m.rota ? 'aktif' : ''}>{m.ad}</a>
             ))}
           </nav>
