@@ -1,0 +1,108 @@
+import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
+import bcrypt from 'bcryptjs';
+import { SignJWT, jwtVerify } from 'jose';
+import { z, ZodError } from 'zod';
+import { baglamIleCalistir, type Sql } from '@erp/db';
+import { IsHatasi, yetkisiz } from './hata.js';
+import { yetkiYukle, type Yetki } from './yetki.js';
+import { organizasyonRotalari } from './rotalar/organizasyon.js';
+
+export interface UygulamaAyarlari {
+  sql: Sql;
+  jwtGizli: string;
+  /** Oturum süresi, ör. '8h'. */
+  oturumSuresi?: string;
+}
+
+declare module 'fastify' {
+  interface FastifyRequest {
+    yetki?: Yetki;
+  }
+  interface FastifyInstance {
+    /** İsteğin kullanıcısının yetki bağlamıyla RLS'li transaction açar. */
+    baglamla<T>(istek: FastifyRequest, fn: Parameters<typeof baglamIleCalistir<T>>[2]): Promise<T>;
+  }
+}
+
+export function uygulamaOlustur(ayar: UygulamaAyarlari): FastifyInstance {
+  if (ayar.jwtGizli.length < 32) throw new Error('JWT gizli anahtarı en az 32 karakter olmalı');
+  const anahtar = new TextEncoder().encode(ayar.jwtGizli);
+  const app = Fastify({ logger: false });
+  const sahteOzet = bcrypt.hashSync('kullanici-yok', 10);
+
+  app.setErrorHandler((hata, _istek, yanit) => {
+    if (hata instanceof IsHatasi) {
+      return yanit.status(hata.durum).send({ kod: hata.kod, mesaj: hata.message });
+    }
+    if (hata instanceof ZodError) {
+      return yanit.status(400).send({ kod: 'gecersiz_girdi', mesaj: 'Girdi geçersiz.', detay: hata.issues });
+    }
+    const pg = hata as { code?: string };
+    if (pg.code === '23505') {
+      return yanit.status(409).send({ kod: 'cakisma', mesaj: 'Bu kayıt zaten var.' });
+    }
+    if (pg.code === '42501') {
+      return yanit.status(403).send({ kod: 'yasak', mesaj: 'Bu işlem için yetkiniz yok.' });
+    }
+    app.log.error(hata);
+    return yanit.status(500).send({ kod: 'sunucu_hatasi', mesaj: 'Beklenmeyen bir hata oluştu.' });
+  });
+
+  app.decorate('baglamla', function <T>(istek: FastifyRequest, fn: Parameters<typeof baglamIleCalistir<T>>[2]) {
+    if (!istek.yetki) throw yetkisiz();
+    return baglamIleCalistir<T>(ayar.sql, istek.yetki, fn);
+  });
+
+  // Kimlik doğrulama: /saglik ve /auth/giris dışındaki her istek Bearer token ister.
+  app.addHook('onRequest', async (istek) => {
+    if (istek.url === '/saglik' || istek.url === '/auth/giris') return;
+    const baslik = istek.headers.authorization;
+    if (!baslik?.startsWith('Bearer ')) throw yetkisiz();
+    try {
+      const { payload } = await jwtVerify(baslik.slice(7), anahtar);
+      if (typeof payload.sub !== 'string' || typeof payload.ag !== 'string') throw yetkisiz();
+      istek.yetki = await yetkiYukle(ayar.sql, payload.ag, payload.sub);
+    } catch (e) {
+      if (e instanceof IsHatasi) throw e;
+      throw yetkisiz();
+    }
+  });
+
+  app.get('/saglik', async () => {
+    await ayar.sql`SELECT 1`;
+    return { durum: 'ok' };
+  });
+
+  const girisGirdisi = z.object({ eposta: z.string().email(), parola: z.string().min(1) });
+  app.post('/auth/giris', async (istek, yanit) => {
+    const { eposta, parola } = girisGirdisi.parse(istek.body);
+    const [k] = await ayar.sql<{ id: string; ag_id: string; ad_soyad: string; parola_ozeti: string; aktif: boolean }[]>`
+      SELECT * FROM erp.giris_bilgisi(${eposta})`;
+    // Kullanıcı yoksa da bcrypt çalıştırılır; yanıt süresi e-postanın varlığını ele vermesin.
+    const ozet = k?.parola_ozeti ?? sahteOzet;
+    const dogru = await bcrypt.compare(parola, ozet);
+    if (!k || !k.aktif || !dogru) {
+      return yanit.status(401).send({ kod: 'giris_hatali', mesaj: 'E-posta veya parola hatalı.' });
+    }
+    const token = await new SignJWT({ ag: k.ag_id })
+      .setProtectedHeader({ alg: 'HS256' })
+      .setSubject(k.id)
+      .setIssuedAt()
+      .setExpirationTime(ayar.oturumSuresi ?? '8h')
+      .sign(anahtar);
+    return { token, kullanici: { id: k.id, adSoyad: k.ad_soyad } };
+  });
+
+  app.get('/ben', async (istek) => {
+    const y = istek.yetki!;
+    return {
+      kullaniciId: y.kullaniciId,
+      agId: y.agId,
+      merkezYetkili: y.merkezYetkili,
+      firmalar: [...y.izinler].map(([firmaId, izinler]) => ({ firmaId, izinler: [...izinler] })),
+    };
+  });
+
+  app.register(organizasyonRotalari);
+  return app;
+}
