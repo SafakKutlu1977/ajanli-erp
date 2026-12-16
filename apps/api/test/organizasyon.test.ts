@@ -1,54 +1,20 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { randomBytes } from 'node:crypto';
-import { baglantiOlustur, migrationlariCalistir, ornekVeriYukle, type OrnekVeri, type Sql } from '@erp/db';
-import { uygulamaOlustur } from '../src/uygulama.js';
+import type { OrnekVeri, Sql } from '@erp/db';
+import { PAROLA, testOrtamiKur, type TestOrtami } from './kurulum.js';
 
-// Test için ayrı, geçici bir veritabanı açılır ve sonunda silinir.
-const ADMIN = process.env.TEST_DATABASE_ADMIN_URL ?? 'postgres://postgres@localhost:5433/postgres';
-const dbAdi = `erp_test_${randomBytes(4).toString('hex')}`;
-const PAROLA = 'Test-Parola-123';
-
-let kok: Sql;
+let o: TestOrtami;
+let app: TestOrtami['app'];
 let admin: Sql;
 let appSql: Sql;
 let veri: OrnekVeri;
-let app: ReturnType<typeof uygulamaOlustur>;
-
-const url = (u: string, db: string) => {
-  const x = new URL(u);
-  x.pathname = `/${db}`;
-  return x;
-};
-
-async function giris(eposta: string): Promise<string> {
-  const r = await app.inject({ method: 'POST', url: '/auth/giris', payload: { eposta, parola: PAROLA } });
-  expect(r.statusCode).toBe(200);
-  return r.json().token;
-}
-const istek = (token: string, method: 'GET' | 'POST', yol: string, payload?: object) =>
-  app.inject({ method, url: yol, payload, headers: { authorization: `Bearer ${token}` } });
+const giris = (e: string) => o.giris(e);
+const istek: TestOrtami['istek'] = (...a) => o.istek(...a);
 
 beforeAll(async () => {
-  kok = baglantiOlustur(ADMIN, 1);
-  await kok.unsafe(`CREATE DATABASE ${dbAdi}`);
-  admin = baglantiOlustur(url(ADMIN, dbAdi).toString(), 2);
-  await migrationlariCalistir(admin);
-  await admin.unsafe(`ALTER ROLE erp_app LOGIN PASSWORD 'erp_app_test'`);
-  veri = await ornekVeriYukle(admin, PAROLA);
-  const u = url(ADMIN, dbAdi);
-  u.username = 'erp_app';
-  u.password = 'erp_app_test';
-  appSql = baglantiOlustur(u.toString(), 5);
-  app = uygulamaOlustur({ sql: appSql, jwtGizli: 'test-gizli-anahtar-en-az-otuz-iki-karakter' });
+  o = await testOrtamiKur();
+  ({ app, admin, appSql, veri } = o);
 });
-
-afterAll(async () => {
-  await app?.close();
-  await appSql?.end();
-  await admin?.end();
-  await kok?.unsafe(`DROP DATABASE IF EXISTS ${dbAdi} WITH (FORCE)`);
-  await kok?.end();
-});
+afterAll(() => o?.kapat());
 
 describe('kimlik doğrulama', () => {
   it('token olmadan 401 döner', async () => {

@@ -1,4 +1,5 @@
 import type { IstekBaglami, Sql } from '@erp/db';
+import { bulunamadi, yasak, yetkisiz } from './hata.js';
 
 /** Bir isteğin kullanıcısı için hesaplanmış yetki bilgisi. */
 export interface Yetki extends IstekBaglami {
@@ -27,4 +28,15 @@ export async function yetkiYukle(sql: Sql, agId: string, kullaniciId: string): P
 export function izinVarMi(yetki: Yetki, firmaId: string, izin: string): boolean {
   const set = yetki.izinler.get(firmaId);
   return !!set && (set.has('*') || set.has(izin));
+}
+
+/**
+ * Firma kapsamlı bir uç için erişimi denetler. Kullanıcının hiç göremediği
+ * firma için 404 (varlığını ele vermemek için), izin eksikse 403 döner.
+ */
+export function firmaIzniGerekli(yetki: Yetki | undefined, firmaId: string, izin: string): Yetki {
+  if (!yetki) throw yetkisiz();
+  if (!yetki.izinler.has(firmaId)) throw bulunamadi('Firma');
+  if (!izinVarMi(yetki, firmaId, izin)) throw yasak();
+  return yetki;
 }

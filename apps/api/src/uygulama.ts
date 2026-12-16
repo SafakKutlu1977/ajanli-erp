@@ -6,6 +6,8 @@ import { baglamIleCalistir, type Sql } from '@erp/db';
 import { IsHatasi, yetkisiz } from './hata.js';
 import { yetkiYukle, type Yetki } from './yetki.js';
 import { organizasyonRotalari } from './rotalar/organizasyon.js';
+import { cariRotalari } from './rotalar/cari.js';
+import { stokRotalari } from './rotalar/stok.js';
 
 export interface UygulamaAyarlari {
   sql: Sql;
@@ -95,14 +97,23 @@ export function uygulamaOlustur(ayar: UygulamaAyarlari): FastifyInstance {
 
   app.get('/ben', async (istek) => {
     const y = istek.yetki!;
-    return {
-      kullaniciId: y.kullaniciId,
-      agId: y.agId,
-      merkezYetkili: y.merkezYetkili,
-      firmalar: [...y.izinler].map(([firmaId, izinler]) => ({ firmaId, izinler: [...izinler] })),
-    };
+    return app.baglamla(istek, async (tx) => {
+      const [k] = await tx`SELECT ad_soyad AS "adSoyad", eposta FROM erp.kullanici WHERE id = ${y.kullaniciId}`;
+      const firmalar = await tx<{ id: string; unvan: string; tur: string }[]>`
+        SELECT id, unvan, tur FROM erp.firma WHERE id = ANY(${y.firmaIdler}::uuid[]) ORDER BY tur, unvan`;
+      return {
+        kullaniciId: y.kullaniciId,
+        adSoyad: k?.adSoyad,
+        eposta: k?.eposta,
+        agId: y.agId,
+        merkezYetkili: y.merkezYetkili,
+        firmalar: firmalar.map((f) => ({ ...f, izinler: [...(y.izinler.get(f.id) ?? [])] })),
+      };
+    });
   });
 
   app.register(organizasyonRotalari);
+  app.register(cariRotalari);
+  app.register(stokRotalari);
   return app;
 }
