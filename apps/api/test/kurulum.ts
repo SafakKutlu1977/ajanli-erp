@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { expect } from 'vitest';
 import { baglantiOlustur, migrationlariCalistir, ornekVeriYukle, type OrnekVeri, type Sql } from '@erp/db';
-import { uygulamaOlustur } from '../src/uygulama.js';
+import { uygulamaOlustur, type UygulamaAyarlari } from '../src/uygulama.js';
 
 const ADMIN = process.env.TEST_DATABASE_ADMIN_URL ?? 'postgres://postgres@localhost:5433/postgres';
 export const PAROLA = 'Test-Parola-123';
@@ -17,7 +17,7 @@ export interface TestOrtami {
 }
 
 /** Geçici bir veritabanı açar, migration ve örnek veriyi yükler. */
-export async function testOrtamiKur(): Promise<TestOrtami> {
+export async function testOrtamiKur(ek: Partial<UygulamaAyarlari> = {}): Promise<TestOrtami> {
   const dbAdi = `erp_test_${randomBytes(4).toString('hex')}`;
   const url = (db: string) => { const x = new URL(ADMIN); x.pathname = `/${db}`; return x; };
   const kok = baglantiOlustur(ADMIN, 1);
@@ -30,7 +30,7 @@ export async function testOrtamiKur(): Promise<TestOrtami> {
   u.username = 'erp_app';
   u.password = 'erp_app_test';
   const appSql = baglantiOlustur(u.toString(), 5);
-  const app = uygulamaOlustur({ sql: appSql, jwtGizli: 'test-gizli-anahtar-en-az-otuz-iki-karakter' });
+  const app = uygulamaOlustur({ sql: appSql, jwtGizli: 'test-gizli-anahtar-en-az-otuz-iki-karakter', ...ek });
   return {
     app, admin, appSql, veri,
     async giris(eposta) {

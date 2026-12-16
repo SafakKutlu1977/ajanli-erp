@@ -3,8 +3,8 @@
  * (firma görünürlüğü, ortak ürünler, eksi stok engeli) uygular. Veriler bu
  * tarayıcıda saklanır; başka kimse görmez.
  */
-import { ETIKETLER, aktarimPlanla, cariSatiriDogrula, raporTanimiDenetle, raporuBellekteCalistir, urunSatiriDogrula, veriSeti, type RaporTanimi } from '@erp/ortak';
-import { ApiHatasi, type KayitliRapor, type Api, type Ben, type Cari, type CariHareket, type Depo, type FirmaTuru, type StokHareket, type Sube, type Urun } from './tipler';
+import { ETIKETLER, HAZIR_RAPORLAR, aktarimPlanla, cariSatiriDogrula, raporTanimiDenetle, raporuBellekteCalistir, urunSatiriDogrula, veriSeti, type RaporTanimi } from '@erp/ortak';
+import { ApiHatasi, type AjanAdimi, type AjanYaniti, type StokUyarisi, type KayitliRapor, type Api, type Ben, type Cari, type CariHareket, type Depo, type FirmaTuru, type StokHareket, type Sube, type Urun } from './tipler';
 
 interface Firma { id: string; unvan: string; tur: FirmaTuru }
 interface Kullanici { id: string; eposta: string; adSoyad: string; firmaId: string; izinler: string[] }
@@ -343,6 +343,47 @@ export function demoApi(): Api & { sifirla(): void } {
       if (!r) throw hata(404, 'bulunamadi', 'Rapor bulunamadı.');
       d.raporlar = d.raporlar!.filter((x) => x !== r); kaydet();
       await bekle(null);
+    },
+    /**
+     * Önizlemede model çağrılmaz: istek anahtar kelimelerle hazır raporlardan
+     * birine ya da kritik stok listesine eşlenir ve yanıt bunu açıkça söyler.
+     */
+    async ajanSor(mesaj) {
+      firmaIdler();
+      const m = mesaj.toLocaleLowerCase('tr');
+      const var_ = (...k: string[]) => k.some((x) => m.includes(x));
+      const hazir = (ad: string) => HAZIR_RAPORLAR.find((h) => h.ad === ad)!;
+      const adimlar: AjanAdimi[] = [];
+      let yanit: string;
+      let raporOnerisi: AjanYaniti['raporOnerisi'];
+      let stokUyarilari: StokUyarisi[] | undefined;
+      if (var_('kritik', 'azal', 'bit', 'sipariş', 'eksik')) {
+        stokUyarilari = raporKayitlari({ veriSeti: 'anlik_stok', satirlar: [], sutunlar: [], degerler: ['miktar'], filtreler: [], gorunum: 'tablo' })
+          .filter((k) => k.durum === 'Kritik')
+          .map((k) => ({ firma: k.firma, depo: k.depo, urunKodu: k.urunKodu, urun: k.urun, birim: k.birim, miktar: k.miktar,
+            kritikStok: d.urunler.find((u) => u.kod === k.urunKodu)!.kritikStok }) as StokUyarisi);
+        adimlar.push({ ajan: 'stok', tur: 'arac', ad: 'kritik_stoklar', ozet: `${stokUyarilari.length} kalem` });
+        yanit = stokUyarilari.length
+          ? `Kritik seviyede ${stokUyarilari.length} kalem var:\n${stokUyarilari.map((u) => `• ${u.urun} (${u.depo}): ${u.miktar} ${u.birim}, kritik seviye ${u.kritikStok}`).join('\n')}`
+          : 'Kritik seviyede ürün yok.';
+      } else {
+        const sec = var_('fire', 'zayi') ? 'Ürün bazında fire'
+          : var_('cari', 'bakiye', 'borç', 'alacak', 'müşteri', 'tedarikçi') ? 'Cari bakiyeleri'
+          : var_('günlük', 'tüketim', 'çıkış', 'trend') ? 'Günlük stok çıkışı'
+          : var_('firma', 'şube', 'franchise', 'karşılaştır') && merkezMi() ? 'Firmalara göre stok (merkez)'
+          : var_('stok', 'depo', 'ürün', 'rapor') ? 'Depo bazında anlık stok' : undefined;
+        if (sec) {
+          const h = hazir(sec);
+          raporOnerisi = { baslik: h.ad, aciklama: 'Önizlemede hazır şablonlardan seçildi.', tanim: h.tanim };
+          adimlar.push({ ajan: 'raporlama', tur: 'arac', ad: 'rapor_onerisi_sun', ozet: h.ad });
+          yanit = `"${h.ad}" raporunu hazırladım. Tasarımcıda açıp alanları sürükleyerek değiştirebilirsiniz.`;
+        } else {
+          yanit = 'Size raporlar hazırlayabilir, kritik stokları ve sipariş ihtiyacını söyleyebilirim. Örneğin "ürün bazında fire raporu" ya da "hangi ürünler kritik seviyede?" diye sorun.';
+        }
+      }
+      adimlar.push({ ajan: 'orkestrator', tur: 'yanit', ozet: yanit.slice(0, 200) });
+      await new Promise((r) => setTimeout(r, 500));
+      return bekle({ calismaId: yeniId(), yanit, raporOnerisi, stokUyarilari, adimlar, kullanim: { giris: 0, cikis: 0 }, onizleme: true });
     },
     async aktar(firmaId, tur, g) {
       izin(firmaId, tur === 'cari' ? 'cari.yaz' : 'stok.yaz');

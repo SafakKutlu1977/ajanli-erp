@@ -21,8 +21,22 @@ Mimari taslak: proje dokümanı "Ajanlı ERP mimari taslağı".
 - Depolar; giriş, çıkış, fire, sayım ve depolar arası transfer
 - Eksi stoğu engelleyen kilitleme, kritik stok olayı (`StokKritikSeviyede`)
 - Web arayüzü (React): giriş, özet, cariler, ürünler, depolar, stok
+- Excel/CSV'den cari ve ürün aktarımı (Logo, Mikro vb. dışa aktarımları; otomatik sütun eşleştirme, kayıtlı şablonlar)
+- Sürükle-bırak rapor tasarımcısı (pivot, çubuk/çizgi grafik, kayıtlı ve ağ genelinde paylaşılan raporlar)
+- İlk ajanlar: orkestratör, raporlama ajanı ve stok ajanı (aşağıya bakın)
 
-Faz 1'de kalanlar: veri aktarımı (Excel/Logo/Mikro), raf/lokasyon, sürükle-bırak rapor tasarımcısı, ilk ajanlar.
+Faz 1'de kalanlar: raf/lokasyon.
+
+## Ajanlar
+
+Asistan ekranındaki istek önce **orkestratöre** gelir; o işi uzman ajana devreder:
+
+- **Raporlama ajanı** Türkçe tarif edilen raporu rapor tasarımcısının tanımına çevirir, deneyip doğrular ve "Rapor tasarımcısında aç" önerisi üretir.
+- **Stok ajanı** kritik stokları, ürün bazında stok durumunu ve son günlerin tüketimini inceleyip sipariş önerisi verir.
+
+Ajanlar Claude (`claude-opus-5-5`) ile Messages API üzerinden, döngüsü API sunucusunda çalışan araç kullanımıyla çalışır. Her araç çağrısı isteyen kullanıcının yetkisiyle (RLS) kısa bir transaction içinde yürür; ajanlar serbest SQL yazamaz ve şimdilik hiçbir kaydı değiştiremez. Her çalışma, adımları ve harcanan token ile `erp.ajan_calisma` tablosuna yazılır. Güvenlik sınıflandırıcısının reddettiği istekler sunucu tarafında yedek modele yönlendirilir (`fallbacks: "default"`).
+
+Ajanların çalışması için API sunucusunda Claude kimlik bilgisi gerekir: geliştirme makinesinde `ant auth login`, sunucuda `ANTHROPIC_API_KEY` ortam değişkeni. Kimlik bilgisi yoksa `/ajan/sor` 503 döner; ERP'nin geri kalanı etkilenmez.
 
 ## Yapı
 

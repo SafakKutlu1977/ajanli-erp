@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react';
+import { AJAN_RAPOR_ANAHTARI } from './Asistan';
 import { HAZIR_RAPORLAR, VERI_SETLERI, pivotla, veriSeti, type Gorunum, type RaporSonucu, type RaporTanimi, type VeriSetiAdi } from '@erp/ortak';
 import type { KayitliRapor } from '../api/tipler';
 import { useBaglam } from '../baglam';
@@ -22,10 +23,21 @@ function deger(n: number | null | undefined, para?: boolean) {
   return para ? tl(n) : miktar(n);
 }
 
+function ajanOnerisiniAl(): { baslik: string; tanim: RaporTanimi } | undefined {
+  try {
+    const v = sessionStorage.getItem(AJAN_RAPOR_ANAHTARI);
+    sessionStorage.removeItem(AJAN_RAPOR_ANAHTARI);
+    const o = v ? JSON.parse(v) : undefined;
+    return o && veriSeti(o.tanim?.veriSeti) ? { baslik: o.baslik, tanim: { ...o.tanim, firmaIdler: undefined } } : undefined;
+  } catch { return undefined; }
+}
+
 export function Raporlar() {
   const { api, firmaId, ben } = useBaglam();
-  const [tanim, setTanim] = useState<RaporTanimi>(() => ({ ...HAZIR_RAPORLAR[0].tanim }));
-  const [ad, setAd] = useState(HAZIR_RAPORLAR[0].ad);
+  // Asistanın önerdiği rapor varsa onunla açılır.
+  const [oneri] = useState(ajanOnerisiniAl);
+  const [tanim, setTanim] = useState<RaporTanimi>(() => ({ ...bosTanim(), ...(oneri?.tanim ?? HAZIR_RAPORLAR[0].tanim) }));
+  const [ad, setAd] = useState(oneri?.baslik ?? HAZIR_RAPORLAR[0].ad);
   const [tumAg, setTumAg] = useState(false);
   const [sonuc, setSonuc] = useState<RaporSonucu>();
   const [hata, setHata] = useState<string>();

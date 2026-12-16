@@ -10,12 +10,16 @@ import { cariRotalari } from './rotalar/cari.js';
 import { stokRotalari } from './rotalar/stok.js';
 import { aktarimRotalari } from './rotalar/aktarim.js';
 import { raporRotalari } from './rotalar/rapor.js';
+import { ajanRotalari } from './rotalar/ajan.js';
+import { claudeIstemcisi, type MesajOlustur } from './ajan/cekirdek.js';
 
 export interface UygulamaAyarlari {
   sql: Sql;
   jwtGizli: string;
   /** Oturum süresi, ör. '8h'. */
   oturumSuresi?: string;
+  /** Ajanların modele istek attığı fonksiyon; verilmezse Claude istemcisi kullanılır. */
+  ajanModeli?: MesajOlustur;
 }
 
 declare module 'fastify' {
@@ -119,5 +123,6 @@ export function uygulamaOlustur(ayar: UygulamaAyarlari): FastifyInstance {
   app.register(stokRotalari);
   app.register(aktarimRotalari);
   app.register(raporRotalari);
+  app.register(ajanRotalari({ sql: ayar.sql, model: ayar.ajanModeli ?? claudeIstemcisi() }));
   return app;
 }

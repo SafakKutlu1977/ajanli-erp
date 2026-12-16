@@ -52,5 +52,6 @@ export function httpApi(taban = ''): Api {
     raporlar: () => istek('GET', '/raporlar'),
     raporKaydet: (g) => istek('POST', '/raporlar', g),
     raporSil: (id) => istek('DELETE', `/raporlar/${id}`),
+    ajanSor: (mesaj, ajan) => istek('POST', '/ajan/sor', { mesaj, ajan }),
   };
 }

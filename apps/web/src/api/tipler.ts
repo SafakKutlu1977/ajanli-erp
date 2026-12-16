@@ -61,6 +61,19 @@ export interface TransferGirdisi { kaynakDepoId: string; hedefDepoId: string; ur
 import type { AktarimSonucu, AktarimTuru, HamSatir, RaporSonucu, RaporTanimi } from '@erp/ortak';
 export type { AktarimSonucu, AktarimTuru, HamSatir, RaporSonucu, RaporTanimi };
 export interface KayitliRapor { id: string; ad: string; tanim: RaporTanimi; paylasim: 'kisisel' | 'ag'; benim: boolean; olusturanAdi?: string }
+export type AjanAdi = 'orkestrator' | 'raporlama' | 'stok';
+export interface AjanAdimi { ajan: string; tur: 'arac' | 'alt_ajan' | 'yanit'; ad?: string; ozet: string; hata?: boolean }
+export interface StokUyarisi { firma: string; depo: string; urunKodu: string; urun: string; birim: string; miktar: number; kritikStok: number }
+export interface AjanYaniti {
+  calismaId: string;
+  yanit: string;
+  raporOnerisi?: { baslik: string; aciklama: string; tanim: RaporTanimi };
+  stokUyarilari?: StokUyarisi[];
+  adimlar: AjanAdimi[];
+  kullanim: { giris: number; cikis: number };
+  /** Önizlemede gerçek ajan yerine basit anahtar kelime eşleştirmesi çalışır. */
+  onizleme?: boolean;
+}
 export interface AktarimIstegi { satirlar: HamSatir[]; kaydet: boolean; depoId?: string; kaynak?: string }
 
 /** Arayüzün ihtiyaç duyduğu tüm sunucu işlemleri. Gerçek API ve demo aynı arayüzü uygular. */
@@ -88,6 +101,7 @@ export interface Api {
   raporlar(): Promise<KayitliRapor[]>;
   raporKaydet(g: { ad: string; tanim: RaporTanimi; paylasim: 'kisisel' | 'ag' }): Promise<KayitliRapor>;
   raporSil(id: string): Promise<void>;
+  ajanSor(mesaj: string, ajan?: AjanAdi): Promise<AjanYaniti>;
 }
 
 export class ApiHatasi extends Error {

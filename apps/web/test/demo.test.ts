@@ -38,4 +38,13 @@ describe('demo API', () => {
     expect(c.bakiye).toBe(-14400);
     expect(c.hareketler[0].bakiye).toBe(-14400);
   });
+
+  it('önizleme asistanı açıkça işaretlenir, kritik stok ve rapor önerisi verir', async () => {
+    await api.giris('kadikoy@ornek.test', 'demo');
+    const k = await api.ajanSor('Hangi ürünler kritik seviyede?');
+    expect(k.onizleme).toBe(true);
+    expect(k.stokUyarilari!.every((u) => u.firma.startsWith('Kadıköy'))).toBe(true);
+    const r = await api.ajanSor('ürün bazında fire raporu');
+    expect(r.raporOnerisi!.tanim.veriSeti).toBe('stok_hareketleri');
+  });
 });

@@ -5,8 +5,9 @@ import {
 } from '@erp/ortak';
 import { IsHatasi, bulunamadi, yasak } from '../hata.js';
 import { izinVarMi, type Yetki } from '../yetki.js';
+import type { TxSql } from '@erp/db';
 
-const tanimSemasi: z.ZodType<RaporTanimi> = z.object({
+export const tanimSemasi: z.ZodType<RaporTanimi> = z.object({
   veriSeti: z.enum(['stok_hareketleri', 'anlik_stok', 'cari_hareketleri']),
   satirlar: z.array(z.string()).max(4),
   sutunlar: z.array(z.string()).max(2),
@@ -33,50 +34,56 @@ function kapsam(yetki: Yetki, t: RaporTanimi): string[] {
   return istenen;
 }
 
-export async function raporRotalari(app: FastifyInstance): Promise<void> {
-  app.post('/raporlar/calistir', async (istek): Promise<RaporSonucu> => {
-    const t = tanimSemasi.parse((istek.body as { tanim?: unknown })?.tanim);
-    const hata = raporTanimiDenetle(t);
-    if (hata) throw new IsHatasi(400, 'gecersiz_girdi', hata);
-    const firmalar = kapsam(istek.yetki!, t);
-    const vs = veriSeti(t.veriSeti)!;
-    const boyutlar = [...t.satirlar, ...t.sutunlar];
+/** Rapor tanımını kullanıcının RLS bağlamındaki bir transaction içinde çalıştırır. */
+export async function raporuCalistir(tx: TxSql, yetki: Yetki, girdi: unknown): Promise<RaporSonucu> {
+  const t = tanimSemasi.parse(girdi);
+  const hata = raporTanimiDenetle(t);
+  if (hata) throw new IsHatasi(400, 'gecersiz_girdi', hata);
+  const firmalar = kapsam(yetki, t);
+  const vs = veriSeti(t.veriSeti)!;
+  const boyutlar = [...t.satirlar, ...t.sutunlar];
+  const secim = [
+    ...boyutlar.map((b) => `${sutun(b)} AS "${b}"`),
+    ...t.degerler.map((o) => {
+      const x = vs.olculer.find((y) => y.ad === o)!;
+      return x.toplama === 'say' ? `count(*)::float8 AS "${o}"` : `coalesce(sum(${sutun(x.alan!)}), 0)::float8 AS "${o}"`;
+    }),
+  ].join(', ');
+  const grup = boyutlar.length ? tx.unsafe(`GROUP BY ${boyutlar.map(sutun).join(', ')}`) : tx``;
+  const filtre = t.filtreler.filter((f) => f.degerler.length)
+    .map((f) => tx`AND ${tx.unsafe(sutun(f.alan))} = ANY(${f.degerler})`);
+  const tarihVar = vs.boyutlar.some((b) => b.ad === 'gun');
+  const satirlar = await tx`
+    SELECT ${tx.unsafe(secim)} FROM ${tx.unsafe(GORUNUMLER[t.veriSeti])}
+    WHERE firma_id = ANY(${firmalar}::uuid[])
+      ${filtre.reduce((a, b) => tx`${a} ${b}`, tx``)}
+      ${tarihVar && t.tarihAraligi?.baslangic ? tx`AND gun >= ${t.tarihAraligi.baslangic}` : tx``}
+      ${tarihVar && t.tarihAraligi?.bitis ? tx`AND gun <= ${t.tarihAraligi.bitis}` : tx``}
+    ${grup}
+    LIMIT ${RAPOR_SATIR_SINIRI + 1}`;
+  const sirali = siralaRapor(t, satirlar.map((r) => ({ ...r })) as RaporSonucu['satirlar']);
+  return { alanlar: sonucAlanlari(t), satirlar: sirali.slice(0, RAPOR_SATIR_SINIRI), kesildi: sirali.length > RAPOR_SATIR_SINIRI };
+}
 
-    return app.baglamla(istek, async (tx) => {
-      const secim = [
-        ...boyutlar.map((b) => `${sutun(b)} AS "${b}"`),
-        ...t.degerler.map((o) => {
-          const x = vs.olculer.find((y) => y.ad === o)!;
-          return x.toplama === 'say' ? `count(*)::float8 AS "${o}"` : `coalesce(sum(${sutun(x.alan!)}), 0)::float8 AS "${o}"`;
-        }),
-      ].join(', ');
-      const grup = boyutlar.length ? tx.unsafe(`GROUP BY ${boyutlar.map(sutun).join(', ')}`) : tx``;
-      const filtre = t.filtreler.filter((f) => f.degerler.length)
-        .map((f) => tx`AND ${tx.unsafe(sutun(f.alan))} = ANY(${f.degerler})`);
-      const tarihVar = vs.boyutlar.some((b) => b.ad === 'gun');
-      const satirlar = await tx`
-        SELECT ${tx.unsafe(secim)} FROM ${tx.unsafe(GORUNUMLER[t.veriSeti])}
-        WHERE firma_id = ANY(${firmalar}::uuid[])
-          ${filtre.reduce((a, b) => tx`${a} ${b}`, tx``)}
-          ${tarihVar && t.tarihAraligi?.baslangic ? tx`AND gun >= ${t.tarihAraligi.baslangic}` : tx``}
-          ${tarihVar && t.tarihAraligi?.bitis ? tx`AND gun <= ${t.tarihAraligi.bitis}` : tx``}
-        ${grup}
-        LIMIT ${RAPOR_SATIR_SINIRI + 1}`;
-      const sirali = siralaRapor(t, satirlar.map((r) => ({ ...r })) as RaporSonucu['satirlar']);
-      return { alanlar: sonucAlanlari(t), satirlar: sirali.slice(0, RAPOR_SATIR_SINIRI), kesildi: sirali.length > RAPOR_SATIR_SINIRI };
-    });
-  });
+/** Bir boyutun kullanıcının görebildiği farklı değerleri (en çok 200). */
+export async function alanDegerleri(tx: TxSql, yetki: Yetki, tanim: RaporTanimi, alan: string): Promise<string[]> {
+  const vs = veriSeti(tanim.veriSeti)!;
+  if (!vs.boyutlar.some((b) => b.ad === alan)) throw new IsHatasi(400, 'gecersiz_girdi', 'Alan geçersiz.');
+  const firmalar = kapsam(yetki, tanim);
+  return (await tx`
+    SELECT DISTINCT ${tx.unsafe(sutun(alan))} AS d FROM ${tx.unsafe(GORUNUMLER[tanim.veriSeti])}
+    WHERE firma_id = ANY(${firmalar}::uuid[]) AND ${tx.unsafe(sutun(alan))} IS NOT NULL
+    ORDER BY 1 LIMIT 200`).map((r) => r.d as string);
+}
+
+export async function raporRotalari(app: FastifyInstance): Promise<void> {
+  app.post('/raporlar/calistir', (istek): Promise<RaporSonucu> =>
+    app.baglamla(istek, (tx) => raporuCalistir(tx, istek.yetki!, (istek.body as { tanim?: unknown })?.tanim)));
 
   /** Filtre seçenekleri için bir boyutun farklı değerleri. */
   app.post('/raporlar/alan-degerleri', async (istek) => {
     const g = z.object({ tanim: tanimSemasi, alan: z.string() }).parse(istek.body);
-    const vs = veriSeti(g.tanim.veriSeti)!;
-    if (!vs.boyutlar.some((b) => b.ad === g.alan)) throw new IsHatasi(400, 'gecersiz_girdi', 'Alan geçersiz.');
-    const firmalar = kapsam(istek.yetki!, g.tanim);
-    return app.baglamla(istek, async (tx) => (await tx`
-      SELECT DISTINCT ${tx.unsafe(sutun(g.alan))} AS d FROM ${tx.unsafe(GORUNUMLER[g.tanim.veriSeti])}
-      WHERE firma_id = ANY(${firmalar}::uuid[]) AND ${tx.unsafe(sutun(g.alan))} IS NOT NULL
-      ORDER BY 1 LIMIT 200`).map((r) => r.d as string));
+    return app.baglamla(istek, (tx) => alanDegerleri(tx, istek.yetki!, g.tanim, g.alan));
   });
 
   // ---------------------------------------------------------------- Kayıtlı raporlar
