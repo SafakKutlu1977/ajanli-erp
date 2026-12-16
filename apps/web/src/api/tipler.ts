@@ -1,0 +1,84 @@
+export type FirmaTuru = 'merkez' | 'franchise' | 'bagimsiz';
+export type CariTuru = 'musteri' | 'tedarikci' | 'her_ikisi';
+export type BelgeTuru = 'acilis' | 'fatura' | 'tahsilat' | 'odeme' | 'iade' | 'duzeltme';
+export type StokHareketTuru = 'acilis' | 'giris' | 'cikis' | 'sayim_fazlasi' | 'sayim_eksigi' | 'fire' | 'transfer';
+export type Birim = 'ADET' | 'KG' | 'GR' | 'LT' | 'ML' | 'PAKET' | 'KOLI' | 'PORSIYON';
+
+export interface Ben {
+  kullaniciId: string;
+  adSoyad: string;
+  eposta: string;
+  merkezYetkili: boolean;
+  firmalar: { id: string; unvan: string; tur: FirmaTuru; izinler: string[] }[];
+}
+
+export interface Cari {
+  id: string; kod: string; tur: CariTuru; unvan: string;
+  vergiNo: string | null; vergiDairesi: string | null; telefon: string | null;
+  eposta: string | null; adres: string | null; riskLimiti: number | null;
+  aktif: boolean; bakiye: number;
+}
+export interface CariHareket {
+  id: string; tarih: string; belgeTuru: BelgeTuru; belgeNo: string | null;
+  aciklama: string | null; borc: number; alacak: number; bakiye?: number;
+}
+export type CariDetay = Cari & { hareketler: CariHareket[] };
+
+export interface Urun {
+  id: string; kod: string; ad: string; barkod: string | null; birim: Birim;
+  kdvOrani: number; kritikStok: number; lotTakibi: boolean; sktTakibi: boolean;
+  ortak: boolean; aktif: boolean; sahipFirmaId: string; toplamStok: number;
+}
+export interface Depo { id: string; kod: string; ad: string; aktif: boolean; subeId: string | null; subeAdi?: string | null; urunSayisi: number }
+export interface Sube { id: string; kod: string; ad: string }
+
+export interface StokBakiye {
+  depoId: string; depoAdi: string; urunId: string; urunKodu: string; urunAdi: string;
+  birim: Birim; miktar: number; kritikStok: number; kritik: boolean;
+}
+export interface StokHareket {
+  id: string; tarih: string; tur: StokHareketTuru; yon: 1 | -1; miktar: number;
+  birimMaliyet: number | null; lotNo: string | null; skt: string | null; belgeNo: string | null;
+  aciklama: string | null; depoId: string; depoAdi: string; urunId: string; urunAdi: string; birim: Birim;
+}
+
+export interface CariGirdisi {
+  kod: string; tur: CariTuru; unvan: string; vergiNo?: string; vergiDairesi?: string;
+  telefon?: string; eposta?: string; adres?: string; riskLimiti?: number;
+}
+export interface CariHareketGirdisi { tarih?: string; belgeTuru: BelgeTuru; belgeNo?: string; aciklama?: string; borc: number; alacak: number }
+export interface UrunGirdisi {
+  kod: string; ad: string; barkod?: string; birim: Birim; kdvOrani: number;
+  kritikStok: number; lotTakibi: boolean; sktTakibi: boolean; ortak: boolean;
+}
+export interface DepoGirdisi { kod: string; ad: string; subeId?: string }
+export interface StokHareketGirdisi {
+  depoId: string; urunId: string; tur: Exclude<StokHareketTuru, 'transfer'>; miktar: number;
+  birimMaliyet?: number; lotNo?: string; skt?: string; belgeNo?: string; aciklama?: string;
+}
+export interface TransferGirdisi { kaynakDepoId: string; hedefDepoId: string; urunId: string; miktar: number; aciklama?: string }
+
+/** Arayüzün ihtiyaç duyduğu tüm sunucu işlemleri. Gerçek API ve demo aynı arayüzü uygular. */
+export interface Api {
+  giris(eposta: string, parola: string): Promise<void>;
+  cikis(): void;
+  oturumVar(): boolean;
+  ben(): Promise<Ben>;
+  cariler(firmaId: string, ara?: string): Promise<Cari[]>;
+  cari(firmaId: string, cariId: string): Promise<CariDetay>;
+  cariEkle(firmaId: string, g: CariGirdisi): Promise<Cari>;
+  cariHareketEkle(firmaId: string, cariId: string, g: CariHareketGirdisi): Promise<CariHareket>;
+  urunler(firmaId: string): Promise<Urun[]>;
+  urunEkle(firmaId: string, g: UrunGirdisi): Promise<Urun>;
+  depolar(firmaId: string): Promise<Depo[]>;
+  depoEkle(firmaId: string, g: DepoGirdisi): Promise<Depo>;
+  subeler(firmaId: string): Promise<Sube[]>;
+  stok(firmaId: string, depoId?: string): Promise<StokBakiye[]>;
+  stokHareketleri(firmaId: string, f?: { depoId?: string; urunId?: string }): Promise<StokHareket[]>;
+  stokHareketEkle(firmaId: string, g: StokHareketGirdisi): Promise<unknown>;
+  transfer(firmaId: string, g: TransferGirdisi): Promise<unknown>;
+}
+
+export class ApiHatasi extends Error {
+  constructor(public durum: number, public kod: string, mesaj: string) { super(mesaj); }
+}

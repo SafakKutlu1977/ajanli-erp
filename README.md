@@ -14,12 +14,21 @@ Mimari taslak: proje dokümanı "Ajanlı ERP mimari taslağı".
 - REST API (Fastify): giriş, firmalar, şubeler
 - Entegrasyon testleri (gerçek PostgreSQL üzerinde)
 
-Sıradaki: Faz 1 — Cari, Stok, Depo, veri aktarımı ve rapor tasarımcısı.
+**Faz 1 (devam ediyor)** — tamamlananlar:
+
+- Cari kartlar ve cari hareketler, yürüyen bakiye ve risk limiti
+- Merkezin tüm ağla paylaştığı ortak ürünler ve firmaya özel ürünler
+- Depolar; giriş, çıkış, fire, sayım ve depolar arası transfer
+- Eksi stoğu engelleyen kilitleme, kritik stok olayı (`StokKritikSeviyede`)
+- Web arayüzü (React): giriş, özet, cariler, ürünler, depolar, stok
+
+Faz 1'de kalanlar: veri aktarımı (Excel/Logo/Mikro), raf/lokasyon, sürükle-bırak rapor tasarımcısı, ilk ajanlar.
 
 ## Yapı
 
 ```
 apps/api        REST API (Fastify + zod + JWT)
+apps/web        Web arayüzü (React + Vite)
 packages/db     Migration'lar, veritabanı bağlantısı, RLS bağlamı, örnek veri
 ```
 
@@ -35,8 +44,15 @@ pnpm build
 set -a; source .env; set +a
 pnpm db:migrate
 pnpm db:seed          # örnek franchise ağı ve kullanıcılar
-pnpm dev              # http://localhost:3000
+pnpm dev              # API: http://localhost:3000
+pnpm --filter @erp/web dev   # Arayüz: http://localhost:5173 (API'ye proxy ile bağlanır)
 ```
+
+### Sunucusuz önizleme
+
+`pnpm --filter @erp/web build:demo` komutu, API yerine tarayıcıda çalışan örnek
+veriyle tek dosyalık bir önizleme üretir (`apps/web/dist-demo/index.html`).
+Önizlemede parola `demo`'dur; kayıtlar yalnızca o tarayıcıda tutulur.
 
 Örnek kullanıcılar (parola `Gelistirme123!`):
 

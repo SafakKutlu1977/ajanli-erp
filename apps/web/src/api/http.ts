@@ -1,0 +1,50 @@
+import { ApiHatasi, type Api } from './tipler';
+
+const ANAHTAR = 'erp.token';
+const oku = () => { try { return localStorage.getItem(ANAHTAR); } catch { return null; } };
+const yaz = (t: string | null) => { try { t ? localStorage.setItem(ANAHTAR, t) : localStorage.removeItem(ANAHTAR); } catch { /* yok say */ } };
+
+/** Sunucudaki REST API'ye bağlanan istemci. */
+export function httpApi(taban = ''): Api {
+  let token = oku();
+  async function istek<T>(method: string, yol: string, govde?: unknown): Promise<T> {
+    const r = await fetch(taban + yol, {
+      method,
+      headers: { ...(govde ? { 'content-type': 'application/json' } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) },
+      body: govde ? JSON.stringify(govde) : undefined,
+    });
+    const veri = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      if (r.status === 401 && yol !== '/auth/giris') { token = null; yaz(null); }
+      throw new ApiHatasi(r.status, veri.kod ?? 'hata', veri.mesaj ?? 'İstek başarısız oldu.');
+    }
+    return veri as T;
+  }
+  const q = (o: Record<string, string | undefined>) => {
+    const p = new URLSearchParams(Object.entries(o).filter((e): e is [string, string] => !!e[1]));
+    return p.size ? `?${p}` : '';
+  };
+  const f = (id: string) => `/firmalar/${id}`;
+  return {
+    async giris(eposta, parola) {
+      const r = await istek<{ token: string }>('POST', '/auth/giris', { eposta, parola });
+      token = r.token; yaz(token);
+    },
+    cikis() { token = null; yaz(null); },
+    oturumVar: () => !!token,
+    ben: () => istek('GET', '/ben'),
+    cariler: (id, ara) => istek('GET', `${f(id)}/cariler${q({ ara })}`),
+    cari: (id, cariId) => istek('GET', `${f(id)}/cariler/${cariId}`),
+    cariEkle: (id, g) => istek('POST', `${f(id)}/cariler`, g),
+    cariHareketEkle: (id, cariId, g) => istek('POST', `${f(id)}/cariler/${cariId}/hareketler`, g),
+    urunler: (id) => istek('GET', `${f(id)}/urunler`),
+    urunEkle: (id, g) => istek('POST', `${f(id)}/urunler`, g),
+    depolar: (id) => istek('GET', `${f(id)}/depolar`),
+    depoEkle: (id, g) => istek('POST', `${f(id)}/depolar`, g),
+    subeler: (id) => istek('GET', `${f(id)}/subeler`),
+    stok: (id, depoId) => istek('GET', `${f(id)}/stok${q({ depoId })}`),
+    stokHareketleri: (id, fl) => istek('GET', `${f(id)}/stok/hareketler${q({ ...fl })}`),
+    stokHareketEkle: (id, g) => istek('POST', `${f(id)}/stok/hareketler`, g),
+    transfer: (id, g) => istek('POST', `${f(id)}/stok/transfer`, g),
+  };
+}
