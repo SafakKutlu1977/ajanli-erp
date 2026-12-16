@@ -58,8 +58,9 @@ export interface StokHareketGirdisi {
 }
 export interface TransferGirdisi { kaynakDepoId: string; hedefDepoId: string; urunId: string; miktar: number; aciklama?: string }
 
-import type { AktarimSonucu, AktarimTuru, HamSatir } from '@erp/ortak';
-export type { AktarimSonucu, AktarimTuru, HamSatir };
+import type { AktarimSonucu, AktarimTuru, HamSatir, RaporSonucu, RaporTanimi } from '@erp/ortak';
+export type { AktarimSonucu, AktarimTuru, HamSatir, RaporSonucu, RaporTanimi };
+export interface KayitliRapor { id: string; ad: string; tanim: RaporTanimi; paylasim: 'kisisel' | 'ag'; benim: boolean; olusturanAdi?: string }
 export interface AktarimIstegi { satirlar: HamSatir[]; kaydet: boolean; depoId?: string; kaynak?: string }
 
 /** Arayüzün ihtiyaç duyduğu tüm sunucu işlemleri. Gerçek API ve demo aynı arayüzü uygular. */
@@ -82,6 +83,11 @@ export interface Api {
   stokHareketEkle(firmaId: string, g: StokHareketGirdisi): Promise<unknown>;
   transfer(firmaId: string, g: TransferGirdisi): Promise<unknown>;
   aktar(firmaId: string, tur: AktarimTuru, g: AktarimIstegi): Promise<AktarimSonucu>;
+  raporCalistir(tanim: RaporTanimi): Promise<RaporSonucu>;
+  alanDegerleri(tanim: RaporTanimi, alan: string): Promise<string[]>;
+  raporlar(): Promise<KayitliRapor[]>;
+  raporKaydet(g: { ad: string; tanim: RaporTanimi; paylasim: 'kisisel' | 'ag' }): Promise<KayitliRapor>;
+  raporSil(id: string): Promise<void>;
 }
 
 export class ApiHatasi extends Error {

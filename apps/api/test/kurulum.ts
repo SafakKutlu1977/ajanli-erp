@@ -12,7 +12,7 @@ export interface TestOrtami {
   appSql: Sql;
   veri: OrnekVeri;
   giris(eposta: string): Promise<string>;
-  istek(token: string, method: 'GET' | 'POST', yol: string, payload?: object): ReturnType<ReturnType<typeof uygulamaOlustur>['inject']>;
+  istek(token: string, method: 'GET' | 'POST' | 'DELETE', yol: string, payload?: object): ReturnType<ReturnType<typeof uygulamaOlustur>['inject']>;
   kapat(): Promise<void>;
 }
 

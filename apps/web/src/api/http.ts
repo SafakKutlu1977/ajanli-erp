@@ -13,7 +13,7 @@ export function httpApi(taban = ''): Api {
       headers: { ...(govde ? { 'content-type': 'application/json' } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) },
       body: govde ? JSON.stringify(govde) : undefined,
     });
-    const veri = await r.json().catch(() => ({}));
+    const veri = r.status === 204 ? {} : await r.json().catch(() => ({}));
     if (!r.ok) {
       if (r.status === 401 && yol !== '/auth/giris') { token = null; yaz(null); }
       throw new ApiHatasi(r.status, veri.kod ?? 'hata', veri.mesaj ?? 'İstek başarısız oldu.');
@@ -47,5 +47,10 @@ export function httpApi(taban = ''): Api {
     stokHareketEkle: (id, g) => istek('POST', `${f(id)}/stok/hareketler`, g),
     transfer: (id, g) => istek('POST', `${f(id)}/stok/transfer`, g),
     aktar: (id, tur, g) => istek('POST', `${f(id)}/aktarim/${tur}`, g),
+    raporCalistir: (tanim) => istek('POST', '/raporlar/calistir', { tanim }),
+    alanDegerleri: (tanim, alan) => istek('POST', '/raporlar/alan-degerleri', { tanim, alan }),
+    raporlar: () => istek('GET', '/raporlar'),
+    raporKaydet: (g) => istek('POST', '/raporlar', g),
+    raporSil: (id) => istek('DELETE', `/raporlar/${id}`),
   };
 }

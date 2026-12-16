@@ -3,8 +3,8 @@
  * (firma görünürlüğü, ortak ürünler, eksi stok engeli) uygular. Veriler bu
  * tarayıcıda saklanır; başka kimse görmez.
  */
-import { aktarimPlanla, cariSatiriDogrula, urunSatiriDogrula } from '@erp/ortak';
-import { ApiHatasi, type Api, type Ben, type Cari, type CariHareket, type Depo, type FirmaTuru, type StokHareket, type Sube, type Urun } from './tipler';
+import { ETIKETLER, aktarimPlanla, cariSatiriDogrula, raporTanimiDenetle, raporuBellekteCalistir, urunSatiriDogrula, veriSeti, type RaporTanimi } from '@erp/ortak';
+import { ApiHatasi, type KayitliRapor, type Api, type Ben, type Cari, type CariHareket, type Depo, type FirmaTuru, type StokHareket, type Sube, type Urun } from './tipler';
 
 interface Firma { id: string; unvan: string; tur: FirmaTuru }
 interface Kullanici { id: string; eposta: string; adSoyad: string; firmaId: string; izinler: string[] }
@@ -18,6 +18,7 @@ interface Durum {
   cariler: (Omit<Cari, 'bakiye'> & { firmaId: string })[];
   cariHareketler: (CariHareket & { cariId: string; zaman: number })[];
   sayac: number;
+  raporlar?: (KayitliRapor & { olusturan: string })[];
 }
 
 export const DEMO_PAROLA = 'demo';
@@ -148,6 +149,38 @@ export function demoApi(): Api & { sifirla(): void } {
     const tarih = `${gunOnce(0)}T${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}:00`;
     d.hareketler.push({ ...h, id: yeniId(), firmaId, tarih });
     return once + h.yon * h.miktar;
+  };
+  /** Rapor motoru için veri setinin düz kayıtları; yalnızca kullanıcının görebildiği firmalar. */
+  const raporKayitlari = (t: RaporTanimi): Record<string, unknown>[] => {
+    const vs = veriSeti(t.veriSeti)!;
+    const izinli = firmaIdler().filter((f) => oturum!.izinler.includes('*') || oturum!.izinler.includes(vs.izin));
+    const kapsam = t.firmaIdler?.length ? t.firmaIdler.filter((f) => izinli.includes(f)) : izinli;
+    if (!kapsam.length) throw hata(403, 'yasak', 'Bu işlem için yetkiniz yok.');
+    const unvan = (id: string) => d.firmalar.find((f) => f.id === id)!.unvan;
+    const urun = (id: string) => d.urunler.find((u) => u.id === id)!;
+    const depo = (id: string) => d.depolar.find((x) => x.id === id)!;
+    if (t.veriSeti === 'stok_hareketleri') {
+      return d.hareketler.filter((h) => kapsam.includes(h.firmaId)).map((h) => {
+        const u = urun(h.urunId);
+        return { firma: unvan(h.firmaId), depo: depo(h.depoId).ad, urun: u.ad, urunKodu: u.kod, tur: ETIKETLER.tur[h.tur],
+          yon: h.yon === 1 ? 'Giriş' : 'Çıkış', birim: u.birim, gun: h.tarih.slice(0, 10), ay: h.tarih.slice(0, 7),
+          netMiktar: h.yon * h.miktar, giris: h.yon === 1 ? h.miktar : 0, cikis: h.yon === -1 ? h.miktar : 0,
+          fire: h.tur === 'fire' ? h.miktar : 0, girisTutari: h.yon === 1 ? h.miktar * (h.birimMaliyet ?? 0) : 0 };
+      });
+    }
+    if (t.veriSeti === 'anlik_stok') {
+      return d.depolar.filter((x) => kapsam.includes(x.firmaId)).flatMap((x) => d.urunler.map((u) => {
+        const miktar = bakiye(x.id, u.id);
+        return miktar === 0 ? null : { firma: unvan(x.firmaId), depo: x.ad, urun: u.ad, urunKodu: u.kod, birim: u.birim,
+          durum: u.kritikStok > 0 && miktar <= u.kritikStok ? 'Kritik' : 'Normal', miktar };
+      }).filter((k) => k !== null));
+    }
+    return d.cariHareketler.flatMap((h) => {
+      const c = d.cariler.find((x) => x.id === h.cariId)!;
+      if (!kapsam.includes(c.firmaId)) return [];
+      return [{ firma: unvan(c.firmaId), cari: c.unvan, cariKodu: c.kod, cariTuru: ETIKETLER.cariTuru[c.tur],
+        belgeTuru: ETIKETLER.belgeTuru[h.belgeTuru], gun: h.tarih, ay: h.tarih.slice(0, 7), borc: h.borc, alacak: h.alacak, bakiye: h.borc - h.alacak }];
+    });
   };
   const cariGorunum = (c: Durum['cariler'][number]): Cari => {
     const { firmaId: _f, ...r } = c;
@@ -281,6 +314,35 @@ export function demoApi(): Api & { sifirla(): void } {
       hareketYaz(firmaId, { ...ortak, depoId: g.hedefDepoId, yon: 1 });
       kaydet();
       return bekle({});
+    },
+    async raporCalistir(t) {
+      const h = raporTanimiDenetle(t);
+      if (h) throw hata(400, 'gecersiz_girdi', h);
+      return bekle(raporuBellekteCalistir(t, raporKayitlari(t)));
+    },
+    async alanDegerleri(t, alan) {
+      const kayitlar = raporKayitlari(t);
+      return bekle([...new Set(kayitlar.map((k) => k[alan]).filter((v) => v != null).map(String))].sort((a, b) => a.localeCompare(b, 'tr')).slice(0, 200));
+    },
+    async raporlar() {
+      firmaIdler();
+      return bekle((d.raporlar ?? []).filter((r) => r.olusturan === oturum!.id || r.paylasim === 'ag')
+        .map(({ olusturan, ...r }) => ({ ...r, benim: olusturan === oturum!.id })).sort((a, b) => a.ad.localeCompare(b.ad, 'tr')));
+    },
+    async raporKaydet(g) {
+      firmaIdler();
+      if (g.paylasim === 'ag' && !merkezMi()) throw hata(403, 'yasak', 'Ağ geneline yalnızca merkez paylaşabilir.');
+      const { firmaIdler: _f, ...tanim } = g.tanim;
+      const r = { id: yeniId(), ad: g.ad, tanim: tanim as RaporTanimi, paylasim: g.paylasim, benim: true, olusturan: oturum!.id, olusturanAdi: oturum!.adSoyad };
+      d.raporlar = [...(d.raporlar ?? []), r]; kaydet();
+      const { olusturan: _o, ...don } = r;
+      return bekle(don);
+    },
+    async raporSil(id) {
+      const r = d.raporlar?.find((x) => x.id === id && x.olusturan === oturum?.id);
+      if (!r) throw hata(404, 'bulunamadi', 'Rapor bulunamadı.');
+      d.raporlar = d.raporlar!.filter((x) => x !== r); kaydet();
+      await bekle(null);
     },
     async aktar(firmaId, tur, g) {
       izin(firmaId, tur === 'cari' ? 'cari.yaz' : 'stok.yaz');

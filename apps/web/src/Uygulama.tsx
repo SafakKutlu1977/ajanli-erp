@@ -9,6 +9,7 @@ import { Urunler } from './sayfalar/Urunler';
 import { Depolar } from './sayfalar/Depolar';
 import { Stok } from './sayfalar/Stok';
 import { Aktarim } from './sayfalar/Aktarim';
+import { Raporlar } from './sayfalar/Raporlar';
 
 const MENU = [
   { rota: 'panel', ad: 'Özet', izin: '' },
@@ -16,6 +17,7 @@ const MENU = [
   { rota: 'urunler', ad: 'Ürünler', izin: 'stok.oku' },
   { rota: 'depolar', ad: 'Depolar', izin: 'stok.oku' },
   { rota: 'stok', ad: 'Stok', izin: 'stok.oku' },
+  { rota: 'raporlar', ad: 'Raporlar', izin: 'cari.oku|stok.oku' },
   { rota: 'aktarim', ad: 'Veri aktarımı', izin: 'cari.yaz|stok.yaz' },
 ];
 
@@ -66,6 +68,7 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
   else if (rota === 'depolar') sayfa = <Depolar />;
   else if (rota === 'stok') sayfa = <Stok key="stok" />;
   else if (rota === 'aktarim') sayfa = <Aktarim />;
+  else if (rota === 'raporlar') sayfa = <Raporlar />;
   else sayfa = <Panel />;
 
   return (

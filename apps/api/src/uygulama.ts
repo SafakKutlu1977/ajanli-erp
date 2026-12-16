@@ -9,6 +9,7 @@ import { organizasyonRotalari } from './rotalar/organizasyon.js';
 import { cariRotalari } from './rotalar/cari.js';
 import { stokRotalari } from './rotalar/stok.js';
 import { aktarimRotalari } from './rotalar/aktarim.js';
+import { raporRotalari } from './rotalar/rapor.js';
 
 export interface UygulamaAyarlari {
   sql: Sql;
@@ -117,5 +118,6 @@ export function uygulamaOlustur(ayar: UygulamaAyarlari): FastifyInstance {
   app.register(cariRotalari);
   app.register(stokRotalari);
   app.register(aktarimRotalari);
+  app.register(raporRotalari);
   return app;
 }
