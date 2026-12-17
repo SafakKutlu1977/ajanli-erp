@@ -33,6 +33,7 @@ Faz 1'de kalanlar: raf/lokasyon bazında stok (şu an raf bilgisi kartta tutuluy
 
 **Faz 2 (devam ediyor)** — tamamlananlar:
 
+- Satış teklifleri: taslak → müşteriye e-postayla gönderildi → onaylandı (aynı satır ve fiyatlarla onaylı satış siparişi açılır) / reddedildi (nedeniyle) / iptal. Numara TKL-YYYY-NNNNN; geçerlilik tarihi geçen teklif listede işaretlenir. Teklifler ekranında açık tutar, bu ay siparişe dönen tutar ve kazanma oranı; detayda düzenleme, yazdırma ve gönderim geçmişi
 - Satış ve satınalma siparişleri: taslak → onay → kısmi/tam teslim → tamamlandı, iptal
 - Satış sevkiyatı stoktan düşer (`sevk`), satınalma mal kabulü stoğa ekler (`kabul`, iskontolu maliyetle); eksi stok engeli geçerlidir
 - Firma ve tür başına sıralı belge numarası (SS-2026-00001, SA-2026-00001)
@@ -63,6 +64,13 @@ Fatura ayarları (Faturalar → Ayarlar) firma başına tutulur: fatura ön eki 
 - Entegratör çağrısı veritabanı transaction'ı dışında yapılır; durum akışı: kesildi → gönderiliyor → gönderildi / kabul / red / hata.
 - **Doğrulanması gerekenler:** EDM ve İzibiz SOAP işlem adları ve adresleri resmi dokümana göre varsayıldı; canlıya almadan önce firmanın entegratör test hesabıyla denenmeli. Adresler `IZIBIZ_OTURUM_URL`, `IZIBIZ_FATURA_URL`, `EDM_URL` ile değiştirilebilir. Üretilen XML henüz GİB XSD/şematron ile doğrulanmadı.
 - **e-İrsaliye:** İzibiz için `EIrsaliyeWS` adresi ve `SendDespatchAdvice` / `GetDespatchAdviceStatus` işlemleri varsayıldı (`IZIBIZ_IRSALIYE_URL`, `EDM_IRSALIYE_URL` ile değiştirilebilir). Bunlar da test hesabıyla doğrulanmalı.
+
+## Teklif e-postası
+
+Teklif, carinin kayıtlı e-posta adresine (gönderirken değiştirilebilir, CC eklenebilir) HTML ve düz metin olarak gider; müşteri "Yanıtla" dediğinde gönderen kullanıcıya ulaşır. Sunucuda SMTP ayarı gerekir:
+
+- `SMTP_HOST`, `SMTP_PORT` (varsayılan 587; 465 ise SSL), `SMTP_KULLANICI`, `SMTP_PAROLA`, `SMTP_GONDEREN` (ör. `teklif@firmaniz.com`)
+- SMTP tanımlı değilse gönder düğmesi anlaşılır bir hata verir; teklifin durumu değişmez. Önizleme sürümünde e-posta gerçekten gitmez, yalnızca gönderim kaydı tutulur.
 
 ## Ajanlar
 

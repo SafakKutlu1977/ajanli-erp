@@ -881,3 +881,32 @@ small.soluk,.soluk small{color:var(--soluk);font-weight:400}
 @keyframes tan-halka{50%{transform:scale(1.25)}}
 @keyframes tan-kay{from{transform:rotate(-1.5deg)}to{transform:rotate(1.5deg)}}
 @media(prefers-reduced-motion:reduce){.tan-sahne .tan-yazan,.tan-sahne.isaret .tan-halka,.yuruyor .tan-sahne{animation:none}}
+
+/* Satış teklifleri */
+.etiket.durum.kirmizi{background:var(--vurgu-acik);color:var(--vurgu)}
+.teklif-arac{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin:4px 0 12px}
+.ara-kutu{display:flex;align-items:center;gap:8px;flex:1 1 260px;max-width:380px;border:1.5px solid var(--cizgi);border-radius:10px;background:var(--panel);padding:0 10px;color:var(--soluk)}
+.ara-kutu:focus-within{border-color:var(--vurgu);box-shadow:0 0 0 4px var(--vurgu-acik)}
+.ara-kutu input{border:0;padding:8px 0;box-shadow:none!important;background:transparent}
+.suresi-doldu{color:var(--vurgu);font-weight:600}
+.teklif-akis{grid-template-columns:repeat(3,minmax(0,1fr))}
+.teklif-akis.red li.simdi,.teklif-akis.red li:last-child.gecti{outline:2px solid var(--vurgu)}
+.teklif-akis.red li:last-child span{background:var(--vurgu-acik);color:var(--vurgu)}
+.bilgi-kutu,.uyari-kutu{display:flex;align-items:center;gap:10px;border-radius:10px;padding:10px 14px;margin:0 0 12px}
+.bilgi-kutu{background:var(--iyi-acik);color:var(--iyi);font-weight:600}
+.uyari-kutu{background:light-dark(#fff3d6,#3a2f14);color:light-dark(#8a5a00,#ffcf70)}
+.teklif-siparis{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--iyi-acik);color:var(--ink);border-radius:12px;padding:12px 16px;margin:12px 0}
+.teklif-siparis>.ikon{color:var(--iyi)}
+.teklif-siparis span{flex:1 1 240px}
+.teklif-kunye{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:14px}
+.teklif-kunye div{display:grid;gap:2px}
+.teklif-kunye div>span{font-size:12.5px;color:var(--soluk);text-transform:uppercase;letter-spacing:.04em}
+.teklif-kunye small{color:var(--soluk)}
+.eposta-gecmisi{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.eposta-gecmisi li{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:10px;background:var(--bg)}
+.eposta-gecmisi li .ikon{color:var(--vurgu);margin-top:3px}
+.eposta-gecmisi small{display:block;color:var(--soluk)}
+.onizleme summary{cursor:pointer;font-weight:600;color:var(--vurgu);padding:6px 0}
+.onizleme iframe{width:100%;height:420px;border:1.5px solid var(--cizgi);border-radius:10px;background:#f6f3ee}
+@media (max-width:640px){.teklif-akis{grid-template-columns:1fr}.ara-kutu{max-width:none}}
+@media (max-width:640px){.teklif-arac .secmeli{max-width:100%;overflow-x:auto}.teklif-arac .secmeli button{white-space:nowrap;flex:none}}

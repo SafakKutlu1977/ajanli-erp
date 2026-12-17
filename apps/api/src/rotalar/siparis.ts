@@ -13,7 +13,7 @@ const firmaParam = z.object({ firmaId: z.string().uuid() });
 const siparisParam = firmaParam.extend({ id: z.string().uuid() });
 const bosuNullYap = (v: unknown) => (v === '' ? undefined : v);
 
-const siparisGirdisi = z.object({
+export const siparisGirdisi = z.object({
   tur: z.enum(['satis', 'satinalma']),
   cariId: z.string().uuid(),
   depoId: z.string().uuid(),
@@ -29,6 +29,8 @@ const siparisGirdisi = z.object({
     kdvOrani: z.coerce.number().pipe(z.union([z.literal(0), z.literal(1), z.literal(10), z.literal(20)])).optional(),
   })).min(1, 'En az bir satır girilmeli').max(200),
 });
+
+export type SiparisGirdisi = z.infer<typeof siparisGirdisi>;
 
 const teslimGirdisi = z.object({
   satirlar: z.array(z.object({ satirId: z.string().uuid(), miktar: z.coerce.number().nonnegative() })).min(1),
@@ -62,11 +64,67 @@ async function detay(tx: TxSql, firmaId: string, id: string) {
     FROM erp.siparis_satir ss JOIN erp.urun u ON u.id = ss.urun_id
     WHERE ss.siparis_id = ${id} ORDER BY ss.sira`;
   const irsaliyeler = await siparisIrsaliyeleri(tx, firmaId, id);
-  return { ...s, satirlar, irsaliyeler };
+  const [teklif] = await tx`SELECT id, no FROM erp.teklif WHERE siparis_id = ${id} AND firma_id = ${firmaId}`;
+  return { ...s, satirlar, irsaliyeler, teklif: teklif ?? null };
 }
 
 function durumGerekli(s: { durum: string }, izinli: string[], islem: string) {
   if (!izinli.includes(s.durum)) throw new IsHatasi(409, 'gecersiz_durum', `Bu sipariş ${islem} için uygun durumda değil.`);
+}
+
+/**
+ * Cari, depo ve ürünleri doğrular; fiyatı boş satırlarda carinin fiyat grubunu, yoksa kart fiyatını uygular.
+ * Sipariş ve teklif aynı kuralı kullanır.
+ */
+export async function satirlariHazirla(tx: TxSql, firmaId: string, g: SiparisGirdisi) {
+  const [cari] = await tx`SELECT tur FROM erp.cari WHERE id = ${g.cariId} AND firma_id = ${firmaId} AND aktif`;
+  if (!cari) throw bulunamadi('Cari');
+  const uygun = g.tur === 'satis' ? ['musteri', 'her_ikisi'] : ['tedarikci', 'her_ikisi'];
+  if (!uygun.includes(cari.tur)) {
+    throw new IsHatasi(400, 'gecersiz_girdi', g.tur === 'satis' ? 'Satış siparişi için müşteri seçilmeli.' : 'Satınalma siparişi için tedarikçi seçilmeli.');
+  }
+  await depoKontrol(tx, firmaId, g.depoId);
+  const urunIdler = [...new Set(g.satirlar.map((s) => s.urunId))];
+  // Satınalmada kartın alış KDV'si, satışta satış KDV'si varsayılır.
+  const urunler = await tx<{ id: string; kdv_orani: number }[]>`
+    SELECT id, ${g.tur === 'satis' ? tx`kdv_orani` : tx`alis_kdv AS kdv_orani`} FROM erp.urun WHERE id = ANY(${urunIdler}::uuid[]) AND aktif AND (firma_id = ${firmaId} OR ortak)`;
+  if (urunler.length !== urunIdler.length) throw bulunamadi('Ürün');
+  const tarihG = g.tarih ?? new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' });
+  const satirlar = [];
+  for (const s of g.satirlar) {
+    let birimFiyat = s.birimFiyat;
+    let iskontoOrani = s.iskontoOrani;
+    if (birimFiyat === undefined) {
+      const { sonuc } = await fiyatBul(tx, firmaId, { urunId: s.urunId, cariId: g.cariId, tur: g.tur === 'satis' ? 'satis' : 'alis', miktar: s.miktar, tarih: tarihG });
+      if (!sonuc) throw new IsHatasi(400, 'gecersiz_girdi', 'Fiyatı tanımlı olmayan ürün için birim fiyat girin.');
+      if (sonuc.paraBirimi !== 'TRY') throw new IsHatasi(400, 'gecersiz_girdi', `Ürünün fiyatı ${sonuc.paraBirimi} cinsinden; TL birim fiyatını elle girin.`);
+      birimFiyat = sonuc.birimFiyat;
+      iskontoOrani ??= sonuc.iskontoOrani;
+    }
+    satirlar.push({ ...s, birimFiyat: birimFiyat as number, iskontoOrani: iskontoOrani ?? 0, kdvOrani: s.kdvOrani ?? urunler.find((u) => u.id === s.urunId)!.kdv_orani });
+  }
+  return { satirlar, toplam: siparisToplamlari(satirlar) };
+}
+
+/** Siparişi numaralayıp kaydeder. Yeni siparişin id'sini döner. */
+export async function siparisOlustur(tx: TxSql, yetki: Yetki, firmaId: string, g: SiparisGirdisi, durum: 'taslak' | 'onaylandi' = 'taslak'): Promise<string> {
+  const { satirlar, toplam: t } = await satirlariHazirla(tx, firmaId, g);
+  // Belge numarası firma ve tür başına sıralıdır.
+  await tx`SELECT pg_advisory_xact_lock(hashtextextended(${firmaId + ':siparis:' + g.tur}, 0))`;
+  const [{ sira }] = await tx`SELECT coalesce(max(sira), 0) + 1 AS sira FROM erp.siparis WHERE firma_id = ${firmaId} AND tur = ${g.tur}`;
+  const tarih = g.tarih ?? new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' });
+  const no = siparisNo(g.tur, Number(tarih.slice(0, 4)), sira);
+  const [s] = await tx`
+    INSERT INTO erp.siparis (firma_id, tur, sira, no, cari_id, depo_id, tarih, teslim_tarihi, aciklama,
+                             ara_toplam, kdv_toplam, genel_toplam, olusturan, durum)
+    VALUES (${firmaId}, ${g.tur}, ${sira}, ${no}, ${g.cariId}, ${g.depoId}, ${tarih}, ${g.teslimTarihi ?? null},
+            ${g.aciklama ?? null}, ${t.araToplam}, ${t.kdvToplam}, ${t.genelToplam}, ${yetki.kullaniciId}, ${durum})
+    RETURNING id`;
+  await tx`INSERT INTO erp.siparis_satir ${tx(satirlar.map((x, i) => ({
+    siparis_id: s.id, firma_id: firmaId, sira: i + 1, urun_id: x.urunId, miktar: x.miktar, birim_fiyat: x.birimFiyat,
+    iskonto_orani: x.iskontoOrani, kdv_orani: x.kdvOrani, tutar: satirTutari(x),
+  })))}`;
+  return s.id as string;
 }
 
 export async function siparisRotalari(app: FastifyInstance): Promise<void> {
@@ -95,51 +153,9 @@ export async function siparisRotalari(app: FastifyInstance): Promise<void> {
     const yetki = firmaIzniGerekli(istek.yetki, firmaId, 'siparis.yaz');
     const g = siparisGirdisi.parse(istek.body);
     const sonuc = await app.baglamla(istek, async (tx) => {
-      const [cari] = await tx`SELECT tur FROM erp.cari WHERE id = ${g.cariId} AND firma_id = ${firmaId} AND aktif`;
-      if (!cari) throw bulunamadi('Cari');
-      const uygun = g.tur === 'satis' ? ['musteri', 'her_ikisi'] : ['tedarikci', 'her_ikisi'];
-      if (!uygun.includes(cari.tur)) {
-        throw new IsHatasi(400, 'gecersiz_girdi', g.tur === 'satis' ? 'Satış siparişi için müşteri seçilmeli.' : 'Satınalma siparişi için tedarikçi seçilmeli.');
-      }
-      await depoKontrol(tx, firmaId, g.depoId);
-      const urunIdler = [...new Set(g.satirlar.map((s) => s.urunId))];
-      // Satınalmada kartın alış KDV'si, satışta satış KDV'si varsayılır.
-      const urunler = await tx<{ id: string; kdv_orani: number }[]>`
-        SELECT id, ${g.tur === 'satis' ? tx`kdv_orani` : tx`alis_kdv AS kdv_orani`} FROM erp.urun WHERE id = ANY(${urunIdler}::uuid[]) AND aktif AND (firma_id = ${firmaId} OR ortak)`;
-      if (urunler.length !== urunIdler.length) throw bulunamadi('Ürün');
-      const tarihG = g.tarih ?? new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' });
-      const satirlar = [];
-      for (const s of g.satirlar) {
-        let birimFiyat = s.birimFiyat;
-        let iskontoOrani = s.iskontoOrani;
-        if (birimFiyat === undefined) {
-          const { sonuc } = await fiyatBul(tx, firmaId, { urunId: s.urunId, cariId: g.cariId, tur: g.tur === 'satis' ? 'satis' : 'alis', miktar: s.miktar, tarih: tarihG });
-          if (!sonuc) throw new IsHatasi(400, 'gecersiz_girdi', 'Fiyatı tanımlı olmayan ürün için birim fiyat girin.');
-          if (sonuc.paraBirimi !== 'TRY') throw new IsHatasi(400, 'gecersiz_girdi', `Ürünün fiyatı ${sonuc.paraBirimi} cinsinden; TL birim fiyatını elle girin.`);
-          birimFiyat = sonuc.birimFiyat;
-          iskontoOrani ??= sonuc.iskontoOrani;
-        }
-        satirlar.push({ ...s, birimFiyat: birimFiyat as number, iskontoOrani: iskontoOrani ?? 0, kdvOrani: s.kdvOrani ?? urunler.find((u) => u.id === s.urunId)!.kdv_orani });
-      }
-      const t = siparisToplamlari(satirlar);
-
-      // Belge numarası firma ve tür başına sıralıdır.
-      await tx`SELECT pg_advisory_xact_lock(hashtextextended(${firmaId + ':siparis:' + g.tur}, 0))`;
-      const [{ sira }] = await tx`SELECT coalesce(max(sira), 0) + 1 AS sira FROM erp.siparis WHERE firma_id = ${firmaId} AND tur = ${g.tur}`;
-      const tarih = g.tarih ?? new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' });
-      const no = siparisNo(g.tur, Number(tarih.slice(0, 4)), sira);
-      const [s] = await tx`
-        INSERT INTO erp.siparis (firma_id, tur, sira, no, cari_id, depo_id, tarih, teslim_tarihi, aciklama,
-                                 ara_toplam, kdv_toplam, genel_toplam, olusturan)
-        VALUES (${firmaId}, ${g.tur}, ${sira}, ${no}, ${g.cariId}, ${g.depoId}, ${tarih}, ${g.teslimTarihi ?? null},
-                ${g.aciklama ?? null}, ${t.araToplam}, ${t.kdvToplam}, ${t.genelToplam}, ${yetki.kullaniciId})
-        RETURNING id`;
-      await tx`INSERT INTO erp.siparis_satir ${tx(satirlar.map((x, i) => ({
-        siparis_id: s.id, firma_id: firmaId, sira: i + 1, urun_id: x.urunId, miktar: x.miktar, birim_fiyat: x.birimFiyat,
-        iskonto_orani: x.iskontoOrani, kdv_orani: x.kdvOrani, tutar: satirTutari(x),
-      })))}`;
-      const d = await detay(tx, firmaId, s.id);
-      await degisiklikKaydet(tx, yetki, { firmaId, islem: 'ekle', tablo: 'siparis', kayitId: s.id, sonraki: d, olay: 'SiparisOlusturuldu' });
+      const id = await siparisOlustur(tx, yetki, firmaId, g);
+      const d = await detay(tx, firmaId, id);
+      await degisiklikKaydet(tx, yetki, { firmaId, islem: 'ekle', tablo: 'siparis', kayitId: id, sonraki: d, olay: 'SiparisOlusturuldu' });
       return d;
     });
     return yanit.status(201).send(sonuc);

@@ -20,6 +20,8 @@ import { envanterRotalari } from './rotalar/envanter.js';
 import { yonetimRotalari } from './rotalar/yonetim.js';
 import { irsaliyeRotalari } from './rotalar/irsaliye.js';
 import { faturaRotalari, type EntegratorFabrikasi } from './rotalar/fatura.js';
+import { teklifRotalari } from './rotalar/teklif.js';
+import { smtpGondericisi, type EpostaGonderici } from './eposta.js';
 import { claudeIstemcisi, type MesajOlustur } from './ajan/cekirdek.js';
 
 export interface UygulamaAyarlari {
@@ -31,6 +33,8 @@ export interface UygulamaAyarlari {
   ajanModeli?: MesajOlustur;
   /** e-Fatura entegratörü; testlerde değiştirilir. */
   entegratorFabrikasi?: EntegratorFabrikasi;
+  /** Teklif e-postalarını gönderen servis; verilmezse SMTP_* ortam değişkenleri, null ise kapalı. */
+  epostaGonderici?: EpostaGonderici | null;
 }
 
 declare module 'fastify' {
@@ -146,6 +150,7 @@ export function uygulamaOlustur(ayar: UygulamaAyarlari): FastifyInstance {
   app.register(envanterRotalari);
   app.register(yonetimRotalari);
   app.register(irsaliyeRotalari);
+  app.register(teklifRotalari(ayar.epostaGonderici === undefined ? smtpGondericisi() : ayar.epostaGonderici));
   app.register(ajanRotalari({ sql: ayar.sql, model: ayar.ajanModeli ?? claudeIstemcisi() }));
   return app;
 }

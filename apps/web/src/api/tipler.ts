@@ -192,7 +192,31 @@ export interface Siparis {
   cariId: string; cariUnvan: string; depoId: string; depoAdi: string; araToplam: number; kdvToplam: number; genelToplam: number;
   teslimOrani?: number;
 }
-export type SiparisDetay = Siparis & { satirlar: SiparisSatir[]; irsaliyeler?: Irsaliye[] };
+export type SiparisDetay = Siparis & { satirlar: SiparisSatir[]; irsaliyeler?: Irsaliye[]; teklif?: { id: string; no: string } | null };
+export type TeklifDurumu = 'taslak' | 'gonderildi' | 'onaylandi' | 'reddedildi' | 'iptal';
+export interface Teklif {
+  id: string; no: string; tarih: string; gecerlilikTarihi: string | null; teslimTarihi: string | null; durum: TeklifDurumu;
+  aciklama: string | null; redNedeni: string | null; cariId: string; cariUnvan: string; cariKodu: string; cariEposta: string | null;
+  depoId: string; depoAdi: string; siparisId: string | null; siparisNo: string | null;
+  araToplam: number; kdvToplam: number; genelToplam: number; olusturmaZamani: string; sonucZamani: string | null; sonGonderim: string | null;
+  satirSayisi?: number;
+}
+export interface TeklifSatir {
+  id: string; sira: number; urunId: string; urunKodu: string; urunAdi: string; birim: Birim;
+  miktar: number; birimFiyat: number; iskontoOrani: number; kdvOrani: 0 | 1 | 10 | 20; tutar: number;
+}
+export interface TeklifEposta { id: string; alici: string; bilgi: string | null; konu: string; zaman: string; gonderen: string | null }
+export type TeklifDetay = Teklif & {
+  satirlar: TeklifSatir[]; epostalar: TeklifEposta[]; suresiDoldu: boolean; cariAdres: string | null; cariIl: string | null;
+  /** Önizleme sürümü: e-posta gerçekten gönderilmez, yalnızca kaydedilir. */
+  epostaBenzetim?: boolean;
+  firma: { unvan: string; adres: string | null; il: string | null; vergiDairesi: string | null; vergiNo: string | null };
+};
+export interface TeklifGirdisi {
+  cariId: string; depoId: string; tarih?: string; gecerlilikTarihi?: string; teslimTarihi?: string; aciklama?: string;
+  satirlar: { urunId: string; miktar: number; birimFiyat?: number; iskontoOrani?: number }[];
+}
+export interface TeklifGonderGirdisi { kime: string; bilgi?: string; not?: string }
 export type IrsaliyeDurumu = 'acik' | 'kismi' | 'faturalandi' | 'iptal';
 export interface Irsaliye {
   id: string; yon: 'satis' | 'alis'; no: string; tarih: string; ettn: string | null; cariId: string; cariUnvan: string; cariKodu: string;
@@ -314,6 +338,14 @@ export interface Api {
   raporKaydet(g: { ad: string; tanim: RaporTanimi; paylasim: 'kisisel' | 'ag' }): Promise<KayitliRapor>;
   raporSil(id: string): Promise<void>;
   ajanSor(mesaj: string, ajan?: AjanAdi): Promise<AjanYaniti>;
+  teklifler(firmaId: string, f?: { durum?: TeklifDurumu; cariId?: string }): Promise<Teklif[]>;
+  teklif(firmaId: string, id: string): Promise<TeklifDetay>;
+  teklifEkle(firmaId: string, g: TeklifGirdisi): Promise<TeklifDetay>;
+  teklifGuncelle(firmaId: string, id: string, g: TeklifGirdisi): Promise<TeklifDetay>;
+  teklifGonder(firmaId: string, id: string, g: TeklifGonderGirdisi): Promise<TeklifDetay>;
+  teklifOnayla(firmaId: string, id: string): Promise<TeklifDetay>;
+  teklifReddet(firmaId: string, id: string, neden?: string): Promise<TeklifDetay>;
+  teklifIptal(firmaId: string, id: string): Promise<TeklifDetay>;
   siparisler(firmaId: string, f?: { tur?: SiparisTuru }): Promise<Siparis[]>;
   siparis(firmaId: string, id: string): Promise<SiparisDetay>;
   siparisEkle(firmaId: string, g: SiparisGirdisi): Promise<SiparisDetay>;

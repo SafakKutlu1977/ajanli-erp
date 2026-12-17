@@ -38,6 +38,23 @@ export const EKRANLAR: Record<string, EkranBilgisi> = {
       { metin: 'Pasife al, bakiyesi sıfır ve açık siparişi olmayan cariyi kullanımdan kaldırır. Bakiye varsa önce tahsilat, ödeme ya da düzeltme fişiyle sıfıra çekin.' },
     ],
   },
+  teklifler: {
+    baslik: 'Satış teklifleri',
+    adimlar: [
+      { metin: 'Teklifler ekranında müşterilerinize verdiğiniz fiyat tekliflerini izlersiniz.' },
+      { metin: 'Yeni teklif ile müşteri, ürünler ve geçerlilik tarihini girin. Fiyat carinin fiyat grubundan kendiliğinden gelir.', hedef: '.baslik .dugmeler' },
+      { metin: 'Bu kutular açık tekliflerin tutarını, bu ay siparişe dönenleri ve kazanma oranınızı gösterir.', hedef: '.rakamlar' },
+      { metin: 'Açık, siparişe dönen ve reddedilen teklifler arasında geçin ya da numara ve müşteriyle arayın.', hedef: '.teklif-arac' },
+    ],
+  },
+  teklifDetay: {
+    baslik: 'Teklif detayı',
+    adimlar: [
+      { metin: 'Teklifin hangi aşamada olduğunu bu çizgi gösterir: hazırlandı, gönderildi, siparişe döndü ya da reddedildi.', hedef: '.akis' },
+      { metin: 'E-postayla gönder, teklifi carinin kayıtlı e-posta adresine yollar; mesajı düzenleyip önizleyebilirsiniz. Müşteri yanıtlayınca e-posta size gelir.', hedef: '.baslik .dugmeler' },
+      { metin: 'Müşteri kabul edince Onayla, siparişe dönüştür deyin: aynı fiyatlarla onaylı satış siparişi açılır ve sevkiyat oradan devam eder.' },
+    ],
+  },
   siparisler: {
     baslik: 'Siparişler',
     adimlar: [
@@ -254,6 +271,7 @@ export const EKRANLAR: Record<string, EkranBilgisi> = {
 export function ekranAnahtari(rota: string): string {
   if (rota.startsWith('urun-')) return 'urunKarti';
   if (rota.startsWith('siparis-')) return 'siparisDetay';
+  if (rota.startsWith('teklif-')) return 'teklifDetay';
   if (rota.startsWith('fatura-')) return 'faturaDetay';
   if (rota.startsWith('irsaliye-')) return 'irsaliyeDetay';
   if (rota.startsWith('cari-')) return 'cariDetay';
