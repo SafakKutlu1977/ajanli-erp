@@ -1097,7 +1097,6 @@ tr.satir-uyari td{color:var(--vurgu)}
   .mali-tablolar{grid-template-columns:minmax(0,1fr)}
   .mali-ozet{grid-template-columns:repeat(2,minmax(0,1fr))}
   .mali-tablo:not(.duzenle) th:nth-child(2),.mali-tablo td.aciklama{display:none}
-  .mali-tablo:not(.duzenle) tfoot td:first-child{display:table-cell}
   .mali-tablo.duzenle th:nth-child(4),.mali-tablo.duzenle td:nth-child(4){display:none}
 }
 /* Dar ekran: rapor düzeni tek sütun (önceki sabit kurallar medya sorgularını eziyordu) */
@@ -1113,3 +1112,25 @@ tr.satir-uyari td{color:var(--vurgu)}
   .mali-tablo{font-size:10.5px}
   .mali-blok h3{color:#000;background:none!important;border-bottom:2px solid #000;padding-left:0}
 }
+
+/* Mali analiz: başlık ve tablolar orta genişlikte kaymasın */
+.mali-baslik{grid-template-columns:minmax(0,1fr) auto!important}
+.mali-baslik .kagit-firma{grid-column:1;grid-row:1}
+.mali-baslik .kagit-ad{grid-column:1;grid-row:2;text-align:left}
+.mali-baslik .kagit-bilgi{grid-column:2;grid-row:1/span 2;justify-self:end}
+.mali-ozet{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.mali-ozet b{white-space:nowrap}
+.mali-tablo{table-layout:fixed}
+.mali-tablo td,.mali-tablo th{overflow-wrap:anywhere}
+.mali-tablo th.c-ad{width:40%}.mali-tablo th.c-aciklama{width:34%}.mali-tablo th.c-bakiye{width:26%}
+.mali-tablo td.s,.mali-tablo th.s{overflow-wrap:normal}
+@media(max-width:1450px){ .mali-tablolar{grid-template-columns:minmax(0,1fr)} }
+@media(max-width:900px){
+}
+@media(max-width:640px){
+  .mali-baslik{grid-template-columns:minmax(0,1fr)!important}
+  .mali-baslik .kagit-bilgi{grid-column:1;grid-row:3;justify-self:start}
+}
+.mali-tablo .s{text-align:right!important}
+@media(max-width:640px){ .mali-ozet{grid-template-columns:repeat(2,minmax(0,1fr))} .mali-ozet>div{padding:7px 10px} }
+@media(max-width:900px){ .mali-tablo{table-layout:auto} .mali-tablo th.c-ad,.mali-tablo th.c-bakiye{width:auto} }

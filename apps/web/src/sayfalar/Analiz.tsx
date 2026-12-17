@@ -102,7 +102,7 @@ export function MaliAnalizRaporu() {
     <div className={`mali-blok ${sinif}`}>
       <h3>{baslik}</h3>
       <table className="mali-tablo">
-        <thead><tr><th>Adı</th><th>Açıklama</th><th className="s">Bakiye</th></tr></thead>
+        <thead><tr><th className="c-ad">Adı</th><th className="c-aciklama">Açıklama</th><th className="s c-bakiye">Bakiye</th></tr></thead>
         <tbody>
           {l.length === 0 && <tr><td colSpan={3} className="bos">Gösterilecek kalem yok.</td></tr>}
           {l.map((k) => [
@@ -113,12 +113,12 @@ export function MaliAnalizRaporu() {
               <td className="s">{p(k.bakiye)}</td>
             </tr>,
             ...(ayar.detayli ? k.detay.slice(0, 12).map((d, i) => (
-              <tr key={`${k.kod}-${i}`} className="detay"><td colSpan={2}>{d.kod && <span className="kod">{d.kod}</span>}{d.ad}</td><td className="s">{p(d.tutar)}</td></tr>
+              <tr key={`${k.kod}-${i}`} className="detay"><td>{d.kod && <span className="kod">{d.kod}</span>}{d.ad}</td><td className="aciklama" /><td className="s">{p(d.tutar)}</td></tr>
             )) : []),
             ...(ayar.detayli && k.detay.length > 12 ? [<tr key={`${k.kod}-fazla`} className="detay"><td colSpan={3}>+{k.detay.length - 12} kayıt daha</td></tr>] : []),
           ])}
         </tbody>
-        <tfoot><tr><td colSpan={2}>Toplam</td><td className="s">{p(toplam)}</td></tr></tfoot>
+        <tfoot><tr><td>Toplam</td><td className="aciklama" /><td className="s">{p(toplam)}</td></tr></tfoot>
       </table>
     </div>
   );
@@ -184,7 +184,7 @@ export function MaliAnalizRaporu() {
         </aside>
 
         <section className="panel rapor-kagit">
-          <header className="kagit-baslik">
+          <header className="kagit-baslik mali-baslik">
             <div className="kagit-firma">{firma}</div>
             <div className="kagit-ad"><h2>MALİ ANALİZ RAPORU</h2><span>{ayar.maliyet === 'ortalama' ? 'Ortalama maliyet' : 'Son alış fiyatı'} · {SIMGE[ayar.doviz]}</span></div>
             <dl className="kagit-bilgi">
