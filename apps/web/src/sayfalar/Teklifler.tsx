@@ -8,6 +8,7 @@ import type { IzgaraSutunu } from '../bilesenler/IzgaraAraclari';
 import { AltPanel, Islem, IslemGrubu, Kunye, ListeDuzeni, ListeSecenekleri, OzetSerit, SayfaSerit, SecenekKutusu, useKalici, useKisayollar, useListeIzgarasi } from '../bilesenler/ListeDuzeni';
 import { SatirlarAlani, Toplamlar, formSatiri, formToplamlari, useSatirlar } from './Siparisler';
 import type { Cari, Depo, Teklif, TeklifDetay, Urun } from '../api/tipler';
+import { BelgeAyarPenceresi, TeklifPdfOnizleme } from './TeklifBelgesi';
 
 const DURUM_SINIFI: Record<TeklifDurumu, string> = { taslak: '', gonderildi: 'mavi', onaylandi: 'yesil', reddedildi: 'kirmizi', iptal: 'soluk' };
 
@@ -32,6 +33,7 @@ export function Teklifler() {
   const { api, firmaId, izin, git } = useBaglam();
   const [sekme, setSekme] = useState<Sekme>('acik');
   const [yeniAcik, setYeniAcik] = useState(false);
+  const [tasarim, setTasarim] = useState(false);
   const [altGoster, setAltGoster] = useKalici('erp.teklifliste.alt', true);
   const [mesaj, setMesaj] = useState<{ hata?: boolean; metin: string }>();
   const { veri, hata, yenile } = useVeri(() => api.teklifler(firmaId), [firmaId]);
@@ -114,6 +116,7 @@ export function Teklifler() {
           <Islem ikon="siparisler" yazi="Siparişler" onClick={() => git('siparisler')} />
           <Islem ikon="cariler" yazi="Cariler" onClick={() => git('cariler')} />
           <Islem ikon="etiket" yazi="Fiyat grupları" onClick={() => git('fiyatgruplari')} />
+          <Islem ikon="ayarlar" yazi="Logo ve teklif tasarımı" onClick={() => setTasarim(true)} />
         </IslemGrubu>
       </>}>
         {mesaj && <div className={mesaj.hata ? 'hata' : 'basari'} role="status">{!mesaj.hata && <Ikon ad="onay" />}{mesaj.metin}</div>}
@@ -138,6 +141,7 @@ export function Teklifler() {
         </ListeSecenekleri>
       </ListeDuzeni>
       <TeklifFormu acik={yeniAcik} kapat={() => setYeniAcik(false)} kaydedildi={(t) => git(`teklif-${t.id}`)} />
+      <BelgeAyarPenceresi acik={tasarim} kapat={() => setTasarim(false)} kaydedildi={() => setMesaj({ metin: 'Logo ve teklif tasarımı kaydedildi.' })} />
     </>
   );
 }
@@ -201,20 +205,6 @@ function TeklifFormu({ acik, kapat, kaydedildi, mevcut }: { acik: boolean; kapat
   );
 }
 
-/** Teklifi sayfadan ayrılmadan yazdırır (gizli çerçeve). */
-function yazdir(html: string) {
-  const f = document.createElement('iframe');
-  f.setAttribute('aria-hidden', 'true');
-  f.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0';
-  document.body.appendChild(f);
-  const doc = f.contentDocument;
-  if (!doc) { f.remove(); return; }
-  doc.open(); doc.write(html); doc.close();
-  setTimeout(() => {
-    try { f.contentWindow?.focus(); f.contentWindow?.print(); } finally { setTimeout(() => f.remove(), 1000); }
-  }, 200);
-}
-
 const belge = (t: TeklifDetay) => ({ ...t, cariAdres: [t.cariAdres, t.cariIl].filter(Boolean).join(', ') || null });
 
 export function TeklifDetaySayfasi({ id }: { id: string }) {
@@ -227,11 +217,13 @@ export function TeklifDetaySayfasi({ id }: { id: string }) {
   const [red, setRed] = useState(false);
   const [redNeden, setRedNeden] = useState('');
   const [onay, setOnay] = useState(false);
+  const [pdf, setPdf] = useState(false);
+  const [tasarim, setTasarim] = useState(false);
   const { veri, hata } = useVeri(() => api.teklif(firmaId, id), [firmaId, id, yenile]);
   const [eposta, setEposta] = useState({ kime: '', bilgi: '', not: '' });
   const yazabilir = izin('siparis.yaz');
   const acik = veri && (veri.durum === 'taslak' || veri.durum === 'gonderildi');
-  useKisayollar({ Escape: () => git('teklifler'), F4: !!(yazabilir && acik) && (() => setDuzenle(true)) });
+  useKisayollar({ 'Alt+P': () => setPdf(true), Escape: () => !pdf && git('teklifler'), F4: !!(yazabilir && acik) && (() => setDuzenle(true)) });
 
   const islem = async (fn: () => Promise<unknown>, mesaj?: string) => {
     setIslemHata(undefined); setBilgi(undefined);
@@ -258,7 +250,9 @@ export function TeklifDetaySayfasi({ id }: { id: string }) {
             {yazabilir && acik && <Islem ikon="onay" yazi="Siparişe dönüştür" onClick={() => setOnay(true)} />}
             {yazabilir && veri.durum !== 'iptal' && veri.durum !== 'reddedildi' && <Islem ikon="eposta" yazi="E-postayla gönder" onClick={mailAc} />}
             {yazabilir && acik && <Islem ikon="not" yazi="Düzenle" kisayol="F4" onClick={() => setDuzenle(true)} />}
-            <Islem ikon="yazdir" yazi="Yazdır" onClick={() => yazdir(teklifHtml(belge(veri), veri.firma))} />
+            <Islem ikon="indir" yazi="PDF olarak görüntüle" kisayol="Alt+P" onClick={() => setPdf(true)} />
+            <Islem ikon="yazdir" yazi="Yazdır" onClick={() => setPdf(true)} />
+            <Islem ikon="ayarlar" yazi="Logo ve tasarım" onClick={() => setTasarim(true)} />
             <Islem ikon="kapat" yazi="Listeye dön" kisayol="Esc" onClick={() => git('teklifler')} />
           </IslemGrubu>
           {yazabilir && acik && <IslemGrubu anahtar="teklifdetay.silme" baslik="Sonuç ve iptal">
@@ -355,6 +349,9 @@ export function TeklifDetaySayfasi({ id }: { id: string }) {
           </Pencere>
         </ListeDuzeni>
       )}
+      {veri && pdf && <TeklifPdfOnizleme belge={belge(veri)} firma={veri.firma} hazirlayan={ben?.adSoyad} durum={TEKLIF_DURUMLARI[veri.durum]}
+        kapat={() => setPdf(false)} tasarim={() => setTasarim(true)} />}
+      <BelgeAyarPenceresi acik={tasarim} kapat={() => setTasarim(false)} kaydedildi={() => setYenile((x) => x + 1)} />
     </>
   );
 }

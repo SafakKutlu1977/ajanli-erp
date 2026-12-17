@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { TxSql } from '@erp/db';
 import { z } from 'zod';
-import { epostaGecerliMi, satirTutari, teklifAcikMi, teklifEpostaKonusu, teklifHtml, teklifMetni, teklifNo, type TeklifDurumu } from '@erp/ortak';
+import { belgeAyarHatasi, type TeklifFirmasi, epostaGecerliMi, satirTutari, teklifAcikMi, teklifEpostaKonusu, teklifHtml, teklifMetni, teklifNo, type TeklifDurumu } from '@erp/ortak';
 import { IsHatasi, bulunamadi } from '../hata.js';
 import { firmaIzniGerekli, type Yetki } from '../yetki.js';
 import { degisiklikKaydet } from '../kayit.js';
@@ -75,7 +75,8 @@ export async function teklifDetay(tx: TxSql, firmaId: string, id: string) {
     SELECT e.id, e.alici, e.bilgi, e.konu, e.zaman, k.ad_soyad AS gonderen
     FROM erp.teklif_eposta e LEFT JOIN erp.kullanici k ON k.id = e.gonderen
     WHERE e.teklif_id = ${id} ORDER BY e.zaman DESC`;
-  const [firma] = await tx<{ unvan: string; adres: string | null; il: string | null; vergiDairesi: string | null; vergiNo: string | null }[]>`SELECT unvan, adres, il, vergi_dairesi AS "vergiDairesi", vergi_no AS "vergiNo" FROM erp.firma WHERE id = ${firmaId}`;
+  const [firma] = await tx<TeklifFirmasi[]>`SELECT unvan, adres, il, vergi_dairesi AS "vergiDairesi", vergi_no AS "vergiNo",
+    logo, telefon, eposta, web, belge_rengi AS "belgeRengi", teklif_kosullari AS "teklifKosullari", iban FROM erp.firma WHERE id = ${firmaId}`;
   return { ...t, satirlar, epostalar, firma, suresiDoldu: !!t.gecerlilikTarihi && t.gecerlilikTarihi < bugun() };
 }
 
@@ -91,6 +92,39 @@ async function satirlariYaz(tx: TxSql, firmaId: string, teklifId: string, g: Tek
 /** Satış teklifi rotaları. Yetki olarak sipariş izinleri kullanılır. */
 export function teklifRotalari(eposta: EpostaGonderici | null) {
   return async (app: FastifyInstance): Promise<void> => {
+    // ------------------------------------------------------------ Belge ayarları (logo, iletişim, renk, koşullar)
+    app.get('/firmalar/:firmaId/belge-ayarlari', async (istek) => {
+      const { firmaId } = firmaParam.parse(istek.params);
+      firmaIzniGerekli(istek.yetki, firmaId, 'siparis.oku');
+      return app.baglamla(istek, async (tx) => {
+        const [a] = await tx`SELECT logo, telefon, eposta, web, belge_rengi AS "belgeRengi", teklif_kosullari AS "teklifKosullari", iban
+          FROM erp.firma WHERE id = ${firmaId}`;
+        return a;
+      });
+    });
+    app.put('/firmalar/:firmaId/belge-ayarlari', async (istek) => {
+      const { firmaId } = firmaParam.parse(istek.params);
+      const yetki = firmaIzniGerekli(istek.yetki, firmaId, 'fatura.yaz');
+      const bos = (v: unknown) => (typeof v === 'string' && !v.trim() ? null : v);
+      const g = z.object({
+        logo: z.preprocess(bos, z.string().max(420000).nullable()),
+        telefon: z.preprocess(bos, z.string().trim().max(40).nullable()),
+        eposta: z.preprocess(bos, z.string().trim().max(254).nullable()),
+        web: z.preprocess(bos, z.string().trim().max(200).nullable()),
+        belgeRengi: z.preprocess(bos, z.string().nullable()),
+        teklifKosullari: z.preprocess(bos, z.string().trim().max(2000).nullable()),
+        iban: z.preprocess(bos, z.string().trim().toUpperCase().max(40).nullable()),
+      }).parse(istek.body);
+      const h = belgeAyarHatasi(g);
+      if (h) throw new IsHatasi(400, 'gecersiz_girdi', h);
+      return app.baglamla(istek, async (tx) => {
+        await tx`UPDATE erp.firma SET logo = ${g.logo}, telefon = ${g.telefon}, eposta = ${g.eposta}, web = ${g.web},
+          belge_rengi = ${g.belgeRengi}, teklif_kosullari = ${g.teklifKosullari}, iban = ${g.iban} WHERE id = ${firmaId}`;
+        await degisiklikKaydet(tx, yetki, { firmaId, islem: 'guncelle', tablo: 'firma', kayitId: firmaId, sonraki: { ...g, logo: g.logo ? `(${g.logo.length} karakter)` : null } });
+        return g;
+      });
+    });
+
     app.get('/firmalar/:firmaId/teklifler', async (istek) => {
       const { firmaId } = firmaParam.parse(istek.params);
       const q = z.object({ durum: z.string().optional(), cariId: z.string().uuid().optional() }).parse(istek.query);

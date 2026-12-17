@@ -12,7 +12,8 @@ import { bosFiyatAyar, bosKart } from './urunKarti';
 import { epostaGecerliMi, teklifEpostaKonusu, teklifNo } from '@erp/ortak';
 import type { TeklifDetay, TeklifGirdisi, TeklifSatir, StokTanim, StokParti, FiyatListesiSatiri, TopluGuncellemeAlanlari } from './tipler';
 import { STOK_TANIM_TURLERI, tanimEkiniDogrula, type StokTanimTuru } from '@erp/ortak';
-import { MALI_KALEM_KODLARI, maliAnaliz as maliAnalizHesapla } from '@erp/ortak';
+import { MALI_KALEM_KODLARI, maliAnaliz as maliAnalizHesapla, belgeAyarHatasi, type BelgeAyarlari } from '@erp/ortak';
+import { ORNEK_LOGO } from './demoLogo';
 import type { MaliAnalizSorgusu, MaliKalemGirdisi } from './tipler';
 
 interface Firma { id: string; unvan: string; tur: FirmaTuru; vergiNo: string; ayar?: FaturaAyarGirdisi }
@@ -62,6 +63,7 @@ interface Durum {
   teklifler?: DemoTeklif[];
   stokTanimlari?: (Omit<StokTanim, 'kullanim'> & { firmaId: string })[];
   maliKalemler?: { firmaId: string; kod: string; tutar: number; aciklama: string | null }[];
+  belgeAyarlari?: Record<string, BelgeAyarlari>;
 }
 
 export const DEMO_PAROLA = 'demo';
@@ -735,7 +737,7 @@ export function demoApi(): Api & { sifirla(): void } {
     const f = d.firmalar.find((x) => x.id === firmaId)!;
     return { ...t, cariUnvan: c.unvan, cariKodu: c.kod, cariEposta: c.eposta, cariAdres: c.adres, cariIl: (c as { il?: string | null }).il ?? null,
       depoAdi: d.depolar.find((x) => x.id === t.depoId)?.ad ?? '', siparisNo: t.siparisId ? d.siparisler.find((x) => x.id === t.siparisId)?.no ?? null : null,
-      firma: { unvan: f.unvan, adres: f.ayar?.adres ?? null, il: f.ayar?.il ?? null, vergiDairesi: f.ayar?.vergiDairesi ?? null, vergiNo: f.vergiNo },
+      firma: { unvan: f.unvan, adres: f.ayar?.adres ?? null, il: f.ayar?.il ?? null, vergiDairesi: f.ayar?.vergiDairesi ?? null, vergiNo: f.vergiNo, ...belgeAyari(firmaId) },
       suresiDoldu: !!t.gecerlilikTarihi && t.gecerlilikTarihi < gunOnce(0), sonGonderim: t.epostalar[0]?.zaman ?? null, satirSayisi: t.satirlar.length,
       epostaBenzetim: true };
   };
@@ -751,6 +753,15 @@ export function demoApi(): Api & { sifirla(): void } {
     return teklifSatirlari(firmaId, cari.id, g.satirlar, g.tarih);
   };
   /** Stok tanım listelerine örnekler ve bazı giriş hareketlerine lot/SKT (parti listesi boş kalmasın). */
+  const belgeAyari = (firmaId: string): BelgeAyarlari => d.belgeAyarlari?.[firmaId]
+    ?? { logo: null, telefon: null, eposta: null, web: null, belgeRengi: null, teklifKosullari: null, iban: null };
+  /** Örnek firma kimliği: logo, iletişim ve teklif koşulları. */
+  const belgeAyarlariKur = () => {
+    if (d.belgeAyarlari) return;
+    d.belgeAyarlari = { 'f-merkez': { logo: ORNEK_LOGO, telefon: '0212 555 10 20', eposta: 'satis@ornekburger.example', web: 'www.ornekburger.example',
+      belgeRengi: '#e8730c', iban: 'TR12 0006 4000 0011 2345 6789 01',
+      teklifKosullari: 'Ödeme: teslimden itibaren 30 gün vadeli.\nTeslimat: İstanbul içi ücretsiz, diğer iller için nakliye alıcıya aittir.\nSoğuk zincir ürünleri +4 °C altında teslim edilir.' } };
+  };
   /** Mali analiz raporu için örnek elle girilen kalemler (kasa, banka, SGK...). */
   const maliKalemleriKur = () => {
     if (d.maliKalemler) return;
@@ -816,6 +827,7 @@ export function demoApi(): Api & { sifirla(): void } {
   teklifleriKur();
   stokTanimlariKur();
   maliKalemleriKur();
+  belgeAyarlariKur();
   const evrakTuruHareket = (tur: EvrakTuru, yon?: 1 | -1): { tur: Hareket['tur']; yon: 1 | -1 } =>
     tur === 'acilis' || tur === 'giris' ? { tur, yon: 1 } : tur === 'cikis' || tur === 'fire' ? { tur, yon: -1 }
       : tur === 'sayim' ? (yon === -1 ? { tur: 'sayim_eksigi', yon: -1 } : { tur: 'sayim_fazlasi', yon: 1 }) : { tur: 'transfer', yon: -1 };
@@ -940,7 +952,7 @@ export function demoApi(): Api & { sifirla(): void } {
     },
     cikis() { oturum = undefined; try { localStorage.removeItem(OTURUM); } catch { /* yok say */ } },
     oturumVar: () => !!oturum,
-    sifirla() { d = baslangic(); hareketleriEvrakla(); irsaliyeleriKur(); teklifleriKur(); stokTanimlariKur(); maliKalemleriKur(); ornekFatura(); kaydet(); },
+    sifirla() { d = baslangic(); hareketleriEvrakla(); irsaliyeleriKur(); teklifleriKur(); stokTanimlariKur(); maliKalemleriKur(); belgeAyarlariKur(); ornekFatura(); kaydet(); },
     async ben(): Promise<Ben> {
       const ids = firmaIdler();
       return bekle({
@@ -1399,6 +1411,21 @@ export function demoApi(): Api & { sifirla(): void } {
       return bekle((d.teklifler ?? []).filter((x) => x.firmaId === firmaId && (!f?.durum || x.durum === f.durum) && (!f?.cariId || x.cariId === f.cariId))
         .sort((a, b) => b.tarih.localeCompare(a.tarih) || b.sira - a.sira)
         .map((x) => { const { satirlar: _s, epostalar: _e, ...r } = teklifDisari(x); return r; }));
+    },
+    async belgeAyarlari(firmaId) {
+      izin(firmaId, 'siparis.oku');
+      return bekle({ ...belgeAyari(firmaId) });
+    },
+    async belgeAyarlariKaydet(firmaId, a: BelgeAyarlari) {
+      izin(firmaId, 'fatura.yaz');
+      const t = (v: string | null) => (v && v.trim() ? v.trim() : null);
+      const g: BelgeAyarlari = { logo: a.logo || null, telefon: t(a.telefon), eposta: t(a.eposta), web: t(a.web), belgeRengi: t(a.belgeRengi),
+        teklifKosullari: t(a.teklifKosullari), iban: t(a.iban)?.toUpperCase() ?? null };
+      const h = belgeAyarHatasi(g);
+      if (h) throw hata(400, 'gecersiz_girdi', h);
+      d.belgeAyarlari = { ...d.belgeAyarlari, [firmaId]: g };
+      kaydet();
+      return bekle(g);
     },
     async teklif(firmaId, id) {
       izin(firmaId, 'siparis.oku');

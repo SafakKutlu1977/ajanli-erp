@@ -132,3 +132,19 @@ describe('satış teklifleri', () => {
     } finally { await o2.kapat(); }
   });
 });
+
+describe('belge ayarları', () => {
+  const ayar = (s: string) => `/firmalar/${o.veri.merkezId}/belge-ayarlari${s}`;
+  it('logo, renk ve koşulları kaydeder; teklif detayında firmaya gelir; geçersiz logo reddedilir', async () => {
+    const logo = 'data:image/png;base64,iVBORw0KGgo=';
+    const p = await o.istek(merkez, 'PUT', ayar(''), { logo, telefon: '0212 000 00 00', eposta: 'satis@dawn.test', web: 'dawn.test', belgeRengi: '#1f6feb', teklifKosullari: 'Nakliye dahildir.', iban: 'TR12 0006 4000 0011 2345 6789 01' });
+    expect(p.statusCode).toBe(200);
+    expect((await o.istek(merkez, 'GET', ayar(''))).json()).toMatchObject({ logo, belgeRengi: '#1f6feb', iban: 'TR12 0006 4000 0011 2345 6789 01' });
+    const t = (await yeniTeklif()).json();
+    const d = (await o.istek(merkez, 'GET', yol(`/${t.id}`))).json();
+    expect(d.firma).toMatchObject({ logo, telefon: '0212 000 00 00', teklifKosullari: 'Nakliye dahildir.' });
+    expect((await o.istek(merkez, 'PUT', ayar(''), { logo: 'data:image/svg+xml;base64,PHN2Zz4=' })).statusCode).toBe(400);
+    expect((await o.istek(merkez, 'PUT', ayar(''), { belgeRengi: 'red' })).statusCode).toBe(400);
+    expect((await o.istek(kadikoy, 'PUT', ayar(''), { logo: null })).statusCode).toBe(404);
+  });
+});

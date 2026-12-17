@@ -201,7 +201,7 @@ export interface CariEkstresi {
 export type CariHareketSatiri = CariHareket & { faturaId: string | null; cariId: string; cariKod: string; cariUnvan: string };
 export interface TransferGirdisi { kaynakDepoId: string; hedefDepoId: string; urunId: string; miktar: number; aciklama?: string }
 
-import type { KarlilikDonemi, MaliAnaliz, UrunKarliligi, YonetimOzeti } from '@erp/ortak';
+import type { BelgeAyarlari, KarlilikDonemi, MaliAnaliz, TeklifFirmasi, UrunKarliligi, YonetimOzeti } from '@erp/ortak';
 import type { Aktiflik, BakiyeDurumu, EnvanterSatiri, EnvanterSiralamasi, EnvanterToplami, MaliyetYontemi, OrtalamaDonemi } from '@erp/ortak';
 import type { AktarimSonucu, AktarimTuru, HamSatir, RaporSonucu, RaporTanimi } from '@erp/ortak';
 export type { AktarimSonucu, AktarimTuru, HamSatir, RaporSonucu, RaporTanimi };
@@ -236,7 +236,7 @@ export type TeklifDetay = Teklif & {
   satirlar: TeklifSatir[]; epostalar: TeklifEposta[]; suresiDoldu: boolean; cariAdres: string | null; cariIl: string | null;
   /** Önizleme sürümü: e-posta gerçekten gönderilmez, yalnızca kaydedilir. */
   epostaBenzetim?: boolean;
-  firma: { unvan: string; adres: string | null; il: string | null; vergiDairesi: string | null; vergiNo: string | null };
+  firma: TeklifFirmasi;
 };
 export interface TeklifGirdisi {
   cariId: string; depoId: string; tarih?: string; gecerlilikTarihi?: string; teslimTarihi?: string; aciklama?: string;
@@ -376,6 +376,8 @@ export interface Api {
   ajanSor(mesaj: string, ajan?: AjanAdi): Promise<AjanYaniti>;
   teklifler(firmaId: string, f?: { durum?: TeklifDurumu; cariId?: string }): Promise<Teklif[]>;
   teklif(firmaId: string, id: string): Promise<TeklifDetay>;
+  belgeAyarlari(firmaId: string): Promise<BelgeAyarlari>;
+  belgeAyarlariKaydet(firmaId: string, a: BelgeAyarlari): Promise<unknown>;
   teklifEkle(firmaId: string, g: TeklifGirdisi): Promise<TeklifDetay>;
   teklifGuncelle(firmaId: string, id: string, g: TeklifGirdisi): Promise<TeklifDetay>;
   teklifGonder(firmaId: string, id: string, g: TeklifGonderGirdisi): Promise<TeklifDetay>;

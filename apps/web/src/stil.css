@@ -1140,3 +1140,32 @@ tr.satir-uyari td{color:var(--vurgu)}
 .fiyat-tablo td.fark{white-space:nowrap;font-size:13px;font-variant-numeric:tabular-nums}
 .fiyat-tablo .arti{color:var(--iyi)}.fiyat-tablo .eksi{color:var(--vurgu)}
 .cari-ozel-fiyat h2{display:flex;align-items:center;gap:8px}
+
+/* Teklif PDF önizlemesi */
+.pdf-onizleme{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;background:rgb(30 26 36/.82);backdrop-filter:blur(3px)}
+.pdf-arac{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--cizgi)}
+.pdf-arac>b{display:inline-flex;align-items:center;gap:8px;margin-right:auto;font-size:15px}
+.pdf-ipucu{font-size:12.5px;color:var(--soluk)}
+.pdf-onizleme iframe{flex:1;width:100%;border:0;background:#e9e5de}
+.pdf-onizleme .uyari-kutu{margin:8px 16px 0}
+@media(max-width:700px){.pdf-ipucu{display:none}.pdf-arac>b{width:100%}}
+/* Logo ve teklif tasarımı */
+.belge-ayar{display:grid;gap:12px}
+.belge-ayar fieldset{border:0;padding:0;margin:0}
+.belge-ayar legend{font-weight:700;font-size:13px;margin-bottom:6px}
+.belge-ayar .iki-sutun{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px 12px}
+.belge-ayar .iki-sutun legend{grid-column:1/-1}
+.belge-ayar textarea{width:100%}
+.belge-onizleme{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:14px 16px;border:1px solid var(--cizgi);border-bottom-width:4px;border-radius:10px;background:#fff;color:#26221d}
+.bo-firma{display:flex;align-items:center;gap:12px;min-width:0}
+.bo-firma img{max-height:52px;max-width:180px;object-fit:contain}
+.bo-firma b{display:block}.bo-firma small{display:block;color:#6b645a;font-size:11.5px}
+.bo-logo-yok{width:72px;height:44px;border:1.5px dashed #cfc8bd;border-radius:8px;display:grid;place-items:center;color:#9a948a;font-size:12px}
+.bo-baslik{font-weight:800;letter-spacing:1.5px;font-size:18px;white-space:nowrap}
+.logo-sec{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.logo-sec .dugme{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border:1.5px solid var(--cizgi);border-radius:10px;cursor:pointer;font-weight:600;background:var(--panel)}
+.renkler{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.renkler button{width:30px;height:30px;min-height:0;border-radius:50%;padding:0;border:3px solid #fff;box-shadow:0 0 0 1.5px var(--cizgi)}
+.renkler button.secili{box-shadow:0 0 0 2.5px var(--ink)}
+.renkler input[type=color]{width:42px;height:32px;padding:0 2px;border-radius:8px}
+@media(max-width:600px){.belge-onizleme{flex-direction:column;align-items:flex-start}}
