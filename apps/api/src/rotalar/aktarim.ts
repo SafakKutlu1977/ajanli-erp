@@ -57,7 +57,7 @@ export async function aktarimRotalari(app: FastifyInstance): Promise<void> {
       }
       const eklenen = await tx`INSERT INTO erp.urun ${tx(gecerli.map(({ veri: v }) => ({
         ag_id: yetki.agId, firma_id: firmaId, ortak: false, kod: v.kod, ad: v.ad, barkod: v.barkod ?? null,
-        birim: v.birim, kdv_orani: v.kdvOrani, kritik_stok: v.kritikStok,
+        birim: v.birim, kdv_orani: v.kdvOrani, alis_kdv: v.kdvOrani, iade_kdv: v.kdvOrani, kritik_stok: v.kritikStok,
       })))} RETURNING id, kod`;
       const idler = new Map(eklenen.map((r) => [r.kod as string, r.id as string]));
       const acilis = gecerli.filter(({ veri: v }) => v.miktar).map(({ veri: v }) => ({

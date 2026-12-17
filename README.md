@@ -25,7 +25,9 @@ Mimari taslak: proje dokümanı "Ajanlı ERP mimari taslağı" (proje sonradan D
 - Sürükle-bırak rapor tasarımcısı (pivot, çubuk/çizgi grafik, kayıtlı ve ağ genelinde paylaşılan raporlar)
 - İlk ajanlar: orkestratör, raporlama ajanı ve stok ajanı (aşağıya bakın)
 
-Faz 1'de kalanlar: raf/lokasyon.
+- Sekmeli stok kartı: genel bilgiler (asgari/optimum stok, tedarik süresi, marka, kategori, hesap türü, satış/alış/iade KDV, ÖTV, GTİP, menşei, lot/SKT/seri takibi, bakiye kontrolü, iade), alt birimler ve çarpanlar, ek barkodlar (EAN kontrol hanesi denetimi, mağaza içi barkod üretme), fiyat listeleri (tarih aralıklı, merkezden ağa tavsiye fiyat), depo bazında asgari/azami/raf, tedarikçiler, alternatif ürünler, restoran/POS ve terazi ayarları, özel alanlar, ürünün stok hareketleri. F2 kaydeder, Esc kapatır, Alt+1…9 sekme değiştirir. Merkezin ortak ürününde franchise yalnızca kendi fiyat, depo, tedarikçi ve alternatiflerini düzenler.
+
+Faz 1'de kalanlar: raf/lokasyon bazında stok (şu an raf bilgisi kartta tutuluyor).
 
 **Faz 2 (devam ediyor)** — tamamlananlar:
 

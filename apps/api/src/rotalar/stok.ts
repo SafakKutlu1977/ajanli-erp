@@ -1,24 +1,12 @@
 import type { FastifyInstance } from 'fastify';
 import type { TxSql } from '@erp/db';
 import { z } from 'zod';
-import { IsHatasi, bulunamadi, yasak } from '../hata.js';
+import { IsHatasi, bulunamadi } from '../hata.js';
 import { firmaIzniGerekli, type Yetki } from '../yetki.js';
 import { degisiklikKaydet } from '../kayit.js';
 
 const firmaParam = z.object({ firmaId: z.string().uuid() });
 const bosuNullYap = (v: unknown) => (v === '' ? undefined : v);
-
-const urunGirdisi = z.object({
-  kod: z.string().trim().min(1).max(30),
-  ad: z.string().trim().min(2).max(250),
-  barkod: z.preprocess(bosuNullYap, z.string().trim().max(50).optional()),
-  birim: z.enum(['ADET', 'KG', 'GR', 'LT', 'ML', 'PAKET', 'KOLI', 'PORSIYON']).default('ADET'),
-  kdvOrani: z.coerce.number().pipe(z.union([z.literal(0), z.literal(1), z.literal(10), z.literal(20)])).default(20),
-  kritikStok: z.coerce.number().nonnegative().default(0),
-  lotTakibi: z.boolean().default(false),
-  sktTakibi: z.boolean().default(false),
-  ortak: z.boolean().default(false),
-});
 
 const depoGirdisi = z.object({
   kod: z.string().trim().min(1).max(30),
@@ -49,11 +37,12 @@ const transferGirdisi = z.object({
   aciklama: z.preprocess(bosuNullYap, z.string().trim().max(500).optional()),
 }).refine((t) => t.kaynakDepoId !== t.hedefDepoId, 'Kaynak ve hedef depo aynı olamaz');
 
-const URUN_ALANLARI = `u.id, u.kod, u.ad, u.barkod, u.birim, u.kdv_orani AS "kdvOrani",
+export const URUN_ALANLARI = `u.id, u.kod, u.ad, u.barkod, u.birim, u.kdv_orani AS "kdvOrani",
+  u.marka, u.kategori1, u.hesap_turu AS "hesapTuru",
   u.kritik_stok::float8 AS "kritikStok", u.lot_takibi AS "lotTakibi", u.skt_takibi AS "sktTakibi",
   u.ortak, u.aktif, u.firma_id AS "sahipFirmaId"`;
 
-interface UrunSatiri { id: string; kod: string; ad: string; kritik_stok: string }
+export interface UrunSatiri { id: string; kod: string; ad: string; kritik_stok: string; bakiye_kontrolu?: boolean }
 
 export async function depoKontrol(tx: TxSql, firmaId: string, depoId: string) {
   const [d] = await tx`SELECT id FROM erp.depo WHERE id = ${depoId} AND firma_id = ${firmaId} AND aktif`;
@@ -62,7 +51,7 @@ export async function depoKontrol(tx: TxSql, firmaId: string, depoId: string) {
 
 export async function urunKontrol(tx: TxSql, urunId: string): Promise<UrunSatiri> {
   // RLS: yalnızca firmanın kendi ürünleri ve merkezin ortak ürünleri görünür.
-  const [u] = await tx<UrunSatiri[]>`SELECT id, kod, ad, kritik_stok FROM erp.urun WHERE id = ${urunId} AND aktif`;
+  const [u] = await tx<UrunSatiri[]>`SELECT id, kod, ad, kritik_stok, bakiye_kontrolu FROM erp.urun WHERE id = ${urunId} AND aktif`;
   if (!u) throw bulunamadi('Ürün');
   return u;
 }
@@ -81,7 +70,8 @@ export async function hareketYaz(
        lotNo?: string; skt?: string; belgeNo?: string; aciklama?: string; transferId?: string; siparisId?: string },
 ) {
   const once = await kilitleVeBakiye(tx, h.depoId, h.urun.id);
-  if (h.yon === -1 && once < h.miktar) {
+  // Bakiye kontrolü kapalı ürünlerde (ör. hizmet, reçeteli menü) eksi stoğa izin verilir.
+  if (h.yon === -1 && h.urun.bakiye_kontrolu !== false && once < h.miktar) {
     throw new IsHatasi(409, 'yetersiz_stok',
       `Yetersiz stok: ${h.urun.ad} için depoda ${once} var, ${h.miktar} çıkılmak isteniyor.`);
   }
@@ -121,29 +111,6 @@ export async function stokRotalari(app: FastifyInstance): Promise<void> {
       ORDER BY u.kod`);
   });
 
-  app.post('/firmalar/:firmaId/urunler', async (istek, yanit) => {
-    const { firmaId } = firmaParam.parse(istek.params);
-    const yetki = firmaIzniGerekli(istek.yetki, firmaId, 'stok.yaz');
-    const g = urunGirdisi.parse(istek.body);
-    if (g.ortak && !yetki.merkezYetkili) throw yasak();
-    const urun = await app.baglamla(istek, async (tx) => {
-      if (g.ortak) {
-        const [f] = await tx`SELECT tur FROM erp.firma WHERE id = ${firmaId}`;
-        if (f?.tur !== 'merkez') throw new IsHatasi(400, 'gecersiz_girdi', 'Ortak ürün yalnızca merkez firmada tanımlanır.');
-      }
-      const [u] = await tx`
-        INSERT INTO erp.urun (ag_id, firma_id, ortak, kod, ad, barkod, birim, kdv_orani, kritik_stok, lot_takibi, skt_takibi)
-        VALUES (${yetki.agId}, ${firmaId}, ${g.ortak}, ${g.kod}, ${g.ad}, ${g.barkod ?? null}, ${g.birim},
-                ${g.kdvOrani}, ${g.kritikStok}, ${g.lotTakibi}, ${g.sktTakibi})
-        RETURNING id`;
-      const [tam] = await tx`SELECT ${tx.unsafe(URUN_ALANLARI)}, 0::float8 AS "toplamStok" FROM erp.urun u WHERE u.id = ${u.id}`;
-      await degisiklikKaydet(tx, yetki, {
-        firmaId, islem: 'ekle', tablo: 'urun', kayitId: u.id, sonraki: tam, olay: 'UrunOlusturuldu',
-      });
-      return tam;
-    });
-    return yanit.status(201).send(urun);
-  });
 
   // ------------------------------------------------------------ Depolar
   app.get('/firmalar/:firmaId/depolar', async (istek) => {

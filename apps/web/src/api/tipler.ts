@@ -29,6 +29,41 @@ export interface Urun {
   id: string; kod: string; ad: string; barkod: string | null; birim: Birim;
   kdvOrani: number; kritikStok: number; lotTakibi: boolean; sktTakibi: boolean;
   ortak: boolean; aktif: boolean; sahipFirmaId: string; toplamStok: number;
+  marka?: string | null; kategori1?: string | null; hesapTuru?: HesapTuru;
+}
+
+export type HesapTuru = 'ticari_mal' | 'hammadde' | 'yari_mamul' | 'mamul' | 'sarf' | 'hizmet' | 'demirbas';
+export type ParaBirimi = 'TRY' | 'USD' | 'EUR';
+export interface UrunFiyat {
+  tur: 'satis' | 'alis'; liste: string; birim: Birim; fiyat: number; paraBirimi: ParaBirimi; kdvDahil: boolean;
+  baslangic?: string | null; bitis?: string | null; ortak?: boolean;
+}
+/** Stok kartının kaydedilen hali (POST/PUT gövdesi). */
+export interface UrunKartGirdisi {
+  kod: string; ad: string; kisaAd?: string | null; digerAd?: string | null; barkod?: string | null; birim: Birim;
+  kdvOrani: number; alisKdv: number; iadeKdv: number; otvOrani: number;
+  kritikStok: number; optimumStok: number; tedarikGun: number; tuketimGun: number;
+  marka?: string | null; model?: string | null; kategori1?: string | null; kategori2?: string | null; kategori3?: string | null;
+  hesapTuru: HesapTuru; gtipNo?: string | null; mensei?: string | null; rafReyon?: string | null;
+  lotTakibi: boolean; sktTakibi: boolean; seriTakibi: boolean; bakiyeKontrolu: boolean;
+  iadeGun: number; iadeEdilemez: boolean;
+  posKodu?: string | null; posaGitsin: boolean; teraziUrunu: boolean; teraziCarpani: number;
+  aciklama?: string | null; ekAciklama?: string | null; ozelAlanlar: Record<string, string>;
+  aktif: boolean; ortak: boolean;
+  birimler: { birim: Birim; carpan: number }[];
+  barkodlar: { barkod: string; birim: Birim }[];
+  fiyatlar: UrunFiyat[];
+  depolar: { depoId: string; asgari: number; azami?: number | null; raf?: string | null }[];
+  tedarikciler: { cariId: string; tedarikciUrunKodu?: string | null; tedarikGun: number; fiyat?: number | null; varsayilan: boolean }[];
+  alternatifler: string[];
+  guncelleme?: string;
+}
+export interface UrunKarti extends Omit<UrunKartGirdisi, 'depolar' | 'tedarikciler' | 'alternatifler'> {
+  id: string; sahipFirmaId: string; duzenlenebilir: boolean; guncelleme: string;
+  tavsiyeFiyatlar: UrunFiyat[];
+  depolar: { depoId: string; depoAdi: string; ayarli: boolean; asgari: number; azami: number | null; raf: string | null; miktar: number }[];
+  tedarikciler: (UrunKartGirdisi['tedarikciler'][number] & { cariAdi: string })[];
+  alternatifler: { id: string; kod: string; ad: string }[];
 }
 export interface Depo { id: string; kod: string; ad: string; aktif: boolean; subeId: string | null; subeAdi?: string | null; urunSayisi: number }
 export interface Sube { id: string; kod: string; ad: string }
@@ -49,10 +84,6 @@ export interface CariGirdisi {
   il?: string; ilce?: string; efaturaMukellefi?: boolean; efaturaEtiket?: string;
 }
 export interface CariHareketGirdisi { tarih?: string; belgeTuru: BelgeTuru; belgeNo?: string; aciklama?: string; borc: number; alacak: number }
-export interface UrunGirdisi {
-  kod: string; ad: string; barkod?: string; birim: Birim; kdvOrani: number;
-  kritikStok: number; lotTakibi: boolean; sktTakibi: boolean; ortak: boolean;
-}
 export interface DepoGirdisi { kod: string; ad: string; subeId?: string }
 export interface StokHareketGirdisi {
   depoId: string; urunId: string; tur: Exclude<StokHareketTuru, 'transfer' | 'sevk' | 'kabul'>; miktar: number;
@@ -126,7 +157,9 @@ export interface Api {
   cariEkle(firmaId: string, g: CariGirdisi): Promise<Cari>;
   cariHareketEkle(firmaId: string, cariId: string, g: CariHareketGirdisi): Promise<CariHareket>;
   urunler(firmaId: string): Promise<Urun[]>;
-  urunEkle(firmaId: string, g: UrunGirdisi): Promise<Urun>;
+  urun(firmaId: string, id: string): Promise<UrunKarti>;
+  urunEkle(firmaId: string, g: Partial<UrunKartGirdisi> & Pick<UrunKartGirdisi, 'kod' | 'ad'>): Promise<UrunKarti>;
+  urunGuncelle(firmaId: string, id: string, g: UrunKartGirdisi): Promise<UrunKarti>;
   depolar(firmaId: string): Promise<Depo[]>;
   depoEkle(firmaId: string, g: DepoGirdisi): Promise<Depo>;
   subeler(firmaId: string): Promise<Sube[]>;

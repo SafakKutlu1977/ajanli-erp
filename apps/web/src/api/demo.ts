@@ -4,17 +4,27 @@
  * tarayıcıda saklanır; başka kimse görmez.
  */
 import { ETIKETLER, HAZIR_RAPORLAR, faturaNo, ublFaturaXml, satirTutari, siparisNo, siparisToplamlari, teslimSonrasiDurum, SIPARIS_DURUMLARI, SIPARIS_TURLERI, type SiparisTuru, aktarimPlanla, cariSatiriDogrula, raporTanimiDenetle, raporuBellekteCalistir, urunSatiriDogrula, veriSeti, type RaporTanimi } from '@erp/ortak';
-import { ApiHatasi, type FaturaAyarGirdisi, type FaturaDetay, type FaturaSenaryo, type SiparisDetay, type SiparisSatir, type AjanAdimi, type AjanYaniti, type StokUyarisi, type KayitliRapor, type Api, type Ben, type Cari, type CariHareket, type Depo, type FirmaTuru, type StokHareket, type Sube, type Urun } from './tipler';
+import { ApiHatasi, type FaturaAyarGirdisi, type FaturaDetay, type FaturaSenaryo, type SiparisDetay, type SiparisSatir, type AjanAdimi, type AjanYaniti, type StokUyarisi, type KayitliRapor, type Api, type Ben, type Cari, type CariHareket, type Depo, type FirmaTuru, type StokHareket, type Sube, type Urun, type UrunFiyat, type UrunKartGirdisi, type UrunKarti } from './tipler';
+import { bosKart } from './urunKarti';
 
 interface Firma { id: string; unvan: string; tur: FirmaTuru; vergiNo: string; ayar?: FaturaAyarGirdisi }
 type DemoFatura = FaturaDetay & { firmaId: string; sira: number; xml: string | null };
+/** Firmaya ait kart sekmeleri (fiyat, depo, tedarikçi, alternatif). */
+interface FirmaUrunVerisi { fiyatlar: UrunFiyat[]; depolar: UrunKartGirdisi['depolar']; tedarikciler: UrunKartGirdisi['tedarikciler']; alternatifler: string[] }
+type DemoUrun = Omit<UrunKartGirdisi, 'fiyatlar' | 'depolar' | 'tedarikciler' | 'alternatifler' | 'guncelleme'>
+  & { id: string; sahipFirmaId: string; guncelleme: string; firmaVerisi: Record<string, FirmaUrunVerisi> };
+function yeniDemoUrun(id: string, firmaId: string, ek: Partial<DemoUrun>): DemoUrun {
+  const { fiyatlar: _f, depolar: _d, tedarikciler: _t, alternatifler: _a, guncelleme: _g, ...v } = bosKart();
+  return { ...v, barkod: null, id, sahipFirmaId: firmaId, guncelleme: String(Date.now()), firmaVerisi: {}, ...ek };
+}
+const bosFirmaVerisi = (): FirmaUrunVerisi => ({ fiyatlar: [], depolar: [], tedarikciler: [], alternatifler: [] });
 interface Kullanici { id: string; eposta: string; adSoyad: string; firmaId: string; izinler: string[] }
 type Hareket = Omit<StokHareket, 'depoAdi' | 'urunAdi' | 'birim'> & { firmaId: string };
 interface Durum {
   firmalar: Firma[];
   subeler: (Sube & { firmaId: string })[];
   depolar: (Omit<Depo, 'urunSayisi'> & { firmaId: string })[];
-  urunler: (Omit<Urun, 'toplamStok'>)[];
+  urunler: DemoUrun[];
   hareketler: Hareket[];
   cariler: (Omit<Cari, 'bakiye'> & { firmaId: string })[];
   cariHareketler: (CariHareket & { cariId: string; zaman: number })[];
@@ -25,7 +35,7 @@ interface Durum {
 }
 
 export const DEMO_PAROLA = 'demo';
-const ANAHTAR = 'erp.demo.v3';
+const ANAHTAR = 'erp.demo.v4';
 const OTURUM = 'erp.demo.oturum';
 
 const KULLANICILAR: Kullanici[] = [
@@ -49,8 +59,11 @@ function ornekSiparis(id: string, firmaId: string, tur: SiparisTuru, sira: numbe
 }
 
 function baslangic(): Durum {
-  const urun = (id: string, kod: string, ad: string, birim: Urun['birim'], kdv: number, kritik: number, skt = true): Durum['urunler'][number] =>
-    ({ id, kod, ad, barkod: null, birim, kdvOrani: kdv, kritikStok: kritik, lotTakibi: false, sktTakibi: skt, ortak: true, aktif: true, sahipFirmaId: 'f-merkez' });
+  const urun = (id: string, kod: string, ad: string, birim: Urun['birim'], kdv: number, kritik: number, skt = true, ek: Partial<DemoUrun> = {}): DemoUrun => {
+    const { fiyatlar: _f, depolar: _d, tedarikciler: _t, alternatifler: _a, guncelleme: _g, ...v } = bosKart(true);
+    return { ...v, id, kod, ad, birim, kdvOrani: kdv, alisKdv: kdv, iadeKdv: kdv, kritikStok: kritik, sktTakibi: skt,
+      sahipFirmaId: 'f-merkez', guncelleme: '1', firmaVerisi: {}, ...ek };
+  };
   const h = (id: string, firmaId: string, depoId: string, urunId: string, tur: Hareket['tur'], yon: 1 | -1, miktar: number, gun: number, aciklama: string, maliyet: number | null = null): Hareket =>
     ({ id, firmaId, depoId, urunId, tur, yon, miktar, tarih: `${gunOnce(gun)}T09:00:00`, birimMaliyet: maliyet, lotNo: null, skt: null, belgeNo: null, aciklama });
   return {
@@ -71,12 +84,31 @@ function baslangic(): Durum {
       { id: 'd-ank', firmaId: 'f-cankaya', kod: 'ANK-MUTFAK', ad: 'Çankaya Mutfak', aktif: true, subeId: 's-ank' },
     ],
     urunler: [
-      urun('u1', 'HAM-001', 'Burger köftesi 120 g', 'ADET', 1, 200),
+      urun('u1', 'HAM-001', 'Burger köftesi 120 g', 'ADET', 1, 200, true, {
+        kisaAd: 'Köfte 120', barkod: '8690000000012', marka: 'Anadolu Et', kategori1: 'Et ürünleri', kategori2: 'Köfte',
+        hesapTuru: 'hammadde', optimumStok: 1500, tedarikGun: 2, tuketimGun: 7, rafReyon: 'Soğuk oda / S-01', mensei: 'Türkiye',
+        gtipNo: '1602.50.95', lotTakibi: true, iadeGun: 3, ozelAlanlar: { 'Saklama ısısı': '-18 °C', 'Gramaj': '120 g' },
+        birimler: [{ birim: 'KOLI', carpan: 48 }], barkodlar: [{ barkod: '8690000000029', birim: 'KOLI' }],
+        firmaVerisi: { 'f-merkez': {
+          fiyatlar: [
+            { tur: 'alis', liste: 'Genel', birim: 'KOLI', fiyat: 888, paraBirimi: 'TRY', kdvDahil: false },
+            { tur: 'satis', liste: 'Franchise', birim: 'ADET', fiyat: 24, paraBirimi: 'TRY', kdvDahil: false, ortak: true },
+          ],
+          depolar: [{ depoId: 'd-ana', asgari: 200, azami: 3000, raf: 'S-01' }],
+          tedarikciler: [{ cariId: 'c1', tedarikciUrunKodu: 'AET-K120', tedarikGun: 2, fiyat: 18.5, varsayilan: true }],
+          alternatifler: [],
+        } },
+      }),
       urun('u2', 'HAM-002', 'Brioche ekmek', 'ADET', 1, 150),
       urun('u3', 'HAM-003', 'Cheddar dilim', 'ADET', 1, 300),
       urun('u4', 'HAM-004', 'Patates (dondurulmuş)', 'KG', 1, 50),
       urun('u5', 'AMB-001', 'Burger kutusu', 'ADET', 20, 500, false),
       { ...urun('u6', 'YRL-001', 'Ev yapımı limonata', 'LT', 10, 10), ortak: false, sahipFirmaId: 'f-kadikoy' },
+      urun('u7', 'MNU-001', 'Klasik burger menü', 'PORSIYON', 10, 0, false, {
+        kisaAd: 'Klasik menü', kategori1: 'Menüler', hesapTuru: 'mamul', bakiyeKontrolu: false, posKodu: '101', posaGitsin: true,
+        aciklama: 'Köfte, brioche ekmek, cheddar, patates ve içecekten oluşur.',
+        firmaVerisi: { 'f-merkez': { ...bosFirmaVerisi(), fiyatlar: [{ tur: 'satis', liste: 'Restoran', birim: 'PORSIYON', fiyat: 285, paraBirimi: 'TRY', kdvDahil: true, ortak: true }] } },
+      }),
     ],
     hareketler: [
       h('h1', 'f-merkez', 'd-ana', 'u1', 'acilis', 1, 2400, 14, 'Açılış stoğu', 18.5),
@@ -211,6 +243,49 @@ export function demoApi(): Api & { sifirla(): void } {
     if (!u) throw hata(404, 'bulunamadi', 'Ürün bulunamadı.');
     return u;
   };
+  const duzenlenebilir = (firmaId: string, u: DemoUrun) => u.sahipFirmaId === firmaId && (!u.ortak || merkezMi());
+  const kartOku = (firmaId: string, u: DemoUrun): UrunKarti => {
+    const { firmaVerisi, ...geri } = u;
+    const fv = firmaVerisi[firmaId] ?? bosFirmaVerisi();
+    return {
+      ...structuredClone(geri), duzenlenebilir: duzenlenebilir(firmaId, u),
+      fiyatlar: structuredClone(fv.fiyatlar),
+      tavsiyeFiyatlar: Object.entries(firmaVerisi).filter(([f]) => f !== firmaId).flatMap(([, v]) => v.fiyatlar.filter((x) => x.ortak)),
+      depolar: d.depolar.filter((x) => x.firmaId === firmaId && x.aktif).map((x) => {
+        const a = fv.depolar.find((y) => y.depoId === x.id);
+        return { depoId: x.id, depoAdi: x.ad, ayarli: !!a, asgari: a?.asgari ?? 0, azami: a?.azami ?? null, raf: a?.raf ?? null, miktar: bakiye(x.id, u.id) };
+      }),
+      tedarikciler: fv.tedarikciler.map((t) => ({ ...t, cariAdi: d.cariler.find((c) => c.id === t.cariId)?.unvan ?? '' })),
+      alternatifler: fv.alternatifler.map((a) => d.urunler.find((x) => x.id === a)).filter((x) => !!x).map((x) => ({ id: x!.id, kod: x!.kod, ad: x!.ad })),
+    };
+  };
+  const urunKisminiYaz = (u: DemoUrun, k: UrunKartGirdisi) => {
+    const gecersiz = (m: string) => hata(400, 'gecersiz_girdi', m);
+    const birimler = new Set<string>([k.birim]);
+    for (const b of k.birimler) { if (birimler.has(b.birim)) throw gecersiz(`${b.birim} birimi birden fazla kez ya da ana birim olarak tanımlanmış.`); birimler.add(b.birim); }
+    const barkodlar = [...(k.barkod ? [k.barkod] : []), ...k.barkodlar.map((b) => b.barkod)];
+    if (new Set(barkodlar).size !== barkodlar.length) throw gecersiz('Bir barkod kartta birden fazla kez geçiyor.');
+    for (const b of k.barkodlar) if (!birimler.has(b.birim)) throw gecersiz(`${b.barkod} barkodunun birimi (${b.birim}) kartta tanımlı değil.`);
+    const cakisan = d.urunler.find((x) => x.id !== u.id && x.sahipFirmaId === u.sahipFirmaId
+      && barkodlar.some((b) => b === x.barkod || x.barkodlar.some((y) => y.barkod === b)));
+    if (cakisan) throw hata(409, 'cakisma', `Barkod ${cakisan.kod} kodlu üründe kullanılıyor.`);
+    const { fiyatlar: _f, depolar: _d, tedarikciler: _t, alternatifler: _a, guncelleme: _g, ortak: _o, ...alanlar } = structuredClone(k);
+    Object.assign(u, alanlar, { barkod: k.barkod || null, guncelleme: String(Date.now()) });
+  };
+  const firmaKisminiYaz = (firmaId: string, u: DemoUrun, k: UrunKartGirdisi) => {
+    const birimler = new Set<string>([u.birim, ...u.birimler.map((b) => b.birim)]);
+    for (const f of k.fiyatlar) if (!birimler.has(f.birim)) throw hata(400, 'gecersiz_girdi', `${f.liste} fiyatının birimi (${f.birim}) kartta tanımlı değil.`);
+    if (k.fiyatlar.some((f) => f.ortak) && !(merkezMi() && d.firmalar.find((f) => f.id === firmaId)?.tur === 'merkez')) {
+      throw hata(403, 'yasak', 'Ağ geneline tavsiye fiyatı yalnızca merkez yayınlayabilir.');
+    }
+    for (const x of k.depolar) firmaDeposu(firmaId, x.depoId);
+    for (const t of k.tedarikciler) {
+      if (!d.cariler.some((c) => c.id === t.cariId && c.firmaId === firmaId && c.tur !== 'musteri')) throw hata(400, 'gecersiz_girdi', 'Tedarikçi listesinde bu firmaya ait olmayan ya da tedarikçi olmayan cari var.');
+    }
+    if (k.tedarikciler.filter((t) => t.varsayilan).length > 1) throw hata(400, 'gecersiz_girdi', 'Yalnızca bir varsayılan tedarikçi seçilebilir.');
+    u.firmaVerisi[firmaId] = structuredClone({ fiyatlar: k.fiyatlar, depolar: k.depolar, tedarikciler: k.tedarikciler,
+      alternatifler: [...new Set(k.alternatifler)].filter((a) => a !== u.id) });
+  };
   const firmaDeposu = (firmaId: string, depoId: string) => {
     const x = d.depolar.find((y) => y.id === depoId && y.firmaId === firmaId);
     if (!x) throw hata(404, 'bulunamadi', 'Depo bulunamadı.');
@@ -219,7 +294,7 @@ export function demoApi(): Api & { sifirla(): void } {
   const hareketYaz = (firmaId: string, h: Omit<Hareket, 'id' | 'firmaId' | 'tarih'>) => {
     const once = bakiye(h.depoId, h.urunId);
     const u = d.urunler.find((x) => x.id === h.urunId)!;
-    if (h.yon === -1 && once < h.miktar) {
+    if (h.yon === -1 && u.bakiyeKontrolu !== false && once < h.miktar) {
       throw hata(409, 'yetersiz_stok', `Yetersiz stok: ${u.ad} için depoda ${once} var, ${h.miktar} çıkılmak isteniyor.`);
     }
     const n = new Date();
@@ -334,17 +409,38 @@ export function demoApi(): Api & { sifirla(): void } {
       izin(firmaId, 'stok.oku');
       return bekle(d.urunler.filter((u) => u.ortak || u.sahipFirmaId === firmaId)
         .sort((x, y) => x.kod.localeCompare(y.kod))
-        .map((u) => ({ ...u, toplamStok: d.hareketler.filter((h) => h.urunId === u.id && h.firmaId === firmaId).reduce((t, h) => t + h.yon * h.miktar, 0) })));
+        .map(({ firmaVerisi: _f, ...u }) => ({ ...u, barkod: u.barkod || null, toplamStok: d.hareketler.filter((h) => h.urunId === u.id && h.firmaId === firmaId).reduce((t, h) => t + h.yon * h.miktar, 0) })));
+    },
+    async urun(firmaId, id) {
+      izin(firmaId, 'stok.oku');
+      return bekle(kartOku(firmaId, gorunurUrun(firmaId, id)));
     },
     async urunEkle(firmaId, g) {
       izin(firmaId, 'stok.yaz');
-      if (g.ortak && (!merkezMi() || d.firmalar.find((f) => f.id === firmaId)?.tur !== 'merkez')) {
+      const k = { ...bosKart(), ...g };
+      if (k.ortak && (!merkezMi() || d.firmalar.find((f) => f.id === firmaId)?.tur !== 'merkez')) {
         throw hata(403, 'yasak', 'Ortak ürünü yalnızca merkez, merkez firmasında tanımlar.');
       }
-      if (d.urunler.some((u) => u.sahipFirmaId === firmaId && u.kod === g.kod)) throw hata(409, 'cakisma', 'Bu kayıt zaten var.');
-      const u = { ...g, id: yeniId(), barkod: g.barkod || null, aktif: true, sahipFirmaId: firmaId };
+      if (d.urunler.some((u) => u.sahipFirmaId === firmaId && u.kod === k.kod)) throw hata(409, 'cakisma', 'Bu kayıt zaten var.');
+      const u = yeniDemoUrun(yeniId(), firmaId, { ortak: k.ortak });
+      urunKisminiYaz(u, k);
+      firmaKisminiYaz(firmaId, u, k);
       d.urunler.push(u); kaydet();
-      return bekle({ ...u, toplamStok: 0 });
+      return bekle(kartOku(firmaId, u));
+    },
+    async urunGuncelle(firmaId, id, g) {
+      izin(firmaId, 'stok.yaz');
+      const u = gorunurUrun(firmaId, id);
+      if (g.guncelleme && g.guncelleme !== u.guncelleme) {
+        throw hata(409, 'eski_surum', 'Kart siz açtıktan sonra başka biri tarafından değiştirildi. Yenileyip tekrar deneyin.');
+      }
+      if (duzenlenebilir(firmaId, u)) {
+        if (d.urunler.some((x) => x.id !== id && x.sahipFirmaId === u.sahipFirmaId && x.kod === g.kod)) throw hata(409, 'cakisma', 'Bu kayıt zaten var.');
+        urunKisminiYaz(u, g);
+      }
+      firmaKisminiYaz(firmaId, u, g);
+      kaydet();
+      return bekle(kartOku(firmaId, u));
     },
     async depolar(firmaId) {
       izin(firmaId, 'stok.oku');
@@ -646,8 +742,7 @@ export function demoApi(): Api & { sifirla(): void } {
       }
       for (const { veri: v } of gecerli) {
         const id = yeniId();
-        d.urunler.push({ id, kod: v.kod, ad: v.ad, barkod: v.barkod ?? null, birim: v.birim, kdvOrani: v.kdvOrani, kritikStok: v.kritikStok,
-          lotTakibi: false, sktTakibi: false, ortak: false, aktif: true, sahipFirmaId: firmaId });
+        d.urunler.push(yeniDemoUrun(id, firmaId, { kod: v.kod, ad: v.ad, barkod: v.barkod ?? null, birim: v.birim, kdvOrani: v.kdvOrani, kritikStok: v.kritikStok }));
         if (v.miktar) hareketYaz(firmaId, { depoId: g.depoId!, urunId: id, tur: 'acilis', yon: 1, miktar: v.miktar,
           birimMaliyet: v.birimMaliyet ?? null, lotNo: null, skt: null, belgeNo: null, aciklama: 'Aktarım açılış stoğu' });
       }

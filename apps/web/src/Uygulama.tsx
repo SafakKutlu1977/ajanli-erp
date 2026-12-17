@@ -6,6 +6,7 @@ import { Giris } from './sayfalar/Giris';
 import { Panel } from './sayfalar/Panel';
 import { CariDetay, Cariler } from './sayfalar/Cariler';
 import { Urunler } from './sayfalar/Urunler';
+import { UrunKartiSayfasi } from './sayfalar/UrunKarti';
 import { Depolar } from './sayfalar/Depolar';
 import { Stok } from './sayfalar/Stok';
 import { Aktarim } from './sayfalar/Aktarim';
@@ -66,9 +67,10 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
   if (!oturum) return <Giris api={api} demo={demo} girildi={() => { setHata(undefined); setOturum(true); }} />;
   if (!baglam) return <main><Durum hata={hata} yukleniyor /></main>;
 
-  const anaRota = rota.startsWith('fatura-') ? 'faturalar' : rota.startsWith('siparis-') ? 'siparisler' : rota.startsWith('cari-') ? 'cariler' : rota.startsWith('stok') ? 'stok' : rota;
+  const anaRota = rota.startsWith('urun-') ? 'urunler' : rota.startsWith('fatura-') ? 'faturalar' : rota.startsWith('siparis-') ? 'siparisler' : rota.startsWith('cari-') ? 'cariler' : rota.startsWith('stok') ? 'stok' : rota;
   let sayfa;
-  if (rota.startsWith('fatura-')) sayfa = <FaturaDetaySayfasi key={rota} id={rota.slice(7)} />;
+  if (rota.startsWith('urun-')) sayfa = <UrunKartiSayfasi key={rota} id={rota.slice(5)} />;
+  else if (rota.startsWith('fatura-')) sayfa = <FaturaDetaySayfasi key={rota} id={rota.slice(7)} />;
   else if (rota.startsWith('siparis-')) sayfa = <SiparisDetaySayfasi key={rota} id={rota.slice(8)} />;
   else if (rota.startsWith('cari-')) sayfa = <CariDetay key={rota} cariId={rota.slice(5)} />;
   else if (rota.startsWith('stok-')) sayfa = <Stok key={rota} depoId={rota.slice(5)} />;

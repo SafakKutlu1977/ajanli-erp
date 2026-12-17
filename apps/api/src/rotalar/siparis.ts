@@ -37,7 +37,7 @@ const BASLIK = `s.id, s.tur, s.no, s.tarih::text AS tarih, s.teslim_tarihi::text
   s.ara_toplam::float8 AS "araToplam", s.kdv_toplam::float8 AS "kdvToplam", s.genel_toplam::float8 AS "genelToplam",
   s.olusturma_zamani AS "olusturmaZamani"`;
 
-interface SatirKaydi { id: string; urun_id: string; miktar: number; teslim_miktar: number; birim_fiyat: number; iskonto_orani: number; urun_ad: string; kritik_stok: string; kod: string }
+interface SatirKaydi { id: string; urun_id: string; miktar: number; teslim_miktar: number; birim_fiyat: number; iskonto_orani: number; urun_ad: string; kritik_stok: string; kod: string; bakiye_kontrolu: boolean }
 
 async function siparisGetir(tx: TxSql, firmaId: string, id: string, kilitle = false) {
   const [s] = await tx`SELECT id, tur, no, durum, depo_id FROM erp.siparis WHERE id = ${id} AND firma_id = ${firmaId}
@@ -99,8 +99,9 @@ export async function siparisRotalari(app: FastifyInstance): Promise<void> {
       }
       await depoKontrol(tx, firmaId, g.depoId);
       const urunIdler = [...new Set(g.satirlar.map((s) => s.urunId))];
+      // Satınalmada kartın alış KDV'si, satışta satış KDV'si varsayılır.
       const urunler = await tx<{ id: string; kdv_orani: number }[]>`
-        SELECT id, kdv_orani FROM erp.urun WHERE id = ANY(${urunIdler}::uuid[]) AND aktif AND (firma_id = ${firmaId} OR ortak)`;
+        SELECT id, ${g.tur === 'satis' ? tx`kdv_orani` : tx`alis_kdv AS kdv_orani`} FROM erp.urun WHERE id = ANY(${urunIdler}::uuid[]) AND aktif AND (firma_id = ${firmaId} OR ortak)`;
       if (urunler.length !== urunIdler.length) throw bulunamadi('Ürün');
       const satirlar = g.satirlar.map((s) => ({ ...s, kdvOrani: s.kdvOrani ?? urunler.find((u) => u.id === s.urunId)!.kdv_orani }));
       const t = siparisToplamlari(satirlar);
@@ -165,7 +166,7 @@ export async function siparisRotalari(app: FastifyInstance): Promise<void> {
       const satirlar = await tx<SatirKaydi[]>`
         SELECT ss.id, ss.urun_id, ss.miktar::float8 AS miktar, ss.teslim_miktar::float8 AS teslim_miktar,
                ss.birim_fiyat::float8 AS birim_fiyat, ss.iskonto_orani::float8 AS iskonto_orani,
-               u.ad AS urun_ad, u.kritik_stok, u.kod
+               u.ad AS urun_ad, u.kritik_stok, u.kod, u.bakiye_kontrolu
         FROM erp.siparis_satir ss JOIN erp.urun u ON u.id = ss.urun_id WHERE ss.siparis_id = ${id}`;
       let teslimVar = false;
       for (const t of g.satirlar.filter((x) => x.miktar > 0)) {
@@ -177,7 +178,7 @@ export async function siparisRotalari(app: FastifyInstance): Promise<void> {
         }
         const satis = s.tur === 'satis';
         await hareketYaz(tx, yetki, firmaId, {
-          depoId: s.depo_id, urun: { id: satir.urun_id, kod: satir.kod, ad: satir.urun_ad, kritik_stok: satir.kritik_stok },
+          depoId: s.depo_id, urun: { id: satir.urun_id, kod: satir.kod, ad: satir.urun_ad, kritik_stok: satir.kritik_stok, bakiye_kontrolu: satir.bakiye_kontrolu },
           tur: satis ? 'sevk' : 'kabul', yon: satis ? -1 : 1, miktar: t.miktar,
           birimMaliyet: satis ? undefined : satir.birim_fiyat * (1 - satir.iskonto_orani / 100),
           belgeNo: g.belgeNo ?? s.no, aciklama: `${s.no} ${satis ? 'sevkiyat' : 'mal kabul'}`, siparisId: id,

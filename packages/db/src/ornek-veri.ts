@@ -53,6 +53,7 @@ export async function ornekVeriYukle(sql: Sql, parola: string): Promise<OrnekVer
       (${ag.id}, ${merkez.id}, true, 'HAM-004', 'Patates (dondurulmuş)', 'KG', 1, 50, true),
       (${ag.id}, ${merkez.id}, true, 'AMB-001', 'Burger kutusu', 'ADET', 20, 500, false)
       RETURNING id, kod`;
+    await tx`UPDATE erp.urun SET alis_kdv = kdv_orani, iade_kdv = kdv_orani WHERE ag_id = ${ag.id}`;
     const u = Object.fromEntries(urunler.map((r) => [r.kod, r.id]));
     await tx`INSERT INTO erp.stok_hareket (firma_id, depo_id, urun_id, tur, yon, miktar, birim_maliyet, aciklama) VALUES
       (${merkez.id}, ${mdDepo.id}, ${u['HAM-001']}, 'acilis', 1, 2400, 18.50, 'Açılış stoğu'),

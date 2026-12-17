@@ -36,6 +36,7 @@ export const VERI_SETLERI: VeriSeti[] = [
     boyutlar: [
       { ad: 'firma', baslik: 'Firma' }, { ad: 'depo', baslik: 'Depo' }, { ad: 'urun', baslik: 'Ürün' },
       { ad: 'urunKodu', baslik: 'Ürün kodu' }, { ad: 'birim', baslik: 'Birim' }, { ad: 'durum', baslik: 'Stok durumu' },
+      { ad: 'marka', baslik: 'Marka' }, { ad: 'kategori', baslik: 'Kategori' }, { ad: 'hesapTuru', baslik: 'Hesap türü' },
     ],
     olculer: [
       { ad: 'miktar', baslik: 'Miktar', toplama: 'toplam', alan: 'miktar' },
