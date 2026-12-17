@@ -622,6 +622,15 @@ export function demoApi(): Api & { sifirla(): void } {
     if (!x) throw hata(404, 'bulunamadi', 'Depo bulunamadı.');
     return x;
   };
+  /** Stokta miktar kalan kart pasife alınamaz; önce stok fişiyle sıfırlanmalı. */
+  const pasifEngeli = (u: DemoUrun) => {
+    const gorunen = firmaIdler();
+    const kalan = d.depolar.filter((x) => gorunen.includes(x.firmaId)).map((x) => ({ ad: x.ad, miktar: bakiye(x.id, u.id) }))
+      .filter((x) => Math.round(x.miktar * 1000) !== 0);
+    if (kalan.length) {
+      throw hata(409, 'stok_var', `${u.kod} stokta miktar varken pasife alınamaz (${kalan.map((x) => `${x.ad}: ${new Intl.NumberFormat('tr-TR').format(x.miktar)}`).join(', ')}). Önce çıkış ya da sayım fişiyle sıfıra çekin.`);
+    }
+  };
   const hareketYaz = (firmaId: string, h: Omit<Hareket, 'id' | 'firmaId' | 'tarih'> & { tarih?: string }) => {
     const once = bakiye(h.depoId, h.urunId);
     const u = d.urunler.find((x) => x.id === h.urunId)!;
@@ -902,6 +911,7 @@ export function demoApi(): Api & { sifirla(): void } {
       try {
         if (duzenlenebilir(firmaId, u)) {
           if (d.urunler.some((x) => x.id !== id && x.sahipFirmaId === u.sahipFirmaId && x.kod === g.kod)) throw hata(409, 'cakisma', 'Bu kayıt zaten var.');
+          if (u.aktif && !g.aktif) pasifEngeli(u);
           urunKisminiYaz(u, g);
         }
         firmaKisminiYaz(firmaId, u, g);
@@ -1474,6 +1484,16 @@ export function demoApi(): Api & { sifirla(): void } {
       }
       kaydet();
       return bekle({ ...sonuc, kaydedildi: true });
+    },
+    async urunAktiflik(firmaId, id, aktif) {
+      izin(firmaId, 'stok.yaz');
+      const u = gorunurUrun(firmaId, id);
+      if (u.sahipFirmaId !== firmaId || (u.ortak && !merkezMi())) throw hata(403, 'yasak', 'Merkezin ortak kartını yalnızca merkez pasife alabilir.');
+      if (u.aktif !== aktif) {
+        if (!aktif) pasifEngeli(u);
+        u.aktif = aktif; kaydet();
+      }
+      return bekle({ id, aktif });
     },
     async urunSil(firmaId, id) {
       izin(firmaId, 'stok.yaz');

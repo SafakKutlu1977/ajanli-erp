@@ -348,4 +348,36 @@ export async function evrakRotalari(app: FastifyInstance): Promise<void> {
     });
     return yanit.status(204).send();
   });
+
+  // ------------------------------------------------------------ Pasife alma
+  /** Hareketi olmayan ya da tüm depolarda bakiyesi sıfırlanmış stok pasife alınabilir. */
+  app.post('/firmalar/:firmaId/urunler/:id/aktiflik', async (istek) => {
+    const { firmaId, id } = idParam.parse(istek.params);
+    const yetki = firmaIzniGerekli(istek.yetki, firmaId, 'stok.yaz');
+    const { aktif } = z.object({ aktif: z.boolean() }).parse(istek.body);
+    return app.baglamla(istek, async (tx) => {
+      await tx`SELECT pg_advisory_xact_lock(hashtextextended(${'urun:' + id}, 0))`;
+      const [u] = await tx`SELECT id, kod, ad, firma_id, aktif FROM erp.urun WHERE id = ${id} AND (firma_id = ${firmaId} OR ortak)`;
+      if (!u) throw bulunamadi('Ürün');
+      if (u.firma_id !== firmaId) throw new IsHatasi(403, 'yasak', 'Merkezin ortak kartını yalnızca merkez pasife alabilir.');
+      if (u.aktif === aktif) return { id, aktif };
+      if (!aktif) await pasifEngeli(tx, id, u.kod);
+      await tx`UPDATE erp.urun SET aktif = ${aktif}, guncelleme = clock_timestamp() WHERE id = ${id}`;
+      await degisiklikKaydet(tx, yetki, { firmaId, islem: 'guncelle', tablo: 'urun', kayitId: id,
+        onceki: { aktif: u.aktif }, sonraki: { aktif }, olay: aktif ? 'UrunAktifEdildi' : 'UrunPasifeAlindi' });
+      return { id, aktif };
+    });
+  });
+}
+
+/** Stokta miktar kalan kart pasife alınamaz; önce stok fişiyle sıfırlanmalı. */
+export async function pasifEngeli(tx: TxSql, urunId: string, kod: string) {
+  const kalan = await tx`
+    SELECT d.ad, sum(h.yon * h.miktar)::float8 AS miktar
+    FROM erp.stok_hareket h JOIN erp.depo d ON d.id = h.depo_id
+    WHERE h.urun_id = ${urunId} GROUP BY d.ad HAVING round(sum(h.yon * h.miktar), 3) <> 0 ORDER BY d.ad`;
+  if (kalan.length) {
+    const liste = kalan.map((x) => `${x.ad}: ${new Intl.NumberFormat('tr-TR').format(x.miktar)}`).join(', ');
+    throw new IsHatasi(409, 'stok_var', `${kod} stokta miktar varken pasife alınamaz (${liste}). Önce çıkış ya da sayım fişiyle sıfıra çekin.`);
+  }
 }

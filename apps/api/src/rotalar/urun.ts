@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { IsHatasi, bulunamadi, yasak } from '../hata.js';
 import { firmaIzniGerekli, type Yetki } from '../yetki.js';
 import { degisiklikKaydet } from '../kayit.js';
+import { pasifEngeli } from './evrak.js';
 
 /**
  * Sekmeli stok kartı. Kart iki tür bilgi taşır:
@@ -490,6 +491,7 @@ export async function urunRotalari(app: FastifyInstance): Promise<void> {
       const onceki: Record<string, unknown> = await kartOku(tx, firmaId, id, yetki.merkezYetkili);
       let birimler: Set<string>;
       if (onceki.duzenlenebilir) {
+        if (onceki.aktif && !k.aktif) await pasifEngeli(tx, id, k.kod);
         if (k.ortak !== u.ortak) throw new IsHatasi(400, 'gecersiz_girdi', 'Ürünün ortak/yerel durumu sonradan değiştirilemez.');
         tutarlilikDenetle(k);
         await urunKisminiYaz(tx, id, firmaId, k);

@@ -114,6 +114,30 @@ describe('ekstreler ve stok silme', () => {
     expect((await o.istek(merkez, 'GET', f(`/cari-hareketler?cariId=${k.kdk}`))).json().every((x: { cariId: string }) => x.cariId === k.kdk)).toBe(true);
   });
 
+  it('stok pasife alınır: hareketsiz ya da fişle sıfırlanmışsa; miktar varken engellenir', async () => {
+    const bos = (await o.istek(merkez, 'POST', f('/urunler'), { kod: 'PAS-01', ad: 'Hareketsiz' })).json();
+    const r = await o.istek(merkez, 'POST', f(`/urunler/${bos.id}/aktiflik`), { aktif: false });
+    expect(r.json()).toEqual({ id: bos.id, aktif: false });
+    expect((await o.istek(merkez, 'GET', f(`/urunler/${bos.id}`))).json().aktif).toBe(false);
+
+    const u = (await o.istek(merkez, 'POST', f('/urunler'), { kod: 'PAS-02', ad: 'Fişle sıfırlanan' })).json();
+    await o.istek(merkez, 'POST', f('/stok/evraklar'), { tur: 'giris', depoId: k.depo, satirlar: [{ urunId: u.id, miktar: 7 }] });
+    const engel = await o.istek(merkez, 'POST', f(`/urunler/${u.id}/aktiflik`), { aktif: false });
+    expect(engel.statusCode).toBe(409);
+    expect(engel.json()).toMatchObject({ kod: 'stok_var' });
+    // Kart kaydında da aynı kural geçerli
+    const kart = (await o.istek(merkez, 'GET', f(`/urunler/${u.id}`))).json();
+    expect((await o.istek(merkez, 'PUT', f(`/urunler/${u.id}`), { ...kart, aktif: false })).statusCode).toBe(409);
+    await o.istek(merkez, 'POST', f('/stok/evraklar'), { tur: 'cikis', depoId: k.depo, satirlar: [{ urunId: u.id, miktar: 7 }] });
+    expect((await o.istek(merkez, 'POST', f(`/urunler/${u.id}/aktiflik`), { aktif: false })).json().aktif).toBe(false);
+    // Pasif karta hareket girilemez, yeniden aktif edilebilir
+    expect((await o.istek(merkez, 'POST', f('/stok/evraklar'), { tur: 'giris', depoId: k.depo, satirlar: [{ urunId: u.id, miktar: 1 }] })).statusCode).toBeGreaterThanOrEqual(400);
+    expect((await o.istek(merkez, 'POST', f(`/urunler/${u.id}/aktiflik`), { aktif: true })).json().aktif).toBe(true);
+    // Franchise merkezin ortak kartını pasife alamaz
+    const ortak = (await o.istek(merkez, 'POST', f('/urunler'), { kod: 'ORT-PAS', ad: 'Ortak', ortak: true })).json();
+    expect((await o.istek(kadikoy, 'POST', `/firmalar/${o.veri.kadikoyId}/urunler/${ortak.id}/aktiflik`, { aktif: false })).statusCode).toBe(403);
+  });
+
   it('hareketi olmayan stok kartı silinir; ortak kartı franchise silemez', async () => {
     const yeni = (await o.istek(merkez, 'POST', f('/urunler'), { kod: 'SIL-01', ad: 'Silinecek', fiyatlar: [{ tur: 'satis', birim: 'ADET', fiyat: 5 }] })).json();
     expect((await o.istek(merkez, 'DELETE', f(`/urunler/${yeni.id}`))).statusCode).toBe(204);

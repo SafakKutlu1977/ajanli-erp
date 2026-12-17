@@ -128,7 +128,7 @@ export const EKRANLAR: Record<string, EkranBilgisi> = {
     adimlar: [
       { metin: 'Stok listesindesiniz. Tüm stok kartlarınız miktar, birim, KDV ve fiyatlarıyla tek ızgarada.' },
       { metin: 'Sekmelerle stok listesi, stok durumu, stok evrakları, stok ekstresi ve fiyat grupları arasında geçersiniz.', hedef: '.secmeli.sekme' },
-      { metin: 'Soldaki İşlemler: Yeni (Ins), Aç (F4), Stok ekstresi, Giriş/Çıkış evrakı, Tazele (F5) ve Sil (Ctrl+Del). Hareketi olmayan stok silinebilir.', hedef: '.islemler' },
+      { metin: 'Soldaki İşlemler: Yeni (Ins), Aç (F4), Stok ekstresi, Giriş/Çıkış evrakı, Tazele (F5) ve Sil (Ctrl+Del). Hareketi olmayan stok silinebilir. Pasife al ise hareketi olmayan ya da stok fişleriyle sıfıra çekilmiş kartı kullanımdan kaldırır; pasifleri görmek için süzgeç satırındaki Aktif kutusunu işaretleyin.', hedef: '.islemler' },
       { metin: 'Sütunlar düğmesiyle istemediğiniz sütunu (ör. Marka) gizler, Barkod, Alt kategori, Raf/reyon gibi sütunları ekler ve sırasını değiştirirsiniz. Seçiminiz hatırlanır.', hedef: '.sutun-dugme' },
       { metin: 'Başlıkların altındaki kutuya yazarak süzersiniz. Yanındaki huniden aynı sütunda birden çok değer seçebilirsiniz; ör. Hesap türünde hem Ticari mal hem Mamul. Etkin süzgeçler üstte görünür. Ok tuşlarıyla gezinir, Enter ya da çift tıkla kartı açarsınız.', hedef: 'tr.suzgec' },
       { metin: 'Alttaki panel seçili stoğun depo depo miktarlarını gösterir.', hedef: '.depo-alt' },

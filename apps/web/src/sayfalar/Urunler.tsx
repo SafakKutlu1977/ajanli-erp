@@ -90,6 +90,7 @@ export function Urunler() {
 
   const sec = liste.find((u) => u.id === secili) ?? liste[0];
   const depoSatirlari = sec ? (veri?.stok ?? []).filter((s) => s.urunId === sec.id) : [];
+  const kendiKarti = !!sec && yazabilir && sec.sahipFirmaId === firmaId && (!sec.ortak || merkezFirma);
   const silinebilir = !!sec && yazabilir && !sec.hareketVar && sec.sahipFirmaId === firmaId && (!sec.ortak || merkezFirma);
 
   async function sil() {
@@ -99,6 +100,20 @@ export function Urunler() {
       await api.urunSil(firmaId, sec.id);
       setMesaj({ tur: 'basari', metin: `${sec.kod} silindi.` });
       setSecili(undefined); setYenile((x) => x + 1);
+    } catch (e) {
+      setMesaj({ tur: 'hata', metin: hataMesaji(e) }); olayYay({ tur: 'hata', mesaj: hataMesaji(e) });
+    }
+  }
+
+  async function aktiflikDegistir() {
+    if (!sec || !kendiKarti) return;
+    const aktif = !sec.aktif;
+    if (!aktif && !confirm(`${sec.kod} · ${sec.ad} pasife alınsın mı? Pasif karta stok hareketi ve sipariş girilemez.`)) return;
+    try {
+      await api.urunAktiflik(firmaId, sec.id, aktif);
+      setMesaj({ tur: 'basari', metin: `${sec.kod} ${aktif ? 'yeniden aktif edildi' : 'pasife alındı'}.` });
+      if (!aktif && !pasif) setPasif(true);
+      setYenile((x) => x + 1);
     } catch (e) {
       setMesaj({ tur: 'hata', metin: hataMesaji(e) }); olayYay({ tur: 'hata', mesaj: hataMesaji(e) });
     }
@@ -147,12 +162,18 @@ export function Urunler() {
           <button onClick={() => git('stokevraklari')}><Ikon ad="not" /><span>Stok evrakları</span></button>
           <button onClick={() => setYenile((x) => x + 1)}><Ikon ad="yenile" /><span>Tazele</span><kbd>F5</kbd></button>
           {yazabilir && (
+            <button disabled={!kendiKarti} onClick={aktiflikDegistir}
+              title={!sec ? '' : !kendiKarti ? 'Merkezin ortak kartını yalnızca merkez değiştirir' : sec.aktif ? 'Hareketi yoksa ya da stok fişleriyle sıfırlandıysa pasife alınır' : 'Kartı yeniden kullanıma açar'}>
+              <Ikon ad={sec && !sec.aktif ? 'onay' : 'kapat'} /><span>{sec && !sec.aktif ? 'Aktif et' : 'Pasife al'}</span>
+            </button>
+          )}
+          {yazabilir && (
             <button className="tehlike" disabled={!silinebilir} onClick={sil}
               title={!sec ? '' : sec.hareketVar ? 'Hareketi olan stok silinemez' : !silinebilir ? 'Bu kartı silemezsiniz' : 'Hareketi olmadığı için silinebilir'}>
               <Ikon ad="sil" /><span>Sil</span><kbd>Ctrl+Del</kbd>
             </button>
           )}
-          {sec && yazabilir && !silinebilir && <p className="ipucu kisayollar">{sec.hareketVar ? 'Hareketi olan stok silinemez; kartta pasife alabilirsiniz.' : 'Merkezin ortak kartını yalnızca merkez siler.'}</p>}
+          {sec && yazabilir && !silinebilir && <p className="ipucu kisayollar">{sec.hareketVar ? 'Hareketi olan stok silinemez. Stoğu fişle sıfırlayıp Pasife al ile kullanımdan kaldırabilirsiniz.' : 'Merkezin ortak kartını yalnızca merkez siler.'}</p>}
         </aside>
 
         <div className="stok-liste-govde">

@@ -282,7 +282,7 @@ export function UrunKartiSayfasi({ id }: { id: string }) {
                     <label className="kutu"><input {...kutu('seriTakibi')} /> Seri numarası takibi</label>
                     <label className="kutu"><input {...kutu('bakiyeKontrolu')} /> Bakiye kontrolü (eksi stoğa izin verme)</label>
                     <label className="kutu"><input {...kutu('iadeEdilemez')} /> İade edilemez</label>
-                    <label className="kutu"><input {...kutu('aktif')} /> Kart aktif</label>
+                    <label className="kutu" title="Hareketi yoksa ya da stok fişleriyle sıfıra çekildiyse pasife alınabilir"><input {...kutu('aktif')} /> Kart aktif <small className="soluk">(stok sıfırsa pasife alınır)</small></label>
                   </div>
                   <div className="izgara"><label>İade süresi (gün)<SayiKutusu {...sayi('iadeGun')} disabled={kilitli || g.iadeEdilemez} /></label></div>
                 </Grup>

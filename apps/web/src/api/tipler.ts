@@ -347,6 +347,7 @@ export interface Api {
   faturaAyarlari(firmaId: string): Promise<FaturaAyarlari>;
   faturaAyarKaydet(firmaId: string, g: FaturaAyarGirdisi): Promise<unknown>;
   urunSil(firmaId: string, id: string): Promise<void>;
+  urunAktiflik(firmaId: string, id: string, aktif: boolean): Promise<{ id: string; aktif: boolean }>;
   evraklar(firmaId: string, f?: { tur?: string; depoId?: string; urunId?: string; baslangic?: string; bitis?: string; ara?: string }): Promise<StokEvrakOzeti[]>;
   evrak(firmaId: string, id: string): Promise<StokEvrak>;
   evrakKaydet(firmaId: string, g: StokEvrakGirdisi, id?: string): Promise<StokEvrak>;

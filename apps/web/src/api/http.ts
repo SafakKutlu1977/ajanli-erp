@@ -102,6 +102,7 @@ export function httpApi(taban = ''): Api {
     irsaliyeGonder: (f, id) => istek('POST', `/firmalar/${f}/sevkiyatlar/${id}/gonder`),
     irsaliyeDurum: (f, id) => istek('POST', `/firmalar/${f}/sevkiyatlar/${id}/durum`),
     urunSil: (f, id) => istek('DELETE', `/firmalar/${f}/urunler/${id}`),
+    urunAktiflik: (f, id, aktif) => istek('POST', `/firmalar/${f}/urunler/${id}/aktiflik`, { aktif }),
     evraklar: (f, filtre) => istek('GET', `/firmalar/${f}/stok/evraklar${q({ ...filtre })}`),
     evrak: (f, id) => istek('GET', `/firmalar/${f}/stok/evraklar/${id}`),
     evrakKaydet: (f, g, id) => istek(id ? 'PUT' : 'POST', `/firmalar/${f}/stok/evraklar${id ? `/${id}` : ''}`, g),
