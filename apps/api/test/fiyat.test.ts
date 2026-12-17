@@ -79,3 +79,26 @@ describe('fiyat grupları', () => {
     expect((await o.istek(merkez, 'GET', f(`/fiyat?urunId=${k.kofte}&cariId=${k.kdk}&tarih=2027-02-01`))).json().birimFiyat).toBe(19);
   });
 });
+
+describe('grup fiyat listesi', () => {
+  it('grubun tüm stok fiyatlarını listeler, toplu yazar ve siler; cariye yansır; kademe korunur', async () => {
+    let l = (await o.istek(merkez, 'GET', f(`/fiyat-gruplari/${k.bayi}/fiyatlar`))).json();
+    expect(l.grup.ad).toBe('Franchise bayi');
+    const kofte = l.satirlar.find((s: { urunId: string }) => s.urunId === k.kofte);
+    expect(kofte.grupFiyati).toBeGreaterThan(0);
+    expect(kofte.digerSatir).toBe(1);
+    expect(l.satirlar.find((s: { urunId: string }) => s.urunId === k.ekmek).grupFiyati).toBeNull();
+    const p = await o.istek(merkez, 'PUT', f(`/fiyat-gruplari/${k.bayi}/fiyatlar`), { fiyatlar: [{ urunId: k.ekmek, fiyat: 7.75 }, { urunId: k.kofte, fiyat: 22.5 }] });
+    expect(p.json()).toEqual({ yazilan: 2, silinen: 0 });
+    const sor = async (q: string) => (await o.istek(merkez, 'GET', f(`/fiyat?${q}`))).json();
+    expect(await sor(`urunId=${k.ekmek}&cariId=${k.kdk}`)).toMatchObject({ birimFiyat: 7.75, kaynak: 'grup' });
+    expect(await sor(`urunId=${k.kofte}&cariId=${k.kdk}`)).toMatchObject({ birimFiyat: 22.5 });
+    // Kademeli / farklı birimli grup satırı korunur
+    const sonra = (await o.istek(merkez, 'GET', f(`/fiyat-gruplari/${k.bayi}/fiyatlar`))).json();
+    expect(sonra.satirlar.find((s: { urunId: string }) => s.urunId === k.kofte)).toMatchObject({ grupFiyati: 22.5, digerSatir: 1 });
+    await o.istek(merkez, 'PUT', f(`/fiyat-gruplari/${k.bayi}/fiyatlar`), { fiyatlar: [{ urunId: k.ekmek, fiyat: null }] });
+    l = (await o.istek(merkez, 'GET', f(`/fiyat-gruplari/${k.bayi}/fiyatlar`))).json();
+    expect(l.satirlar.find((s: { urunId: string }) => s.urunId === k.ekmek).grupFiyati).toBeNull();
+    expect((await o.istek(kadikoy, 'GET', f(`/fiyat-gruplari/${k.bayi}/fiyatlar`))).statusCode).toBe(404);
+  });
+});

@@ -137,6 +137,13 @@ export interface StokEslestirme {
   eslesmeler: { id: string; urunId: string; urunKodu: string; urunAdi: string; cariId: string; cariKodu: string; cariUnvan: string; tedarikciKodu: string | null; fiyat: number | null; tedarikGun: number; varsayilan: boolean }[];
   eksikler: { urunId: string; urunKodu: string; urunAdi: string; cariId: string; cariUnvan: string; siparisSayisi: number }[];
 }
+export interface GrupFiyatSatiri {
+  urunId: string; kod: string; ad: string; birim: string; kategori: string | null; marka: string | null;
+  genelFiyat: number | null; kartFiyati: number | null; grupFiyati: number | null;
+  /** Bu grupta kademeli, tarihli ya da başka birimli fiyat satırı sayısı (stok kartında yönetilir). */
+  digerSatir: number;
+}
+export interface GrupFiyatListesi { grup: { id: string; kod: string; ad: string; tur: 'satis' | 'alis'; aktif: boolean }; satirlar: GrupFiyatSatiri[] }
 export interface MaliAnalizSorgusu { tarih?: string; maliyet?: 'ortalama' | 'sonAlis'; cariBas?: string; cariBit?: string }
 export interface MaliKalemGirdisi { kod: string; tutar: number; aciklama?: string }
 export interface TopluGuncellemeAlanlari {
@@ -430,6 +437,8 @@ export interface Api {
   fiyatGruplari(firmaId: string): Promise<FiyatGrubu[]>;
   fiyatGrubuKaydet(firmaId: string, g: FiyatGrubuGirdisi, id?: string): Promise<FiyatGrubu>;
   fiyatGrubuCarileri(firmaId: string, id: string, cariIdler: string[]): Promise<{ eklenen: number; cikarilan: number; toplam: number }>;
+  grupFiyatlari(firmaId: string, id: string): Promise<GrupFiyatListesi>;
+  grupFiyatlariKaydet(firmaId: string, id: string, fiyatlar: { urunId: string; fiyat: number | null }[]): Promise<{ yazilan: number; silinen: number }>;
   cariFiyatGrubuKaydet(firmaId: string, cariId: string, g: { satisFiyatGrubuId: string | null; alisFiyatGrubuId: string | null }): Promise<unknown>;
   fiyat(firmaId: string, s: { urunId: string; cariId?: string; tur?: 'satis' | 'alis'; birim?: string; miktar?: number; tarih?: string }): Promise<FiyatYaniti>;
 }

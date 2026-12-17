@@ -135,6 +135,8 @@ export function httpApi(taban = ''): Api {
     fiyatGruplari: (f) => istek('GET', `/firmalar/${f}/fiyat-gruplari`),
     fiyatGrubuKaydet: (f, g, id) => istek(id ? 'PUT' : 'POST', `/firmalar/${f}/fiyat-gruplari${id ? `/${id}` : ''}`, g),
     fiyatGrubuCarileri: (f, id, cariIdler) => istek('PUT', `/firmalar/${f}/fiyat-gruplari/${id}/cariler`, { cariIdler }),
+    grupFiyatlari: (f, id) => istek('GET', `/firmalar/${f}/fiyat-gruplari/${id}/fiyatlar`),
+    grupFiyatlariKaydet: (f, id, fiyatlar) => istek('PUT', `/firmalar/${f}/fiyat-gruplari/${id}/fiyatlar`, { fiyatlar }),
     cariFiyatGrubuKaydet: (f, id, g) => istek('PUT', `/firmalar/${f}/cariler/${id}/fiyat-gruplari`, g),
     fiyat: (f, s) => istek('GET', `/firmalar/${f}/fiyat${q({ ...s, miktar: s.miktar?.toString() })}`),
   };

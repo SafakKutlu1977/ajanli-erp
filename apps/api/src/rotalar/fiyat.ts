@@ -125,6 +125,64 @@ export async function fiyatRotalari(app: FastifyInstance): Promise<void> {
     });
   });
 
+  /**
+   * Grubun fiyat listesi: firmanın gördüğü her aktif stok için genel fiyat, kart fiyatı ve bu grubun temel fiyatı
+   * (ana birim, 1 ve üstü, tarihsiz). Kademeli ya da tarihli grup fiyatları stok kartında yönetilir; burada sayısı gösterilir.
+   */
+  app.get('/firmalar/:firmaId/fiyat-gruplari/:id/fiyatlar', async (istek) => {
+    const { firmaId, id } = idParam.parse(istek.params);
+    firmaIzniGerekli(istek.yetki, firmaId, 'stok.oku');
+    return app.baglamla(istek, async (tx) => {
+      const [g] = await tx`SELECT id, kod, ad, tur, aktif FROM erp.fiyat_grubu WHERE id = ${id} AND firma_id = ${firmaId}`;
+      if (!g) throw bulunamadi('Fiyat grubu');
+      const satirlar = await tx`
+        SELECT u.id AS "urunId", u.kod, u.ad, u.birim, u.kategori1 AS kategori, u.marka,
+          (SELECT p.fiyat::float8 FROM erp.urun_fiyat p WHERE p.urun_id = u.id AND p.firma_id = ${firmaId} AND p.tur = ${g.tur}
+             AND p.fiyat_grubu_id IS NULL AND p.birim = u.birim AND p.min_miktar <= 1 AND p.para_birimi = 'TRY'
+             AND (p.baslangic IS NULL OR p.baslangic <= current_date) AND (p.bitis IS NULL OR p.bitis >= current_date)
+           ORDER BY p.baslangic DESC NULLS LAST LIMIT 1) AS "genelFiyat",
+          (SELECT CASE WHEN ${g.tur} = 'satis' THEN a.satis_fiyati ELSE a.alis_fiyati END::float8 FROM erp.urun_fiyat_ayar a
+           WHERE a.urun_id = u.id AND a.firma_id = ${firmaId}) AS "kartFiyati",
+          (SELECT p.fiyat::float8 FROM erp.urun_fiyat p WHERE p.urun_id = u.id AND p.firma_id = ${firmaId} AND p.fiyat_grubu_id = ${id}
+             AND p.birim = u.birim AND p.min_miktar = 1 AND p.baslangic IS NULL AND p.bitis IS NULL LIMIT 1) AS "grupFiyati",
+          (SELECT count(*)::int FROM erp.urun_fiyat p WHERE p.urun_id = u.id AND p.firma_id = ${firmaId} AND p.fiyat_grubu_id = ${id}
+             AND NOT (p.birim = u.birim AND p.min_miktar = 1 AND p.baslangic IS NULL AND p.bitis IS NULL)) AS "digerSatir"
+        FROM erp.urun u
+        WHERE (u.firma_id = ${firmaId} OR u.ortak) AND u.aktif AND u.hesap_turu <> 'demirbas'
+        ORDER BY u.kod`;
+      return { grup: g, satirlar };
+    });
+  });
+
+  /** Grubun temel fiyatlarını toplu yazar; fiyatı boş (null) gelen stokun grup fiyatı silinir. */
+  app.put('/firmalar/:firmaId/fiyat-gruplari/:id/fiyatlar', async (istek) => {
+    const { firmaId, id } = idParam.parse(istek.params);
+    const yetki = firmaIzniGerekli(istek.yetki, firmaId, 'stok.yaz');
+    const { fiyatlar } = z.object({
+      fiyatlar: z.array(z.object({ urunId: z.string().uuid(), fiyat: z.number().min(0).max(1e12).nullable() })).min(1).max(5000),
+    }).parse(istek.body);
+    return app.baglamla(istek, async (tx) => {
+      const [g] = await tx`SELECT id, ad, tur FROM erp.fiyat_grubu WHERE id = ${id} AND firma_id = ${firmaId}`;
+      if (!g) throw bulunamadi('Fiyat grubu');
+      const idler = [...new Set(fiyatlar.map((f) => f.urunId))];
+      const urunler = await tx`SELECT id, birim FROM erp.urun WHERE id = ANY(${idler}::uuid[]) AND (firma_id = ${firmaId} OR ortak)`;
+      if (urunler.length !== idler.length) throw bulunamadi('Ürün');
+      const birim = new Map(urunler.map((u) => [u.id as string, u.birim as string]));
+      let yazilan = 0; let silinen = 0;
+      for (const f of fiyatlar) {
+        const b = birim.get(f.urunId)!;
+        const silindi = await tx`DELETE FROM erp.urun_fiyat WHERE urun_id = ${f.urunId} AND firma_id = ${firmaId} AND fiyat_grubu_id = ${id}
+          AND birim = ${b} AND min_miktar = 1 AND baslangic IS NULL AND bitis IS NULL RETURNING id`;
+        if (f.fiyat === null) { silinen += silindi.length; continue; }
+        await tx`INSERT INTO erp.urun_fiyat (ag_id, firma_id, urun_id, ortak, tur, liste, fiyat_grubu_id, min_miktar, birim, fiyat, para_birimi, kdv_dahil)
+          VALUES (${yetki.agId}, ${firmaId}, ${f.urunId}, false, ${g.tur}, ${g.ad}, ${id}, 1, ${b}, ${f.fiyat}, 'TRY', false)`;
+        yazilan++;
+      }
+      await degisiklikKaydet(tx, yetki, { firmaId, islem: 'guncelle', tablo: 'fiyat_grubu', kayitId: id, sonraki: { fiyatlar } });
+      return { yazilan, silinen };
+    });
+  });
+
   /** Tek carinin fiyat grupları (cari kartından). */
   app.put('/firmalar/:firmaId/cariler/:id/fiyat-gruplari', async (istek) => {
     const { firmaId, id } = idParam.parse(istek.params);

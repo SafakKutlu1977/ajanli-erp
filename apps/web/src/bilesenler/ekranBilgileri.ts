@@ -325,5 +325,6 @@ export function ekranAnahtari(rota: string): string {
   if (rota.startsWith('cariekstre') || rota.startsWith('rapor-cariekstre')) return 'cariekstre';
   if (rota.startsWith('stok')) return 'stok';
   if (rota === 'analiz-kalemler') return 'analizKalem';
+  if (rota.startsWith('fiyatgrubu-')) return 'stokListeEk';
   return EKRANLAR[rota] ? rota : 'panel';
 }

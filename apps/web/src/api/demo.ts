@@ -2138,6 +2138,45 @@ export function demoApi(): Api & { sifirla(): void } {
       kaydet();
       return bekle(grupGorunum(kayit));
     },
+    async grupFiyatlari(firmaId, id) {
+      izin(firmaId, 'stok.oku');
+      const g = d.fiyatGruplari.find((x) => x.id === id && x.firmaId === firmaId);
+      if (!g) throw hata(404, 'bulunamadi', 'Fiyat grubu bulunamadı.');
+      const bugunT = gunOnce(0);
+      const temel = (f: UrunFiyat, birim: string) => f.birim === birim && (f.minMiktar ?? 1) === 1 && !f.baslangic && !f.bitis;
+      const satirlar = d.urunler.filter((u) => (u.ortak || u.sahipFirmaId === firmaId) && u.aktif && u.hesapTuru !== 'demirbas')
+        .sort((a, b) => a.kod.localeCompare(b.kod)).map((u) => {
+          const fv = u.firmaVerisi[firmaId];
+          const l = fv?.fiyatlar ?? [];
+          const genel = l.find((f) => f.tur === g.tur && !f.fiyatGrubuId && f.birim === u.birim && (f.minMiktar ?? 1) <= 1 && f.paraBirimi === 'TRY'
+            && (!f.baslangic || f.baslangic <= bugunT) && (!f.bitis || f.bitis >= bugunT));
+          const grup = l.find((f) => f.fiyatGrubuId === id && temel(f, u.birim));
+          const a = fv?.fiyatAyar;
+          return { urunId: u.id, kod: u.kod, ad: u.ad, birim: u.birim, kategori: u.kategori1 ?? null, marka: u.marka ?? null,
+            genelFiyat: genel?.fiyat ?? null, kartFiyati: (g.tur === 'satis' ? a?.satisFiyati : a?.alisFiyati) ?? null,
+            grupFiyati: grup?.fiyat ?? null, digerSatir: l.filter((f) => f.fiyatGrubuId === id && !temel(f, u.birim)).length };
+        });
+      return bekle({ grup: { id: g.id, kod: g.kod, ad: g.ad, tur: g.tur, aktif: g.aktif }, satirlar });
+    },
+    async grupFiyatlariKaydet(firmaId, id, fiyatlar) {
+      izin(firmaId, 'stok.yaz');
+      const g = d.fiyatGruplari.find((x) => x.id === id && x.firmaId === firmaId);
+      if (!g) throw hata(404, 'bulunamadi', 'Fiyat grubu bulunamadı.');
+      let yazilan = 0; let silinen = 0;
+      for (const f of fiyatlar) {
+        const u = gorunurUrun(firmaId, f.urunId);
+        if (f.fiyat !== null && !(f.fiyat >= 0)) throw hata(400, 'gecersiz_girdi', `${u.kod}: fiyat sıfır ya da pozitif olmalı.`);
+        const fv = (u.firmaVerisi[firmaId] ??= bosFirmaVerisi());
+        const once = fv.fiyatlar.length;
+        fv.fiyatlar = fv.fiyatlar.filter((x) => !(x.fiyatGrubuId === id && x.birim === u.birim && (x.minMiktar ?? 1) === 1 && !x.baslangic && !x.bitis));
+        if (f.fiyat === null) { silinen += once - fv.fiyatlar.length; continue; }
+        fv.fiyatlar.push({ tur: g.tur, liste: g.ad, fiyatGrubuId: id, birim: u.birim, minMiktar: 1, fiyat: Math.round(f.fiyat * 10000) / 10000,
+          paraBirimi: 'TRY', kdvDahil: false, ortak: false });
+        yazilan++;
+      }
+      kaydet();
+      return bekle({ yazilan, silinen });
+    },
     async fiyatGrubuCarileri(firmaId, id, cariIdler) {
       izin(firmaId, 'cari.yaz');
       const g = d.fiyatGruplari.find((x) => x.id === id && x.firmaId === firmaId);

@@ -1134,3 +1134,15 @@ tr.satir-uyari td{color:var(--vurgu)}
 .mali-tablo .s{text-align:right!important}
 @media(max-width:640px){ .mali-ozet{grid-template-columns:repeat(2,minmax(0,1fr))} .mali-ozet>div{padding:7px 10px} }
 @media(max-width:900px){ .mali-tablo{table-layout:auto} .mali-tablo th.c-ad,.mali-tablo th.c-bakiye{width:auto} }
+
+/* Grup fiyatları */
+.toplu-doldur{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 14px;padding:10px 12px;margin:0 0 10px;border:1.5px dashed var(--cizgi);border-radius:10px;background:var(--panel)}
+.toplu-doldur>b{display:inline-flex;align-items:center;gap:6px;align-self:center;font-size:13.5px}
+.toplu-doldur label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--soluk)}
+.toplu-doldur label.satir-kutu{flex-direction:row;align-items:center;align-self:center;color:var(--ink);font-size:13px}
+.toplu-doldur select,.toplu-doldur input:not([type=checkbox]){min-height:34px;padding:4px 8px}
+.toplu-doldur #gf-oran{width:80px}
+input.grup-fiyat-girdi{width:110px;min-height:30px;padding:3px 8px;text-align:right;font-variant-numeric:tabular-nums}
+input.grup-fiyat-girdi.degisti{border-color:var(--vurgu);background:var(--vurgu-acik)}
+input.grup-fiyat-girdi.hatali{border-color:var(--vurgu);outline:2px solid var(--vurgu)}
+.veri-izgara .arti{color:var(--iyi)}.veri-izgara .eksi{color:var(--vurgu)}
