@@ -71,6 +71,8 @@ export async function ornekVeriYukle(sql: Sql, parola: string): Promise<OrnekVer
       (${fr1.id}, ${kdkDepo.id}, ${u['HAM-001']}, 'acilis', 1, 240, 18.50, 'Açılış stoğu'),
       (${fr1.id}, ${kdkDepo.id}, ${u['HAM-002']}, 'acilis', 1, 120, 6.20, 'Açılış stoğu'),
       (${fr1.id}, ${kdkDepo.id}, ${u['HAM-004']}, 'acilis', 1, 35, 45.00, 'Açılış stoğu')`;
+    // Elle girilen hareketler stok evraklarına bağlanır (düzenlenebilsin diye).
+    await tx`SELECT erp.hareketleri_evrakla()`;
     // Cariler
     const [tedarikci] = await tx`INSERT INTO erp.cari (firma_id, kod, tur, unvan, vergi_no, telefon)
       VALUES (${merkez.id}, 'T-001', 'tedarikci', 'Anadolu Et Ürünleri A.Ş.', '4440001112', '0216 000 00 00') RETURNING id`;

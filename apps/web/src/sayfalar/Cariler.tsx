@@ -1,3 +1,4 @@
+import { CariSekmeleri } from './Ekstreler';
 import { Ikon } from '../bilesenler/Ikon';
 import { useState } from 'react';
 import type { BelgeTuru, CariTuru, FiyatGrubu } from '../api/tipler';
@@ -5,7 +6,7 @@ import { useBaglam } from '../baglam';
 import { Baslik, Durum, Pencere, bugun, tarih, tl, useForm, useVeri } from '../bilesenler/ortak';
 
 export const CARI_TURLERI: Record<CariTuru, string> = { musteri: 'Müşteri', tedarikci: 'Tedarikçi', her_ikisi: 'Müşteri ve tedarikçi' };
-const BELGE_TURLERI: Record<BelgeTuru, string> = {
+export const BELGE_TURLERI: Record<BelgeTuru, string> = {
   acilis: 'Açılış', fatura: 'Fatura', tahsilat: 'Tahsilat', odeme: 'Ödeme', iade: 'İade', duzeltme: 'Düzeltme',
 };
 
@@ -29,6 +30,7 @@ export function Cariler() {
       <Baslik ikon="cariler" baslik="Cariler" aciklama="Müşteri ve tedarikçi hesapları. (B) borçlu, (A) alacaklı bakiye.">
         {izin('cari.yaz') && <button className="ana" onClick={() => { form.sifirla(); setAcik(true); }}><Ikon ad="arti" />Yeni cari</button>}
       </Baslik>
+      <CariSekmeleri aktif="liste" />
       <div className="filtre">
         <label>Ara<input id="cari-ara" placeholder="Unvan, kod veya vergi no" value={ara} onChange={(e) => setAra(e.target.value)} /></label>
         <label>Tür<select id="cari-tur" value={tur} onChange={(e) => setTur(e.target.value as CariTuru | '')}>
@@ -113,6 +115,7 @@ export function CariDetay({ cariId }: { cariId: string }) {
       {veri && (
         <>
           <Baslik ikon="cariler" baslik={veri.unvan} aciklama={<>{veri.kod} · {CARI_TURLERI[veri.tur]}{veri.vergiNo && ` · VKN ${veri.vergiNo}`}{veri.telefon && ` · ${veri.telefon}`}</>}>
+            <button onClick={() => git(`cariekstre-${cariId}`)}><Ikon ad="rapor" />Cari ekstresi</button>
             {izin('cari.yaz') && <button className="ana" onClick={() => { form.sifirla(); setAcik(true); }}><Ikon ad="arti" />Hareket ekle</button>}
           </Baslik>
           <div className="rakamlar">
@@ -137,7 +140,7 @@ export function CariDetay({ cariId }: { cariId: string }) {
             </div>
           </section>
           <section className="panel">
-            <h2>Hesap ekstresi</h2>
+            <div className="panel-ust"><h2>Hesap hareketleri</h2><button className="sade" onClick={() => git(`cariekstre-${cariId}`)}>Tarih aralıklı ekstre ve yazdırma ›</button></div>
             {veri.hareketler.length === 0 ? <p className="bos">Henüz hareket yok.</p> : (
               <div className="scroll"><table className="stack">
                 <thead><tr><th>Tarih</th><th>Belge</th><th>Açıklama</th><th className="s">Borç</th><th className="s">Alacak</th><th className="s">Bakiye</th></tr></thead>

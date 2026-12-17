@@ -135,4 +135,38 @@ describe('demo API', () => {
     await expect(api.urunGuncelle('f-merkez', 'u1', { ...(girdi as object), fiyatlar } as never)).rejects.toMatchObject({ durum: 400 });
     await expect(api.urunGuncelle('f-merkez', 'u1', { ...(girdi as object), fiyatlar: [...k.fiyatlar, k.fiyatlar[1]] } as never)).rejects.toMatchObject({ durum: 400 });
   });
+
+  it('stok evrakı: aç, düzenle, sil; eksi stok ve hareketli kart silme engellenir', async () => {
+    await api.giris('merkez@ornek.test', 'demo');
+    const l = await api.evraklar('f-merkez', { urunId: 'u1' });
+    expect(l.some((e) => e.tur === 'acilis' && e.duzenlenebilir)).toBe(true);
+    expect(l.some((e) => e.kaynak === 'evrak' && e.tur === 'cikis')).toBe(true);
+    expect((await api.evraklar('f-merkez', { urunId: 'u2' })).some((e) => e.kaynak === 'siparis' && !e.duzenlenebilir)).toBe(true);
+    const once = (await api.stokEkstresi('f-merkez', 'u1', { depoId: 'd-ana' })).sonBakiye;
+    const ev = await api.evrakKaydet('f-merkez', { tur: 'giris', depoId: 'd-ana', satirlar: [{ urunId: 'u1', miktar: 100 }, { urunId: 'u2', miktar: 5 }] });
+    expect(ev.no).toMatch(/^GRS-\d{4}-\d{5}$/);
+    expect((await api.stokEkstresi('f-merkez', 'u1', { depoId: 'd-ana' })).sonBakiye).toBe(once + 100);
+    await api.evrakKaydet('f-merkez', { tur: 'giris', depoId: 'd-ana', satirlar: [{ urunId: 'u1', miktar: 40 }] }, ev.id);
+    expect((await api.evrak('f-merkez', ev.id)).satirlar).toHaveLength(1);
+    expect((await api.stokEkstresi('f-merkez', 'u1', { depoId: 'd-ana' })).sonBakiye).toBe(once + 40);
+    // Tüm stoğu çık, sonra girişi silmek eksiye düşürür
+    await api.evrakKaydet('f-merkez', { tur: 'cikis', depoId: 'd-ana', satirlar: [{ urunId: 'u1', miktar: once + 40 }] });
+    await expect(api.evrakSil('f-merkez', ev.id)).rejects.toMatchObject({ kod: 'yetersiz_stok' });
+    expect((await api.stokEkstresi('f-merkez', 'u1', { depoId: 'd-ana' })).sonBakiye).toBe(0);
+    await expect(api.urunSil('f-merkez', 'u1')).rejects.toMatchObject({ durum: 409 });
+    const yeni = await api.urunEkle('f-merkez', { kod: 'SIL-1', ad: 'Silinecek kart' });
+    expect((await api.urunler('f-merkez')).find((u) => u.id === yeni.id)?.hareketVar).toBe(false);
+    await api.urunSil('f-merkez', yeni.id);
+    await expect(api.urun('f-merkez', yeni.id)).rejects.toMatchObject({ durum: 404 });
+  });
+
+  it('cari ekstresi devir ve yürüyen bakiye verir', async () => {
+    await api.giris('merkez@ornek.test', 'demo');
+    const t = await api.cariEkstresi('f-merkez', 'c1');
+    expect(t.sonBakiye).toBe((await api.cari('f-merkez', 'c1')).bakiye);
+    const son = t.satirlar[t.satirlar.length - 1].tarih;
+    const sonra = await api.cariEkstresi('f-merkez', 'c1', { baslangic: son });
+    expect(sonra.devir + sonra.satirlar.reduce((x, h) => x + h.borc - h.alacak, 0)).toBeCloseTo(t.sonBakiye);
+    expect((await api.cariHareketleri('f-merkez', { cariId: 'c1' })).every((h) => h.cariUnvan.startsWith('Anadolu'))).toBe(true);
+  });
 });

@@ -31,6 +31,10 @@ export interface Urun {
   kdvOrani: number; kritikStok: number; lotTakibi: boolean; sktTakibi: boolean;
   ortak: boolean; aktif: boolean; sahipFirmaId: string; toplamStok: number;
   marka?: string | null; kategori1?: string | null; hesapTuru?: HesapTuru;
+  alisKdv?: number; kategori2?: string | null; rafReyon?: string | null;
+  satisFiyati?: number | null; alisFiyati?: number | null;
+  /** Firmada stok hareketi var mı? Hareketi olmayan kart silinebilir. */
+  hareketVar?: boolean;
 }
 
 export type HesapTuru = 'ticari_mal' | 'hammadde' | 'yari_mamul' | 'mamul' | 'sarf' | 'hizmet' | 'demirbas';
@@ -126,6 +130,38 @@ export interface StokHareketGirdisi {
   depoId: string; urunId: string; tur: Exclude<StokHareketTuru, 'transfer' | 'sevk' | 'kabul'>; miktar: number;
   birimMaliyet?: number; lotNo?: string; skt?: string; belgeNo?: string; aciklama?: string;
 }
+export type EvrakTuru = 'acilis' | 'giris' | 'cikis' | 'fire' | 'sayim' | 'transfer';
+/** Evrak listesinde hem elle girilen evraklar hem sipariş/sevkiyattan doğan hareket grupları bulunur. */
+export interface StokEvrakOzeti {
+  kaynak: 'evrak' | 'siparis' | 'sevkiyat'; id: string; kaynakId: string; tur: string; no: string; tarih: string;
+  depoId: string; depoAdi: string; hedefDepoId: string | null; hedefDepoAdi: string | null;
+  belgeNo: string | null; aciklama: string | null; satirSayisi: number; toplamMiktar: number; duzenlenebilir: boolean;
+}
+export interface StokEvrakSatiri {
+  id?: string; urunId: string; urunKodu?: string; urunAdi?: string; birim?: Birim; miktar: number; yon?: 1 | -1; tur?: string;
+  birimMaliyet?: number | null; lotNo?: string | null; skt?: string | null; aciklama?: string | null;
+}
+export interface StokEvrak {
+  id: string; tur: EvrakTuru; no: string; tarih: string; depoId: string; depoAdi: string; hedefDepoId: string | null; hedefDepoAdi: string | null;
+  belgeNo: string | null; aciklama: string | null; duzenlenebilir: boolean; satirlar: StokEvrakSatiri[];
+}
+export interface StokEvrakGirdisi {
+  tur: EvrakTuru; tarih?: string; depoId: string; hedefDepoId?: string; belgeNo?: string; aciklama?: string;
+  satirlar: { urunId: string; miktar: number; yon?: 1 | -1; birimMaliyet?: number; lotNo?: string; skt?: string; aciklama?: string }[];
+}
+export interface EkstreSorgusu { baslangic?: string; bitis?: string; depoId?: string }
+export interface StokEkstresi {
+  urun: { id: string; kod: string; ad: string; birim: Birim }; devir: number; toplamGiris: number; toplamCikis: number; sonBakiye: number;
+  satirlar: { id: string; tarih: string; tur: StokHareketTuru; yon: 1 | -1; miktar: number; giris: number; cikis: number; bakiye: number;
+    birimMaliyet: number | null; belgeNo: string | null; aciklama: string | null; depoAdi: string; depoId: string;
+    evrakId: string | null; evrakNo: string | null; siparisId: string | null; siparisNo: string | null; sevkiyatId: string | null; sevkiyatNo: string | null }[];
+}
+export interface CariEkstresi {
+  cari: { id: string; kod: string; unvan: string; tur: CariTuru; vergiNo: string | null; vergiDairesi: string | null; adres: string | null; il: string | null; ilce: string | null; telefon: string | null };
+  devir: number; toplamBorc: number; toplamAlacak: number; sonBakiye: number;
+  satirlar: (CariHareket & { bakiye: number; faturaId: string | null })[];
+}
+export type CariHareketSatiri = CariHareket & { faturaId: string | null; cariId: string; cariKod: string; cariUnvan: string };
 export interface TransferGirdisi { kaynakDepoId: string; hedefDepoId: string; urunId: string; miktar: number; aciklama?: string }
 
 import type { AktarimSonucu, AktarimTuru, HamSatir, RaporSonucu, RaporTanimi } from '@erp/ortak';
@@ -269,6 +305,14 @@ export interface Api {
   faturaDurum(firmaId: string, id: string): Promise<FaturaDetay>;
   faturaAyarlari(firmaId: string): Promise<FaturaAyarlari>;
   faturaAyarKaydet(firmaId: string, g: FaturaAyarGirdisi): Promise<unknown>;
+  urunSil(firmaId: string, id: string): Promise<void>;
+  evraklar(firmaId: string, f?: { tur?: string; depoId?: string; urunId?: string; baslangic?: string; bitis?: string; ara?: string }): Promise<StokEvrakOzeti[]>;
+  evrak(firmaId: string, id: string): Promise<StokEvrak>;
+  evrakKaydet(firmaId: string, g: StokEvrakGirdisi, id?: string): Promise<StokEvrak>;
+  evrakSil(firmaId: string, id: string): Promise<void>;
+  stokEkstresi(firmaId: string, urunId: string, q?: EkstreSorgusu): Promise<StokEkstresi>;
+  cariEkstresi(firmaId: string, cariId: string, q?: EkstreSorgusu): Promise<CariEkstresi>;
+  cariHareketleri(firmaId: string, f?: { cariId?: string; belgeTuru?: string; baslangic?: string; bitis?: string; ara?: string }): Promise<CariHareketSatiri[]>;
   fiyatGruplari(firmaId: string): Promise<FiyatGrubu[]>;
   fiyatGrubuKaydet(firmaId: string, g: FiyatGrubuGirdisi, id?: string): Promise<FiyatGrubu>;
   fiyatGrubuCarileri(firmaId: string, id: string, cariIdler: string[]): Promise<{ eklenen: number; cikarilan: number; toplam: number }>;

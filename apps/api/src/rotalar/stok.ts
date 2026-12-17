@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { IsHatasi, bulunamadi } from '../hata.js';
 import { firmaIzniGerekli, type Yetki } from '../yetki.js';
 import { degisiklikKaydet } from '../kayit.js';
+import { evrakAc } from './evrak.js';
 
 const firmaParam = z.object({ firmaId: z.string().uuid() });
 const bosuNullYap = (v: unknown) => (v === '' ? undefined : v);
@@ -67,7 +68,8 @@ async function kilitleVeBakiye(tx: TxSql, depoId: string, urunId: string): Promi
 export async function hareketYaz(
   tx: TxSql, yetki: Yetki, firmaId: string,
   h: { depoId: string; urun: UrunSatiri; tur: string; yon: 1 | -1; miktar: number; birimMaliyet?: number;
-       lotNo?: string; skt?: string; belgeNo?: string; aciklama?: string; transferId?: string; siparisId?: string; sevkiyatId?: string },
+       lotNo?: string | null; skt?: string | null; belgeNo?: string | null; aciklama?: string | null; transferId?: string; siparisId?: string; sevkiyatId?: string;
+       evrakId?: string; tarih?: string },
 ) {
   const once = await kilitleVeBakiye(tx, h.depoId, h.urun.id);
   // Bakiye kontrolü kapalı ürünlerde (ör. hizmet, reçeteli menü) eksi stoğa izin verilir.
@@ -77,10 +79,11 @@ export async function hareketYaz(
   }
   const [s] = await tx`
     INSERT INTO erp.stok_hareket (firma_id, depo_id, urun_id, tur, yon, miktar, birim_maliyet, lot_no, skt,
-                                  belge_no, aciklama, transfer_id, siparis_id, sevkiyat_id, olusturan)
+                                  belge_no, aciklama, transfer_id, siparis_id, sevkiyat_id, evrak_id, tarih, olusturan)
     VALUES (${firmaId}, ${h.depoId}, ${h.urun.id}, ${h.tur}, ${h.yon}, ${h.miktar}, ${h.birimMaliyet ?? null},
             ${h.lotNo ?? null}, ${h.skt ?? null}, ${h.belgeNo ?? null}, ${h.aciklama ?? null},
-            ${h.transferId ?? null}, ${h.siparisId ?? null}, ${h.sevkiyatId ?? null}, ${yetki.kullaniciId})
+            ${h.transferId ?? null}, ${h.siparisId ?? null}, ${h.sevkiyatId ?? null}, ${h.evrakId ?? null},
+            coalesce(${h.tarih ?? null}::timestamptz, now()), ${yetki.kullaniciId})
     RETURNING id, tarih, tur, yon, miktar::float8`;
   const sonra = once + h.yon * h.miktar;
   const veri = { ...s, depoId: h.depoId, urunId: h.urun.id, oncekiMiktar: once, sonrakiMiktar: sonra };
@@ -105,8 +108,12 @@ export async function stokRotalari(app: FastifyInstance): Promise<void> {
     return app.baglamla(istek, (tx) => tx`
       SELECT ${tx.unsafe(URUN_ALANLARI)},
              coalesce((SELECT sum(yon * miktar) FROM erp.stok_hareket h
-                       WHERE h.urun_id = u.id AND h.firma_id = ${firmaId}), 0)::float8 AS "toplamStok"
+                       WHERE h.urun_id = u.id AND h.firma_id = ${firmaId}), 0)::float8 AS "toplamStok",
+             u.alis_kdv AS "alisKdv", u.kategori2, u.raf_reyon AS "rafReyon",
+             a.satis_fiyati::float8 AS "satisFiyati", a.alis_fiyati::float8 AS "alisFiyati",
+             EXISTS (SELECT 1 FROM erp.stok_hareket h WHERE h.urun_id = u.id AND h.firma_id = ${firmaId}) AS "hareketVar"
       FROM erp.urun u
+      LEFT JOIN erp.urun_fiyat_ayar a ON a.urun_id = u.id AND a.firma_id = ${firmaId}
       WHERE u.firma_id = ${firmaId} OR u.ortak
       ORDER BY u.kod`);
   });
@@ -185,7 +192,11 @@ export async function stokRotalari(app: FastifyInstance): Promise<void> {
       await depoKontrol(tx, firmaId, g.depoId);
       const urun = await urunKontrol(tx, g.urunId);
       const yon = (GIRIS_TURLERI as readonly string[]).includes(g.tur) ? 1 : -1;
-      return hareketYaz(tx, yetki, firmaId, { ...g, urun, yon });
+      // Tek satırlık hareket de bir stok evrakı olur; sonradan düzenlenebilir.
+      const evrakTuru = g.tur.startsWith('sayim') ? 'sayim' : g.tur as 'acilis' | 'giris' | 'cikis' | 'fire';
+      const ev = await evrakAc(tx, yetki, firmaId, { tur: evrakTuru, depoId: g.depoId, belgeNo: g.belgeNo, aciklama: g.aciklama });
+      const h = await hareketYaz(tx, yetki, firmaId, { ...g, urun, yon, evrakId: ev.id });
+      return { ...h, evrakId: ev.id, evrakNo: ev.no };
     });
     return yanit.status(201).send(sonuc);
   });
@@ -198,18 +209,19 @@ export async function stokRotalari(app: FastifyInstance): Promise<void> {
       await depoKontrol(tx, firmaId, g.kaynakDepoId);
       await depoKontrol(tx, firmaId, g.hedefDepoId);
       const urun = await urunKontrol(tx, g.urunId);
-      const [{ id: transferId }] = await tx`SELECT gen_random_uuid() AS id`;
+      const ev = await evrakAc(tx, yetki, firmaId, { tur: 'transfer', depoId: g.kaynakDepoId, hedefDepoId: g.hedefDepoId, aciklama: g.aciklama });
+      const transferId = ev.id;
       // Kilitler her zaman aynı sırada alınır (kilitlenme olmasın diye).
       const [ilk, ikinci] = [g.kaynakDepoId, g.hedefDepoId].sort();
       await tx`SELECT pg_advisory_xact_lock(hashtextextended(${ilk + ':' + urun.id}, 0)),
                       pg_advisory_xact_lock(hashtextextended(${ikinci + ':' + urun.id}, 0))`;
       const cikis = await hareketYaz(tx, yetki, firmaId, {
-        depoId: g.kaynakDepoId, urun, tur: 'transfer', yon: -1, miktar: g.miktar, aciklama: g.aciklama, transferId,
+        depoId: g.kaynakDepoId, urun, tur: 'transfer', yon: -1, miktar: g.miktar, aciklama: g.aciklama, transferId, evrakId: ev.id,
       });
       const giris = await hareketYaz(tx, yetki, firmaId, {
-        depoId: g.hedefDepoId, urun, tur: 'transfer', yon: 1, miktar: g.miktar, aciklama: g.aciklama, transferId,
+        depoId: g.hedefDepoId, urun, tur: 'transfer', yon: 1, miktar: g.miktar, aciklama: g.aciklama, transferId, evrakId: ev.id,
       });
-      return { transferId, cikis, giris };
+      return { transferId, evrakId: ev.id, evrakNo: ev.no, cikis, giris };
     });
     return yanit.status(201).send(sonuc);
   });

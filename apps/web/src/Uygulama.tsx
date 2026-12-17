@@ -1,4 +1,6 @@
 import { FiyatGruplari } from './sayfalar/FiyatGruplari';
+import { EvrakSayfasi, StokEvraklari } from './sayfalar/StokEvraklari';
+import { CariEkstresiSayfasi, CariHareketleri, StokEkstresiSayfasi } from './sayfalar/Ekstreler';
 import { useEffect, useMemo, useState } from 'react';
 import type { Api, Ben } from './api/tipler';
 import { Baglam } from './baglam';
@@ -72,13 +74,23 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
   if (!oturum) return <Giris api={api} demo={demo} girildi={() => { setHata(undefined); setOturum(true); }} />;
   if (!baglam) return <main><Durum hata={hata} yukleniyor /></main>;
 
-  const anaRota = rota.startsWith('urun') ? 'stok' : rota.startsWith('fatura-') ? 'faturalar' : rota.startsWith('siparis-') ? 'siparisler' : rota.startsWith('cari-') ? 'cariler' : rota.startsWith('stok') || rota === 'fiyatgruplari' ? 'stok' : rota.startsWith('sevk') ? 'sevkiyat' : rota;
+  const anaRota = rota.startsWith('urun') || rota.startsWith('evrak') || rota.startsWith('stok') || rota === 'fiyatgruplari' ? 'stok'
+    : rota.startsWith('rapor') ? 'raporlar' : rota.startsWith('fatura-') ? 'faturalar' : rota.startsWith('siparis-') ? 'siparisler'
+    : rota.startsWith('cari') ? 'cariler' : rota.startsWith('sevk') ? 'sevkiyat' : rota;
+  const ek = (onEk: string) => (rota.startsWith(`${onEk}-`) ? rota.slice(onEk.length + 1) : undefined);
   let sayfa;
   if (rota.startsWith('urun-')) sayfa = <UrunKartiSayfasi key={rota} id={rota.slice(5)} />;
   else if (rota.startsWith('fatura-')) sayfa = <FaturaDetaySayfasi key={rota} id={rota.slice(7)} />;
   else if (rota.startsWith('siparis-')) sayfa = <SiparisDetaySayfasi key={rota} id={rota.slice(8)} />;
   else if (rota.startsWith('cari-')) sayfa = <CariDetay key={rota} cariId={rota.slice(5)} />;
   else if (rota.startsWith('stok-')) sayfa = <Stok key={rota} depoId={rota.slice(5)} />;
+  else if (rota.startsWith('evrak-')) sayfa = <EvrakSayfasi key={rota} id={rota.slice(6)} />;
+  else if (rota === 'stokevraklari') sayfa = <StokEvraklari />;
+  else if (rota === 'stokekstre' || rota.startsWith('stokekstre-')) sayfa = <StokEkstresiSayfasi key={rota} urunId={ek('stokekstre')} bolum="stok" />;
+  else if (rota === 'rapor-stokekstre' || rota.startsWith('rapor-stokekstre-')) sayfa = <StokEkstresiSayfasi key={rota} urunId={ek('rapor-stokekstre')} bolum="rapor" />;
+  else if (rota === 'cariekstre' || rota.startsWith('cariekstre-')) sayfa = <CariEkstresiSayfasi key={rota} cariId={ek('cariekstre')} bolum="cari" />;
+  else if (rota === 'rapor-cariekstre' || rota.startsWith('rapor-cariekstre-')) sayfa = <CariEkstresiSayfasi key={rota} cariId={ek('rapor-cariekstre')} bolum="rapor" />;
+  else if (rota === 'carihareketler') sayfa = <CariHareketleri />;
   else if (rota === 'cariler') sayfa = <Cariler />;
   else if (rota === 'siparisler') sayfa = <Siparisler />;
   else if (rota === 'faturalar') sayfa = <Faturalar />;

@@ -105,6 +105,12 @@ export function UrunKartiSayfasi({ id }: { id: string }) {
       setMesgul(false);
     }
   }
+  async function sil() {
+    if (!kart || !confirm(`${kart.kod} · ${kart.ad} stok kartı silinsin mi? Hareketi olan kart silinemez.`)) return;
+    setMesgul(true); setHata(undefined);
+    try { await api.urunSil(firmaId, kart.id); git('stokkartlari'); }
+    catch (e) { setHata(hataMesaji(e)); olayYay({ tur: 'hata', mesaj: hataMesaji(e) }); setMesgul(false); }
+  }
   const vazgec = () => {
     if (degisti && !confirm('Kaydedilmemiş değişiklikler silinecek. Çıkılsın mı?')) return;
     git('stokkartlari');
@@ -177,6 +183,9 @@ export function UrunKartiSayfasi({ id }: { id: string }) {
           {yazabilir && <button onClick={kopyala}><Ikon ad="kopyala" /><span>Kopyala</span></button>}
           {yazabilir && !kilitli && <button onClick={() => { set('barkod', yeniBarkod()); setBilgi('Mağaza içi EAN-13 barkod üretildi; kaydetmeyi unutmayın.'); }}><Ikon ad="barkod" /><span>Barkod üret</span></button>}
           {!yeni && <button onClick={() => setSekme('hareketler')}><Ikon ad="hareket" /><span>Stok hareketleri</span></button>}
+          {!yeni && <button onClick={() => git(`stokekstre-${id}`)}><Ikon ad="rapor" /><span>Stok ekstresi</span></button>}
+          {!yeni && yazabilir && <button onClick={() => git(`evrak-yeni-giris.${id}`)}><Ikon ad="depo" /><span>Giriş evrakı</span></button>}
+          {!yeni && yazabilir && kart?.duzenlenebilir && <button className="tehlike" onClick={sil} disabled={mesgul}><Ikon ad="sil" /><span>Sil</span></button>}
           {yazabilir && <button onClick={() => (yeni ? location.reload() : git('urun-yeni'))}><Ikon ad="arti" /><span>Yeni kart</span></button>}
           <p className="ipucu kisayollar">Alt + 1…9 ile sekmeler arasında geçebilirsiniz.</p>
         </aside>
@@ -483,20 +492,30 @@ function OzelAlanlar({ deger, kilitli, degistir }: { deger: Record<string, strin
 }
 
 function Hareketler({ urunId, birim }: { urunId: string; birim: Birim }) {
-  const { api, firmaId } = useBaglam();
-  const { veri, hata } = useVeri<StokHareket[]>(() => api.stokHareketleri(firmaId, { urunId }), [firmaId, urunId]);
+  const { api, firmaId, git } = useBaglam();
+  const { veri, hata } = useVeri(() => api.stokEkstresi(firmaId, urunId), [firmaId, urunId]);
+  const satirlar = [...(veri?.satirlar ?? [])].reverse();
   return (
     <>
+      <div className="panel-ust">
+        <p className="ipucu">Son hareket en üstte. Evrak numarasına tıklayınca evrak açılır ve düzenlenebilir.</p>
+        <button className="sade" onClick={() => git(`stokekstre-${urunId}`)}>Tarih aralıklı ekstre ›</button>
+      </div>
       <Durum hata={hata} yukleniyor={!veri} />
-      {veri && (veri.length === 0 ? <p className="bos">Bu ürün için firmanızda hareket yok.</p> : (
+      {veri && (satirlar.length === 0 ? <p className="bos">Bu ürün için firmanızda hareket yok.</p> : (
         <div className="scroll"><table className="stack">
-          <thead><tr><th>Tarih</th><th>Depo</th><th>Hareket</th><th className="s">Miktar</th><th className="s">Birim maliyet</th><th>Açıklama</th></tr></thead>
-          <tbody>{veri.map((h) => (
+          <thead><tr><th>Tarih</th><th>Evrak</th><th>Depo</th><th>Hareket</th><th className="s">Miktar</th><th className="s">Bakiye</th><th className="s">Birim maliyet</th><th>Açıklama</th></tr></thead>
+          <tbody>{satirlar.map((h) => (
             <tr key={h.id}>
-              <td className="kod" data-l="Tarih">{tarih(h.tarih)}</td><td data-l="Depo">{h.depoAdi}</td><td data-l="Hareket">{HAREKET_ADLARI[h.tur]}</td>
+              <td className="kod" data-l="Tarih">{tarih(h.tarih)}</td>
+              <td data-l="Evrak">{h.evrakId ? <a className="kod" href={`#evrak-${h.evrakId}`}>{h.evrakNo}</a>
+                : h.sevkiyatId ? <a className="kod" href={`#sevk-${h.sevkiyatId}`}>{h.sevkiyatNo}</a>
+                : h.siparisId ? <a className="kod" href={`#siparis-${h.siparisId}`}>{h.siparisNo}</a> : <span className="kod">{h.belgeNo ?? ''}</span>}</td>
+              <td data-l="Depo">{h.depoAdi}</td><td data-l="Hareket">{HAREKET_ADLARI[h.tur]}</td>
               <td data-l="Miktar" className={`s ${h.yon < 0 ? 'eksi' : 'arti'}`}>{h.yon < 0 ? '−' : '+'}{miktar(h.miktar)} {birim}</td>
+              <td data-l="Bakiye" className="s"><b>{miktar(h.bakiye)}</b></td>
               <td data-l="Birim maliyet" className="s">{h.birimMaliyet == null ? '–' : tl(h.birimMaliyet)}</td>
-              <td data-l="Açıklama" className="kod">{h.aciklama ?? h.belgeNo ?? ''}</td>
+              <td data-l="Açıklama" className="kod">{h.aciklama ?? ''}</td>
             </tr>
           ))}</tbody>
         </table></div>

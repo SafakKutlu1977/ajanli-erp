@@ -6,7 +6,7 @@
 import { fiyatCoz } from '@erp/ortak';
 import { irsaliyeNo, plakaDuzenle, sevkiyatNo, tcknGecerli, toplamaListesi, ublIrsaliyeXml, SEVKIYAT_DURUMLARI } from '@erp/ortak';
 import { ETIKETLER, HAZIR_RAPORLAR, faturaNo, ublFaturaXml, satirTutari, siparisNo, siparisToplamlari, teslimSonrasiDurum, SIPARIS_DURUMLARI, SIPARIS_TURLERI, type SiparisTuru, aktarimPlanla, cariSatiriDogrula, raporTanimiDenetle, raporuBellekteCalistir, urunSatiriDogrula, veriSeti, type RaporTanimi } from '@erp/ortak';
-import { ApiHatasi, type Arac, type SevkiyatDetay, type FaturaAyarGirdisi, type FaturaDetay, type FaturaSenaryo, type SiparisDetay, type SiparisSatir, type AjanAdimi, type AjanYaniti, type StokUyarisi, type KayitliRapor, type Api, type Ben, type Cari, type CariHareket, type Depo, type FiyatAyar, type FiyatGrubu, type FirmaTuru, type StokHareket, type Sube, type Urun, type UrunDokuman, type UrunFiyat, type UrunKartGirdisi, type UrunKarti } from './tipler';
+import { ApiHatasi, type Arac, type SevkiyatDetay, type FaturaAyarGirdisi, type FaturaDetay, type FaturaSenaryo, type SiparisDetay, type SiparisSatir, type AjanAdimi, type AjanYaniti, type StokUyarisi, type KayitliRapor, type Api, type Ben, type Cari, type CariHareket, type Depo, type EvrakTuru, type StokEvrak, type StokEvrakGirdisi, type FiyatAyar, type FiyatGrubu, type FirmaTuru, type StokHareket, type Sube, type Urun, type UrunDokuman, type UrunFiyat, type UrunKartGirdisi, type UrunKarti } from './tipler';
 import { bosFiyatAyar, bosKart } from './urunKarti';
 
 interface Firma { id: string; unvan: string; tur: FirmaTuru; vergiNo: string; ayar?: FaturaAyarGirdisi }
@@ -23,7 +23,8 @@ function yeniDemoUrun(id: string, firmaId: string, ek: Partial<DemoUrun>): DemoU
 }
 const bosFirmaVerisi = (): FirmaUrunVerisi => ({ fiyatlar: [], depolar: [], tedarikciler: [], alternatifler: [] });
 interface Kullanici { id: string; eposta: string; adSoyad: string; firmaId: string; izinler: string[] }
-type Hareket = Omit<StokHareket, 'depoAdi' | 'urunAdi' | 'birim'> & { firmaId: string };
+type Hareket = Omit<StokHareket, 'depoAdi' | 'urunAdi' | 'birim'> & { firmaId: string; evrakId?: string | null; siparisId?: string | null; sevkiyatId?: string | null; zaman?: number };
+interface DemoEvrak { id: string; firmaId: string; tur: EvrakTuru; no: string; sira: number; tarih: string; depoId: string; hedefDepoId: string | null; belgeNo: string | null; aciklama: string | null; zaman: number }
 interface Durum {
   firmalar: Firma[];
   subeler: (Sube & { firmaId: string })[];
@@ -40,10 +41,11 @@ interface Durum {
   araclar: (Arac & { firmaId: string })[];
   sevkiyatlar: DemoSevkiyat[];
   fiyatGruplari: (Omit<FiyatGrubu, 'cariSayisi' | 'urunSayisi'> & { firmaId: string })[];
+  evraklar: DemoEvrak[];
 }
 
 export const DEMO_PAROLA = 'demo';
-const ANAHTAR = 'erp.demo.v7';
+const ANAHTAR = 'erp.demo.v8';
 const OTURUM = 'erp.demo.oturum';
 
 const KULLANICILAR: Kullanici[] = [
@@ -139,9 +141,9 @@ function baslangic(): Durum {
       h('h11', 'f-kadikoy', 'd-kdk', 'u6', 'giris', 1, 24, 2, 'Üretim', 12),
       h('h12', 'f-kadikoy', 'd-kdk', 'u1', 'fire', -1, 6, 1, 'Soğuk zincir kırıldı'),
       h('h13', 'f-cankaya', 'd-ank', 'u1', 'acilis', 1, 180, 9, 'Açılış stoğu', 18.5),
-      { ...h('h15', 'f-merkez', 'd-ana', 'u3', 'sevk', -1, 600, 4, 'SS-2026-00002 sevkiyat SV-2026-00001'), belgeNo: 'ORI2026000000001' },
-      { ...h('h16', 'f-merkez', 'd-ana', 'u2', 'sevk', -1, 300, 0, 'SS-2026-00003 sevkiyat SV-2026-00003'), belgeNo: 'ORI2026000000002' },
-      { ...h('h14', 'f-merkez', 'd-ana', 'u2', 'kabul', 1, 600, 6, 'SA-2026-00001 mal kabul', 5.9), belgeNo: 'SA-2026-00001' },
+      { ...h('h15', 'f-merkez', 'd-ana', 'u3', 'sevk', -1, 600, 4, 'SS-2026-00002 sevkiyat SV-2026-00001'), belgeNo: 'ORI2026000000001', sevkiyatId: 'sv1', siparisId: 'sp5' },
+      { ...h('h16', 'f-merkez', 'd-ana', 'u2', 'sevk', -1, 300, 0, 'SS-2026-00003 sevkiyat SV-2026-00003'), belgeNo: 'ORI2026000000002', sevkiyatId: 'sv3', siparisId: 'sp6' },
+      { ...h('h14', 'f-merkez', 'd-ana', 'u2', 'kabul', 1, 600, 6, 'SA-2026-00001 mal kabul', 5.9), belgeNo: 'SA-2026-00001', siparisId: 'sp1' },
     ],
     cariler: [
       { id: 'c1', firmaId: 'f-merkez', kod: 'T-001', tur: 'tedarikci', unvan: 'Anadolu Et Ürünleri A.Ş.', vergiNo: '4440001112', vergiDairesi: 'Kozyatağı', telefon: '0216 555 01 01', eposta: null, adres: null, riskLimiti: null, aktif: true },
@@ -183,6 +185,7 @@ function baslangic(): Durum {
       { id: 'a1', firmaId: 'f-merkez', plaka: '34DWN101', ad: 'Soğuk zincir kamyonet', soforAd: 'Mehmet Demir', soforTckn: '10000000146', kapasiteKg: 1500, aktif: true },
       { id: 'a2', firmaId: 'f-merkez', plaka: '34DWN205', ad: 'Panelvan', soforAd: 'Hasan Yıldız', soforTckn: null, kapasiteKg: 800, aktif: true },
     ],
+    evraklar: [],
     fiyatGruplari: [
       { id: 'fg1', firmaId: 'f-merkez', kod: 'BAYI', ad: 'Franchise bayi', tur: 'satis', aciklama: 'Franchise şubelere uygulanan fiyatlar', aktif: true },
       { id: 'fg2', firmaId: 'f-merkez', kod: 'TOPTAN', ad: 'Toptan', tur: 'satis', aciklama: 'Koli bazında toptan satış', aktif: true },
@@ -230,7 +233,7 @@ export function demoApi(): Api & { sifirla(): void } {
     Object.assign(fa, { durum: 'kabul', entegrator: 'test', entegratorMesaj: 'Test: e-Arşiv faturası oluşturuldu ve rapora eklendi', gonderimZamani: `${gunOnce(4)}T11:00:00` });
   };
   try { const k = localStorage.getItem(ANAHTAR); if (k) d = JSON.parse(k); } catch { /* yok say */ }
-  d.araclar ??= []; d.sevkiyatlar ??= []; d.fiyatGruplari ??= [];
+  d.araclar ??= []; d.sevkiyatlar ??= []; d.fiyatGruplari ??= []; d.evraklar ??= [];
   let oturum: Kullanici | undefined;
   queueMicrotask(() => { if (!d.faturalar.length) { ornekFatura(); kaydet(); } });
   try { oturum = KULLANICILAR.find((k) => k.id === localStorage.getItem(OTURUM)); } catch { /* yok say */ }
@@ -447,16 +450,98 @@ export function demoApi(): Api & { sifirla(): void } {
     if (!x) throw hata(404, 'bulunamadi', 'Depo bulunamadı.');
     return x;
   };
-  const hareketYaz = (firmaId: string, h: Omit<Hareket, 'id' | 'firmaId' | 'tarih'>) => {
+  const hareketYaz = (firmaId: string, h: Omit<Hareket, 'id' | 'firmaId' | 'tarih'> & { tarih?: string }) => {
     const once = bakiye(h.depoId, h.urunId);
     const u = d.urunler.find((x) => x.id === h.urunId)!;
     if (h.yon === -1 && u.bakiyeKontrolu !== false && once < h.miktar) {
       throw hata(409, 'yetersiz_stok', `Yetersiz stok: ${u.ad} için depoda ${once} var, ${h.miktar} çıkılmak isteniyor.`);
     }
     const n = new Date();
-    const tarih = `${gunOnce(0)}T${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}:00`;
-    d.hareketler.push({ ...h, id: yeniId(), firmaId, tarih });
+    const saat = `${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}:00`;
+    const tarih = h.tarih ? `${h.tarih.slice(0, 10)}T${saat}` : `${gunOnce(0)}T${saat}`;
+    d.hareketler.push({ ...h, id: yeniId(), firmaId, tarih, zaman: Date.now() });
     return once + h.yon * h.miktar;
+  };
+  // ---------------------------------------------------------------- Stok evrakları
+  const ON_EK: Record<EvrakTuru, string> = { acilis: 'ACL', giris: 'GRS', cikis: 'CKS', fire: 'FIR', sayim: 'SAY', transfer: 'TRF' };
+  const evrakAc = (firmaId: string, e: { tur: EvrakTuru; tarih?: string; depoId: string; hedefDepoId?: string | null; belgeNo?: string | null; aciklama?: string | null }) => {
+    const tarih = e.tarih || gunOnce(0);
+    const yil = tarih.slice(0, 4);
+    const sira = Math.max(0, ...d.evraklar.filter((x) => x.firmaId === firmaId && x.tur === e.tur && x.tarih.startsWith(yil)).map((x) => x.sira)) + 1;
+    const ev: DemoEvrak = { id: yeniId(), firmaId, tur: e.tur, no: `${ON_EK[e.tur]}-${yil}-${String(sira).padStart(5, '0')}`, sira, tarih,
+      depoId: e.depoId, hedefDepoId: e.hedefDepoId ?? null, belgeNo: e.belgeNo || null, aciklama: e.aciklama || null, zaman: Date.now() };
+    d.evraklar.push(ev);
+    return ev;
+  };
+  /** Eski/örnek veride evraksız elle girilmiş hareketleri evraka bağlar (sunucudaki migration'ın karşılığı). */
+  const hareketleriEvrakla = () => {
+    const bos = d.hareketler.filter((x) => !x.evrakId && !x.siparisId && !x.sevkiyatId && !['sevk', 'kabul'].includes(x.tur))
+      .sort((a, b) => a.tarih.localeCompare(b.tarih));
+    for (const x of bos) {
+      if (x.evrakId) continue;
+      const tur: EvrakTuru = x.tur === 'transfer' ? 'transfer' : x.tur.startsWith('sayim') ? 'sayim' : x.tur as EvrakTuru;
+      const es = tur === 'transfer' ? bos.find((y) => y !== x && !y.evrakId && y.tur === 'transfer' && y.urunId === x.urunId && y.miktar === x.miktar && y.yon === -x.yon && y.tarih === x.tarih) : undefined;
+      const cikis = es && x.yon === 1 ? es : x;
+      const ev = evrakAc(x.firmaId, { tur, tarih: x.tarih.slice(0, 10), depoId: cikis.depoId, hedefDepoId: es ? (cikis === x ? es.depoId : x.depoId) : null, belgeNo: x.belgeNo, aciklama: x.aciklama });
+      x.evrakId = ev.id; if (es) es.evrakId = ev.id;
+    }
+  };
+  hareketleriEvrakla();
+  const evrakTuruHareket = (tur: EvrakTuru, yon?: 1 | -1): { tur: Hareket['tur']; yon: 1 | -1 } =>
+    tur === 'acilis' || tur === 'giris' ? { tur, yon: 1 } : tur === 'cikis' || tur === 'fire' ? { tur, yon: -1 }
+      : tur === 'sayim' ? (yon === -1 ? { tur: 'sayim_eksigi', yon: -1 } : { tur: 'sayim_fazlasi', yon: 1 }) : { tur: 'transfer', yon: -1 };
+  const evrakDenetle = (firmaId: string, g: StokEvrakGirdisi) => {
+    const gecersiz = (m: string) => hata(400, 'gecersiz_girdi', m);
+    firmaDeposu(firmaId, g.depoId);
+    if (g.tur === 'transfer') {
+      if (!g.hedefDepoId) throw gecersiz('Transferde hedef depo seçilmeli.');
+      if (g.hedefDepoId === g.depoId) throw gecersiz('Kaynak ve hedef depo aynı olamaz.');
+      firmaDeposu(firmaId, g.hedefDepoId);
+    } else if (g.hedefDepoId) throw gecersiz('Hedef depo yalnızca transferde seçilir.');
+    if (!g.satirlar.length) throw gecersiz('En az bir satır girilmeli.');
+    if (g.tarih && g.tarih > gunOnce(0)) throw gecersiz('Evrak tarihi ileri bir gün olamaz.');
+    for (const x of g.satirlar) {
+      gorunurUrun(firmaId, x.urunId);
+      if (!(x.miktar > 0)) throw gecersiz('Satırlarda miktar sıfırdan büyük olmalı.');
+      if (g.tur === 'sayim' && !x.yon) throw gecersiz('Sayım satırında fazla ya da eksik seçilmeli.');
+    }
+  };
+  const evrakSatirlariniYaz = (firmaId: string, ev: DemoEvrak, g: StokEvrakGirdisi) => {
+    for (const x of g.satirlar) {
+      const { tur, yon } = evrakTuruHareket(g.tur, x.yon);
+      const ortak = { urunId: x.urunId, tur, miktar: x.miktar, birimMaliyet: x.birimMaliyet ?? null, lotNo: x.lotNo || null, skt: x.skt || null,
+        belgeNo: g.belgeNo || null, aciklama: x.aciklama || g.aciklama || null, evrakId: ev.id, tarih: ev.tarih };
+      if (g.tur === 'transfer') {
+        hareketYaz(firmaId, { ...ortak, depoId: g.depoId, yon: -1 });
+        hareketYaz(firmaId, { ...ortak, depoId: g.hedefDepoId!, yon: 1 });
+      } else hareketYaz(firmaId, { ...ortak, depoId: g.depoId, yon });
+    }
+  };
+  const eksiStokDenetle = (ciftler: { depoId: string; urunId: string }[]) => {
+    for (const c of ciftler) {
+      const u = d.urunler.find((x) => x.id === c.urunId);
+      const m = bakiye(c.depoId, c.urunId);
+      if (u && u.bakiyeKontrolu !== false && m < -1e-9) {
+        throw hata(409, 'yetersiz_stok', `Bu değişiklikle ${d.depolar.find((x) => x.id === c.depoId)?.ad} deposunda ${u.ad} stoğu eksiye düşer (${m}). Önce çıkışları düzeltin.`);
+      }
+    }
+  };
+  const evrakOku = (firmaId: string, id: string): StokEvrak => {
+    const e = d.evraklar.find((x) => x.id === id && x.firmaId === firmaId);
+    if (!e) throw hata(404, 'bulunamadi', 'Evrak bulunamadı.');
+    const depoAd = (i: string | null) => (i ? d.depolar.find((x) => x.id === i)?.ad ?? '' : null);
+    return { id: e.id, tur: e.tur, no: e.no, tarih: e.tarih, depoId: e.depoId, depoAdi: depoAd(e.depoId)!, hedefDepoId: e.hedefDepoId, hedefDepoAdi: depoAd(e.hedefDepoId),
+      belgeNo: e.belgeNo, aciklama: e.aciklama, duzenlenebilir: true,
+      satirlar: d.hareketler.filter((x) => x.evrakId === id && (e.tur !== 'transfer' || x.yon === -1)).map((x) => {
+        const u = d.urunler.find((y) => y.id === x.urunId)!;
+        return { id: x.id, urunId: x.urunId, urunKodu: u.kod, urunAdi: u.ad, birim: u.birim, miktar: x.miktar, yon: x.yon, tur: x.tur,
+          birimMaliyet: x.birimMaliyet, lotNo: x.lotNo, skt: x.skt, aciklama: x.aciklama };
+      }) };
+  };
+  /** Ya hep ya hiç: hata olursa durum geri yüklenir. */
+  const islem = <T,>(fn: () => T): T => {
+    const yedek = JSON.stringify({ hareketler: d.hareketler, evraklar: d.evraklar, urunler: d.urunler });
+    try { return fn(); } catch (e) { Object.assign(d, JSON.parse(yedek)); throw e; }
   };
   /** Rapor motoru için veri setinin düz kayıtları; yalnızca kullanıcının görebildiği firmalar. */
   const raporKayitlari = (t: RaporTanimi): Record<string, unknown>[] => {
@@ -526,7 +611,7 @@ export function demoApi(): Api & { sifirla(): void } {
     },
     cikis() { oturum = undefined; try { localStorage.removeItem(OTURUM); } catch { /* yok say */ } },
     oturumVar: () => !!oturum,
-    sifirla() { d = baslangic(); kaydet(); },
+    sifirla() { d = baslangic(); hareketleriEvrakla(); kaydet(); },
     async ben(): Promise<Ben> {
       const ids = firmaIdler();
       return bekle({
@@ -577,7 +662,12 @@ export function demoApi(): Api & { sifirla(): void } {
       izin(firmaId, 'stok.oku');
       return bekle(d.urunler.filter((u) => u.ortak || u.sahipFirmaId === firmaId)
         .sort((x, y) => x.kod.localeCompare(y.kod))
-        .map(({ firmaVerisi: _f, ...u }) => ({ ...u, barkod: u.barkod || null, toplamStok: d.hareketler.filter((h) => h.urunId === u.id && h.firmaId === firmaId).reduce((t, h) => t + h.yon * h.miktar, 0) })));
+        .map(({ firmaVerisi: fv, ...u }) => {
+          const hs = d.hareketler.filter((h) => h.urunId === u.id && h.firmaId === firmaId);
+          const a = fv[firmaId]?.fiyatAyar;
+          return { ...u, barkod: u.barkod || null, toplamStok: hs.reduce((t, h) => t + h.yon * h.miktar, 0), hareketVar: hs.length > 0,
+            satisFiyati: a?.satisFiyati ?? null, alisFiyati: a?.alisFiyati ?? null };
+        }));
     },
     async urun(firmaId, id) {
       izin(firmaId, 'stok.oku');
@@ -693,20 +783,28 @@ export function demoApi(): Api & { sifirla(): void } {
       firmaDeposu(firmaId, g.depoId); gorunurUrun(firmaId, g.urunId);
       if (!(g.miktar > 0)) throw hata(400, 'gecersiz_girdi', 'Miktar sıfırdan büyük olmalı.');
       const yon = ['acilis', 'giris', 'sayim_fazlasi'].includes(g.tur) ? 1 : -1;
-      const sonra = hareketYaz(firmaId, { depoId: g.depoId, urunId: g.urunId, tur: g.tur, yon, miktar: g.miktar,
-        birimMaliyet: g.birimMaliyet ?? null, lotNo: g.lotNo || null, skt: g.skt || null, belgeNo: g.belgeNo || null, aciklama: g.aciklama || null });
+      const sonuc = islem(() => {
+        const ev = evrakAc(firmaId, { tur: g.tur.startsWith('sayim') ? 'sayim' : g.tur as EvrakTuru, depoId: g.depoId, belgeNo: g.belgeNo, aciklama: g.aciklama });
+        const bakiyeSonra = hareketYaz(firmaId, { depoId: g.depoId, urunId: g.urunId, tur: g.tur, yon, miktar: g.miktar, evrakId: ev.id,
+          birimMaliyet: g.birimMaliyet ?? null, lotNo: g.lotNo || null, skt: g.skt || null, belgeNo: g.belgeNo || null, aciklama: g.aciklama || null });
+        return { bakiye: bakiyeSonra, evrakId: ev.id, evrakNo: ev.no };
+      });
       kaydet();
-      return bekle({ bakiye: sonra });
+      return bekle(sonuc);
     },
     async transfer(firmaId, g) {
       izin(firmaId, 'stok.yaz');
       firmaDeposu(firmaId, g.kaynakDepoId); firmaDeposu(firmaId, g.hedefDepoId); gorunurUrun(firmaId, g.urunId);
       if (g.kaynakDepoId === g.hedefDepoId) throw hata(400, 'gecersiz_girdi', 'Kaynak ve hedef depo aynı olamaz.');
-      const ortak = { urunId: g.urunId, tur: 'transfer' as const, miktar: g.miktar, birimMaliyet: null, lotNo: null, skt: null, belgeNo: null, aciklama: g.aciklama || null };
-      hareketYaz(firmaId, { ...ortak, depoId: g.kaynakDepoId, yon: -1 });
-      hareketYaz(firmaId, { ...ortak, depoId: g.hedefDepoId, yon: 1 });
+      const sonuc = islem(() => {
+        const ev = evrakAc(firmaId, { tur: 'transfer', depoId: g.kaynakDepoId, hedefDepoId: g.hedefDepoId, aciklama: g.aciklama });
+        const ortak = { urunId: g.urunId, tur: 'transfer' as const, miktar: g.miktar, birimMaliyet: null, lotNo: null, skt: null, belgeNo: null, aciklama: g.aciklama || null, evrakId: ev.id };
+        hareketYaz(firmaId, { ...ortak, depoId: g.kaynakDepoId, yon: -1 });
+        hareketYaz(firmaId, { ...ortak, depoId: g.hedefDepoId, yon: 1 });
+        return { evrakId: ev.id, evrakNo: ev.no };
+      });
       kaydet();
-      return bekle({});
+      return bekle(sonuc);
     },
     async raporCalistir(t) {
       const h = raporTanimiDenetle(t);
@@ -863,7 +961,7 @@ export function demoApi(): Api & { sifirla(): void } {
         const satis = sp.tur === 'satis';
         hareketYaz(firmaId, { depoId: sp.depoId, urunId: x.urunId, tur: satis ? 'sevk' : 'kabul', yon: satis ? -1 : 1, miktar: t.miktar,
           birimMaliyet: satis ? null : x.birimFiyat * (1 - x.iskontoOrani / 100), lotNo: null, skt: null, belgeNo: g.belgeNo || sp.no,
-          aciklama: `${sp.no} ${satis ? 'sevkiyat' : 'mal kabul'}` });
+          aciklama: `${sp.no} ${satis ? 'sevkiyat' : 'mal kabul'}`, siparisId: sp.id });
         x.teslimMiktar += t.miktar;
       }
       sp.durum = teslimSonrasiDurum(sp.satirlar);
@@ -1060,7 +1158,7 @@ export function demoApi(): Api & { sifirla(): void } {
       }
       for (const { x, adet } of sevk) {
         hareketYaz(firmaId, { depoId: sv.depoId, urunId: x.urunId, tur: 'sevk', yon: -1, miktar: adet, birimMaliyet: null, lotNo: null, skt: null,
-          belgeNo: no ?? sv.no, aciklama: `${sp.no} sevkiyat ${sv.no}` });
+          belgeNo: no ?? sv.no, aciklama: `${sp.no} sevkiyat ${sv.no}`, sevkiyatId: sv.id, siparisId: sp.id });
         const ss = sp.satirlar.find((y) => y.id === x.siparisSatirId)!;
         ss.teslimMiktar += adet;
       }
@@ -1143,14 +1241,142 @@ export function demoApi(): Api & { sifirla(): void } {
         if (!g.depoId) throw hata(400, 'gecersiz_girdi', 'Açılış stoğu için bir depo seçilmeli.');
         firmaDeposu(firmaId, g.depoId);
       }
+      const acilisEvraki = gecerli.some((x) => x.veri.miktar) ? evrakAc(firmaId, { tur: 'acilis', depoId: g.depoId!, aciklama: 'Aktarım açılış stoğu' }) : undefined;
       for (const { veri: v } of gecerli) {
         const id = yeniId();
         d.urunler.push(yeniDemoUrun(id, firmaId, { kod: v.kod, ad: v.ad, barkod: v.barkod ?? null, birim: v.birim, kdvOrani: v.kdvOrani, kritikStok: v.kritikStok }));
         if (v.miktar) hareketYaz(firmaId, { depoId: g.depoId!, urunId: id, tur: 'acilis', yon: 1, miktar: v.miktar,
-          birimMaliyet: v.birimMaliyet ?? null, lotNo: null, skt: null, belgeNo: null, aciklama: 'Aktarım açılış stoğu' });
+          birimMaliyet: v.birimMaliyet ?? null, lotNo: null, skt: null, belgeNo: null, aciklama: 'Aktarım açılış stoğu', evrakId: acilisEvraki?.id });
       }
       kaydet();
       return bekle({ ...sonuc, kaydedildi: true });
+    },
+    async urunSil(firmaId, id) {
+      izin(firmaId, 'stok.yaz');
+      const u = gorunurUrun(firmaId, id);
+      if (u.sahipFirmaId !== firmaId || (u.ortak && !merkezMi())) throw hata(403, 'yasak', 'Merkezin ortak kartını yalnızca merkez silebilir.');
+      const n = d.hareketler.filter((h) => h.urunId === id).length;
+      if (n) throw hata(409, 'kullaniliyor', `${u.kod} kartında ${n} stok hareketi var; silinemez. Kartı pasife alabilirsiniz.`);
+      if (d.siparisler.some((s) => s.satirlar.some((x) => x.urunId === id))) throw hata(409, 'kullaniliyor', `${u.kod} siparişlerde geçtiği için silinemez. Kartı pasife alabilirsiniz.`);
+      if (d.urunler.some((x) => x.bilesenler.some((b) => b.bilesenId === id))) throw hata(409, 'kullaniliyor', `${u.kod} başka bir kartın reçetesinde (karma koli) kullanılıyor; önce oradan çıkarın.`);
+      d.urunler = d.urunler.filter((x) => x.id !== id);
+      for (const x of d.urunler) for (const fv of Object.values(x.firmaVerisi)) fv.alternatifler = fv.alternatifler.filter((a) => a !== id);
+      kaydet();
+      await bekle(null);
+    },
+    async evraklar(firmaId, f = {}) {
+      izin(firmaId, 'stok.oku');
+      const depoAd = (i: string | null) => (i ? d.depolar.find((x) => x.id === i)?.ad ?? '' : null);
+      const evraklar = d.evraklar.filter((e) => e.firmaId === firmaId).map((e) => {
+        const hs = d.hareketler.filter((x) => x.evrakId === e.id && (e.tur !== 'transfer' || x.yon === -1));
+        return { kaynak: 'evrak' as const, id: e.id, kaynakId: e.id, tur: e.tur, no: e.no, tarih: e.tarih, depoId: e.depoId, depoAdi: depoAd(e.depoId)!,
+          hedefDepoId: e.hedefDepoId, hedefDepoAdi: depoAd(e.hedefDepoId), belgeNo: e.belgeNo, aciklama: e.aciklama, satirSayisi: hs.length,
+          toplamMiktar: hs.reduce((t, x) => t + x.miktar, 0), duzenlenebilir: true, zaman: e.zaman, urunler: hs.map((x) => x.urunId) };
+      });
+      const gruplar = new Map<string, Hareket[]>();
+      for (const x of d.hareketler.filter((y) => y.firmaId === firmaId && !y.evrakId && (y.siparisId || y.sevkiyatId))) {
+        const k = [x.sevkiyatId ? 'sevkiyat' : 'siparis', x.sevkiyatId ?? x.siparisId, x.tarih.slice(0, 10), x.depoId, x.belgeNo ?? ''].join('|');
+        gruplar.set(k, [...(gruplar.get(k) ?? []), x]);
+      }
+      const sistem = [...gruplar.entries()].map(([k, hs]) => {
+        const [kaynak, kaynakId, tarih, depoId] = k.split('|');
+        const no = kaynak === 'sevkiyat' ? (() => { const sv = d.sevkiyatlar.find((x) => x.id === kaynakId); return sv?.irsaliyeNo ?? sv?.no ?? ''; })()
+          : d.siparisler.find((x) => x.id === kaynakId)?.no ?? '';
+        return { kaynak: kaynak as 'siparis' | 'sevkiyat', id: `s-${k}`, kaynakId, tur: hs[0].tur, no, tarih, depoId, depoAdi: depoAd(depoId)!, hedefDepoId: null,
+          hedefDepoAdi: null, belgeNo: hs[0].belgeNo, aciklama: null, satirSayisi: hs.length, toplamMiktar: hs.reduce((t, x) => t + x.miktar, 0),
+          duzenlenebilir: false, zaman: Math.max(...hs.map((x) => x.zaman ?? 0)), urunler: hs.map((x) => x.urunId) };
+      });
+      const a = f.ara?.toLocaleLowerCase('tr');
+      return bekle([...evraklar, ...sistem]
+        .filter((e) => (!f.tur || e.tur === f.tur) && (!f.depoId || e.depoId === f.depoId || e.hedefDepoId === f.depoId)
+          && (!f.urunId || e.urunler.includes(f.urunId)) && (!f.baslangic || e.tarih >= f.baslangic) && (!f.bitis || e.tarih <= f.bitis)
+          && (!a || [e.no, e.belgeNo, e.aciklama].some((x) => x?.toLocaleLowerCase('tr').includes(a))))
+        .sort((x, y) => y.tarih.localeCompare(x.tarih) || y.zaman - x.zaman)
+        .map(({ zaman: _z, urunler: _u, ...e }) => e));
+    },
+    async evrak(firmaId, id) {
+      izin(firmaId, 'stok.oku');
+      return bekle(evrakOku(firmaId, id));
+    },
+    async evrakKaydet(firmaId, g, id) {
+      izin(firmaId, 'stok.yaz');
+      const sonuc = islem(() => {
+        evrakDenetle(firmaId, g);
+        if (!id) {
+          const ev = evrakAc(firmaId, g);
+          evrakSatirlariniYaz(firmaId, ev, g);
+          return evrakOku(firmaId, ev.id);
+        }
+        const ev = d.evraklar.find((x) => x.id === id && x.firmaId === firmaId);
+        if (!ev) throw hata(404, 'bulunamadi', 'Evrak bulunamadı.');
+        if (ev.tur !== g.tur) throw hata(400, 'gecersiz_girdi', 'Evrak türü değiştirilemez; yeni evrak açın.');
+        const eski = d.hareketler.filter((x) => x.evrakId === id).map((x) => ({ depoId: x.depoId, urunId: x.urunId }));
+        d.hareketler = d.hareketler.filter((x) => x.evrakId !== id);
+        Object.assign(ev, { tarih: g.tarih || ev.tarih, depoId: g.depoId, hedefDepoId: g.hedefDepoId ?? null, belgeNo: g.belgeNo || null, aciklama: g.aciklama || null, zaman: Date.now() });
+        evrakSatirlariniYaz(firmaId, ev, g);
+        eksiStokDenetle(eski);
+        return evrakOku(firmaId, id);
+      });
+      kaydet();
+      return bekle(sonuc);
+    },
+    async evrakSil(firmaId, id) {
+      izin(firmaId, 'stok.yaz');
+      islem(() => {
+        evrakOku(firmaId, id);
+        const eski = d.hareketler.filter((x) => x.evrakId === id).map((x) => ({ depoId: x.depoId, urunId: x.urunId }));
+        d.hareketler = d.hareketler.filter((x) => x.evrakId !== id);
+        d.evraklar = d.evraklar.filter((x) => x.id !== id);
+        eksiStokDenetle(eski);
+      });
+      kaydet();
+      await bekle(null);
+    },
+    async stokEkstresi(firmaId, urunId, q = {}) {
+      izin(firmaId, 'stok.oku');
+      const u = gorunurUrun(firmaId, urunId);
+      const hs = d.hareketler.filter((x) => x.firmaId === firmaId && x.urunId === urunId && (!q.depoId || x.depoId === q.depoId))
+        .sort((a, b) => a.tarih.localeCompare(b.tarih) || (a.zaman ?? 0) - (b.zaman ?? 0));
+      const r3 = (n: number) => Math.round(n * 1000) / 1000;
+      const devir = r3(hs.filter((x) => q.baslangic && x.tarih.slice(0, 10) < q.baslangic).reduce((t, x) => t + x.yon * x.miktar, 0));
+      let bakiye = devir; let toplamGiris = 0; let toplamCikis = 0;
+      const satirlar = hs.filter((x) => (!q.baslangic || x.tarih.slice(0, 10) >= q.baslangic) && (!q.bitis || x.tarih.slice(0, 10) <= q.bitis)).map((x) => {
+        const giris = x.yon === 1 ? x.miktar : 0; const cikis = x.yon === -1 ? x.miktar : 0;
+        toplamGiris += giris; toplamCikis += cikis; bakiye = r3(bakiye + giris - cikis);
+        const sv = x.sevkiyatId ? d.sevkiyatlar.find((y) => y.id === x.sevkiyatId) : undefined;
+        return { id: x.id, tarih: x.tarih.slice(0, 10), tur: x.tur, yon: x.yon, miktar: x.miktar, giris, cikis, bakiye, birimMaliyet: x.birimMaliyet,
+          belgeNo: x.belgeNo, aciklama: x.aciklama, depoId: x.depoId, depoAdi: d.depolar.find((y) => y.id === x.depoId)?.ad ?? '',
+          evrakId: x.evrakId ?? null, evrakNo: d.evraklar.find((y) => y.id === x.evrakId)?.no ?? null,
+          siparisId: x.siparisId ?? null, siparisNo: d.siparisler.find((y) => y.id === x.siparisId)?.no ?? null,
+          sevkiyatId: x.sevkiyatId ?? null, sevkiyatNo: sv ? sv.irsaliyeNo ?? sv.no : null };
+      });
+      return bekle({ urun: { id: u.id, kod: u.kod, ad: u.ad, birim: u.birim }, devir, satirlar, toplamGiris: r3(toplamGiris), toplamCikis: r3(toplamCikis), sonBakiye: bakiye });
+    },
+    async cariEkstresi(firmaId, cariId, q = {}) {
+      izin(firmaId, 'cari.oku');
+      const c = d.cariler.find((x) => x.id === cariId && x.firmaId === firmaId);
+      if (!c) throw hata(404, 'bulunamadi', 'Cari bulunamadı.');
+      const hs = d.cariHareketler.filter((x) => x.cariId === cariId).sort((a, b) => a.tarih.localeCompare(b.tarih) || a.zaman - b.zaman);
+      const r2 = (n: number) => Math.round(n * 100) / 100;
+      const devir = r2(hs.filter((x) => q.baslangic && x.tarih < q.baslangic).reduce((t, x) => t + x.borc - x.alacak, 0));
+      let bakiye = devir; let toplamBorc = 0; let toplamAlacak = 0;
+      const satirlar = hs.filter((x) => (!q.baslangic || x.tarih >= q.baslangic) && (!q.bitis || x.tarih <= q.bitis)).map(({ cariId: _c, zaman: _z, ...x }) => {
+        toplamBorc += x.borc; toplamAlacak += x.alacak; bakiye = r2(bakiye + x.borc - x.alacak);
+        return { ...x, bakiye, faturaId: d.faturalar.find((f) => f.no === x.belgeNo && f.cariId === cariId)?.id ?? null };
+      });
+      return bekle({ cari: { id: c.id, kod: c.kod, unvan: c.unvan, tur: c.tur, vergiNo: c.vergiNo, vergiDairesi: c.vergiDairesi, adres: c.adres, il: c.il ?? null, ilce: c.ilce ?? null, telefon: c.telefon },
+        devir, satirlar, toplamBorc: r2(toplamBorc), toplamAlacak: r2(toplamAlacak), sonBakiye: bakiye });
+    },
+    async cariHareketleri(firmaId, f = {}) {
+      izin(firmaId, 'cari.oku');
+      const a = f.ara?.toLocaleLowerCase('tr');
+      return bekle(d.cariHareketler.flatMap(({ cariId, zaman, ...x }) => {
+        const c = d.cariler.find((y) => y.id === cariId && y.firmaId === firmaId);
+        return c ? [{ ...x, zaman, cariId, cariKod: c.kod, cariUnvan: c.unvan, faturaId: d.faturalar.find((fa) => fa.no === x.belgeNo && fa.cariId === cariId)?.id ?? null }] : [];
+      }).filter((x) => (!f.cariId || x.cariId === f.cariId) && (!f.belgeTuru || x.belgeTuru === f.belgeTuru)
+        && (!f.baslangic || x.tarih >= f.baslangic) && (!f.bitis || x.tarih <= f.bitis)
+        && (!a || [x.cariUnvan, x.belgeNo, x.aciklama].some((y) => y?.toLocaleLowerCase('tr').includes(a))))
+        .sort((x, y) => y.tarih.localeCompare(x.tarih) || y.zaman - x.zaman).map(({ zaman: _z, ...x }) => x));
     },
     async fiyatGruplari(firmaId) {
       izin(firmaId, 'stok.oku');

@@ -15,6 +15,7 @@ import { ajanRotalari } from './rotalar/ajan.js';
 import { siparisRotalari } from './rotalar/siparis.js';
 import { sevkiyatRotalari } from './rotalar/sevkiyat.js';
 import { fiyatRotalari } from './rotalar/fiyat.js';
+import { evrakRotalari } from './rotalar/evrak.js';
 import { faturaRotalari, type EntegratorFabrikasi } from './rotalar/fatura.js';
 import { claudeIstemcisi, type MesajOlustur } from './ajan/cekirdek.js';
 
@@ -55,6 +56,9 @@ export function uygulamaOlustur(ayar: UygulamaAyarlari): FastifyInstance {
     const pg = hata as { code?: string };
     if (pg.code === '23505') {
       return yanit.status(409).send({ kod: 'cakisma', mesaj: 'Bu kayıt zaten var.' });
+    }
+    if (pg.code === '23503') {
+      return yanit.status(409).send({ kod: 'kullaniliyor', mesaj: 'Bu kayıt başka belgelerde kullanıldığı için silinemez.' });
     }
     if (pg.code === '42501') {
       return yanit.status(403).send({ kod: 'yasak', mesaj: 'Bu işlem için yetkiniz yok.' });
@@ -135,6 +139,7 @@ export function uygulamaOlustur(ayar: UygulamaAyarlari): FastifyInstance {
   app.register(faturaRotalari(ayar.entegratorFabrikasi));
   app.register(sevkiyatRotalari(ayar.entegratorFabrikasi));
   app.register(fiyatRotalari);
+  app.register(evrakRotalari);
   app.register(ajanRotalari({ sql: ayar.sql, model: ayar.ajanModeli ?? claudeIstemcisi() }));
   return app;
 }

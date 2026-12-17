@@ -41,6 +41,7 @@ const YOLLAR: Record<string, string> = {
   sil: 'M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5',
   birim: 'M3 16.5L16.5 3 21 7.5 7.5 21zM7.5 12l2 2M10.5 9l2 2M13.5 6l2 2',
   etiket: 'M3 12V4h8l10 10-8 8zM7.5 8v.1',
+  ara: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5 20 20',
   depo: 'M3 10l9-6 9 6v10H3zM7 20v-7h10v7M7 16h10',
 };
 

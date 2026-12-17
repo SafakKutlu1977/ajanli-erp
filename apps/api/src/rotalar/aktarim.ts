@@ -1,3 +1,4 @@
+import { evrakAc } from './evrak.js';
 import type { FastifyInstance } from 'fastify';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
@@ -60,7 +61,9 @@ export async function aktarimRotalari(app: FastifyInstance): Promise<void> {
         birim: v.birim, kdv_orani: v.kdvOrani, alis_kdv: v.kdvOrani, iade_kdv: v.kdvOrani, kritik_stok: v.kritikStok,
       })))} RETURNING id, kod`;
       const idler = new Map(eklenen.map((r) => [r.kod as string, r.id as string]));
-      const acilis = gecerli.filter(({ veri: v }) => v.miktar).map(({ veri: v }) => ({
+      // Açılış stoğu tek bir açılış evrakında toplanır.
+      const ev = stokluVar ? await evrakAc(tx, yetki, firmaId, { tur: 'acilis', depoId: g.depoId!, aciklama: 'Aktarım açılış stoğu' }) : undefined;
+      const acilis = gecerli.filter(({ veri: v }) => v.miktar).map(({ veri: v }) => ({ evrak_id: ev?.id ?? null,
         firma_id: firmaId, depo_id: g.depoId!, urun_id: idler.get(v.kod)!, tur: 'acilis', yon: 1, miktar: v.miktar!,
         birim_maliyet: v.birimMaliyet ?? null, aciklama: 'Aktarım açılış stoğu', olusturan: yetki.kullaniciId,
       }));

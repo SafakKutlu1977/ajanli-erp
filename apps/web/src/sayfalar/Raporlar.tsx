@@ -1,3 +1,4 @@
+import { RaporSekmeleri } from './Ekstreler';
 import { Ikon } from '../bilesenler/Ikon';
 import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { AJAN_RAPOR_ANAHTARI } from './Asistan';
@@ -103,6 +104,7 @@ export function Raporlar() {
         <button onClick={() => yukle(bosTanim(tanim.veriSeti), 'Yeni rapor')}><Ikon ad="arti" />Yeni rapor</button>
         <button className="ana" disabled={!tanim.degerler.length} onClick={() => { form.setF({ ad: ad === 'Yeni rapor' ? '' : ad, paylasim: 'kisisel' }); setKaydetAcik(true); }}><Ikon ad="kaydet" />Kaydet</button>
       </Baslik>
+      <RaporSekmeleri aktif="tasarim" />
 
       <div className="tasarimci">
         <aside className="panel alanlar">

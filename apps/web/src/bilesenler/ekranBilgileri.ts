@@ -104,12 +104,13 @@ export const EKRANLAR: Record<string, EkranBilgisi> = {
     ],
   },
   stokkartlari: {
-    baslik: 'Stok kartları',
+    baslik: 'Stok listesi',
     adimlar: [
-      { metin: 'Stok ekranındasınız. Burada tüm stok kartlarınız, yani ürün, hammadde, menü ve hizmetleriniz listelenir.' },
-      { metin: 'Bu sekmelerle stok kartları, stok durumu ve fiyat grupları arasında geçersiniz.', hedef: '.secmeli.sekme' },
-      { metin: 'Ad, kod, marka ya da barkodla arayın; kategoriye göre süzün. Barkod okuyucuyla da arayabilirsiniz.', hedef: '.filtre' },
-      { metin: 'Yeni stok kartı ile kart açarsınız. Bir satıra tıklayınca sekmeli kart açılır.', hedef: '.baslik .dugmeler' },
+      { metin: 'Stok listesindesiniz. Tüm stok kartlarınız miktar, birim, KDV ve fiyatlarıyla tek ızgarada.' },
+      { metin: 'Sekmelerle stok listesi, stok durumu, stok evrakları, stok ekstresi ve fiyat grupları arasında geçersiniz.', hedef: '.secmeli.sekme' },
+      { metin: 'Soldaki İşlemler: Yeni (Ins), Aç (F4), Stok ekstresi, Giriş/Çıkış evrakı, Tazele (F5) ve Sil (Ctrl+Del). Hareketi olmayan stok silinebilir.', hedef: '.islemler' },
+      { metin: 'Başlıkların altındaki süzgeç satırına yazarak her sütunu ayrı süzersiniz. Ok tuşlarıyla gezinir, Enter ya da çift tıkla kartı açarsınız.', hedef: 'tr.suzgec' },
+      { metin: 'Alttaki panel seçili stoğun depo depo miktarlarını gösterir.', hedef: '.depo-alt' },
     ],
   },
   urunKarti: {
@@ -128,6 +129,48 @@ export const EKRANLAR: Record<string, EkranBilgisi> = {
       { metin: 'Satış grupları müşterilere, alış grupları tedarikçilere uygulanır. Cari ve ürün sayısı grubun ne kadar kullanıldığını gösterir.', hedef: '.panel table' },
       { metin: 'Carilere uygula ile grubu istediğiniz carilere tek seferde verirsiniz. Siparişte önce carinin grup fiyatı, yoksa genel fiyat gelir.', hedef: 'td.satir-islem' },
       { metin: 'Grubun ürün fiyatlarını stok kartındaki Fiyat bilgileri sekmesinden girersiniz; miktar kademesi ve tarih aralığı da verebilirsiniz.' },
+    ],
+  },
+  stokevraklari: {
+    baslik: 'Stok evrakları',
+    adimlar: [
+      { metin: 'Stok evrakları listesi: açılış, giriş, çıkış, fire, sayım ve transfer fişleriniz burada numarasıyla durur.' },
+      { metin: 'Tür, depo, stok, tarih ya da metinle süzün.', hedef: '.filtre' },
+      { metin: 'Bir evrakı açıp satırlarını düzeltebilir ya da silebilirsiniz. Sipariş ve sevkiyattan gelen kayıtlar kendi belgesinden düzenlenir; tıklayınca oraya giderim.' },
+      { metin: 'Yeni evrak düğmeleriyle giriş, çıkış, sayım ya da transfer fişi açarsınız.', hedef: '.baslik .dugmeler' },
+    ],
+  },
+  evrak: {
+    baslik: 'Stok evrakı',
+    adimlar: [
+      { metin: 'Bu bir stok evrakı. Üstte tür, tarih, depo ve belge numarası var.', hedef: '.evrak-ust' },
+      { metin: 'Satırlara stok seçip miktar yazın. Barkod ya da stok kodu okutursanız satır kendiliğinden eklenir.', hedef: '.barkod-okut' },
+      { metin: 'Depoda sütunu seçili depodaki güncel miktarı gösterir. Kaydederken stok eksiye düşecekse uyarırım.' },
+      { metin: 'F2 ile kaydedersiniz. Sil evrakı ve tüm hareketlerini kaldırır; Yazdır fişi çıktı alır.', hedef: '.baslik .dugmeler' },
+    ],
+  },
+  stokekstre: {
+    baslik: 'Stok ekstresi',
+    adimlar: [
+      { metin: 'Stok ekstresi bir stoğun tüm hareketlerini tarih sırasıyla, yürüyen bakiyesiyle gösterir.' },
+      { metin: 'Stok, depo ve tarih aralığı seçin. Bu ay, Bu yıl, Tümü düğmeleri hızlı seçim yapar.', hedef: '.filtre' },
+      { metin: 'Üstte devir, toplam giriş, çıkış ve son bakiye var. Evrak sütunundaki bağlantı hareketin belgesini açar.', hedef: '.ekstre-baslik' },
+    ],
+  },
+  cariekstre: {
+    baslik: 'Cari ekstresi',
+    adimlar: [
+      { metin: 'Cari ekstresi bir carinin borç, alacak ve yürüyen bakiyesini dönem dönem gösterir.' },
+      { metin: 'Cariyi ve tarih aralığını seçin; devreden bakiye ilk satırda gelir.', hedef: '.filtre' },
+      { metin: 'B borçlu, A alacaklı demek. Yazdır ile ekstreyi müşterinize gönderebilirsiniz.', hedef: '.ekstre-baslik' },
+    ],
+  },
+  carihareketler: {
+    baslik: 'Cari hareketleri',
+    adimlar: [
+      { metin: 'Tüm carilerin hareketleri tek listede: fatura, tahsilat, ödeme ve açılış kayıtları.' },
+      { metin: 'Cari, belge türü, tarih ya da açıklamayla süzün.', hedef: '.filtre' },
+      { metin: 'Bir satıra tıklayınca o carinin ekstresi açılır.' },
     ],
   },
   stok: {
@@ -175,6 +218,10 @@ export function ekranAnahtari(rota: string): string {
   if (rota === 'sevkiyat-toplama') return 'sevkiyatToplama';
   if (rota === 'sevkiyat-araclar') return 'sevkiyatAraclar';
   if (rota === 'urunler' || rota === 'stokkartlari') return 'stokkartlari';
+  if (rota.startsWith('evrak-')) return 'evrak';
+  if (rota === 'stokevraklari') return 'stokevraklari';
+  if (rota.startsWith('stokekstre') || rota.startsWith('rapor-stokekstre')) return 'stokekstre';
+  if (rota.startsWith('cariekstre') || rota.startsWith('rapor-cariekstre')) return 'cariekstre';
   if (rota.startsWith('stok')) return 'stok';
   return EKRANLAR[rota] ? rota : 'panel';
 }
