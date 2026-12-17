@@ -1,18 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useBaglam } from '../baglam';
 import { Ikon } from '../bilesenler/Ikon';
-import { Baslik, Durum, Pencere, hataMesaji, useVeri } from '../bilesenler/ortak';
+import { Baslik, Durum, Pencere, useVeri } from '../bilesenler/ortak';
 import { StokSekmeleri } from '../bilesenler/StokSekmeleri';
-import { Islem, IslemGrubu, ListeDuzeni, SayfaSerit, useKisayollar, useListeIzgarasi } from '../bilesenler/ListeDuzeni';
-import type { IzgaraSutunu } from '../bilesenler/IzgaraAraclari';
-import { onayla } from '../bilesenler/Onay';
-import type { Cari, FiyatGrubu, GrupFiyatSatiri } from '../api/tipler';
+import type { Cari, FiyatGrubu } from '../api/tipler';
 
 const TUR_ADI = { satis: 'Satış', alis: 'Alış' } as const;
 
 /** Fiyat grupları: tanım, carilere uygulama. Ürün fiyatları stok kartındaki Fiyat bilgileri sekmesinden girilir. */
 export function FiyatGruplari() {
-  const { api, firmaId, izin, git } = useBaglam();
+  const { api, firmaId, izin } = useBaglam();
   const [yenile, setYenile] = useState(0);
   const [duzenle, setDuzenle] = useState<FiyatGrubu | 'yeni'>();
   const [uygula, setUygula] = useState<FiyatGrubu>();
@@ -31,7 +28,7 @@ export function FiyatGruplari() {
         <section className="panel">
           <p className="not">
             Bir cariye fiyat grubu uygulandığında siparişte önce o grubun fiyatı, yoksa genel fiyat, o da yoksa stok kartındaki satış/alış fiyatı gelir.
-            Grubun stok fiyatlarını <b>Stok fiyatları</b> düğmesiyle tek ekranda toplu girebilir, ya da tek tek stok kartının <b>Fiyat bilgileri</b> sekmesinden girebilirsiniz.
+            Grubun ürün fiyatlarını stok kartının <b>Fiyat bilgileri</b> sekmesinden girin.
           </p>
           {veri.length === 0 ? <p className="bos">Henüz fiyat grubu yok. Örneğin “Bayi”, “Toptan”, “Personel” gibi gruplar ekleyebilirsiniz.</p> : (
             <div className="scroll"><table className="stack">
@@ -45,7 +42,6 @@ export function FiyatGruplari() {
                   <td data-l="Ürün" className="s">{g.urunSayisi}</td>
                   <td data-l="Durum">{g.aktif ? 'Kullanımda' : <span className="etiket durum soluk">Pasif</span>}</td>
                   <td className="satir-islem">
-                    <button className="kucuk ana" onClick={() => git(`fiyatgrubu-${g.id}`)}><Ikon ad="para" boyut={16} />Stok fiyatları</button>
                     {izin('cari.yaz') && <button className="kucuk" onClick={() => { setBilgi(undefined); setUygula(g); }}><Ikon ad="cariler" boyut={16} />Carilere uygula</button>}
                     {yazabilir && <button className="kucuk sade" onClick={() => setDuzenle(g)}><Ikon ad="ayarlar" boyut={16} />Düzenle</button>}
                   </td>
@@ -142,144 +138,5 @@ function CarilereUygula({ grup, kapat, kaydedildi }: { grup?: FiyatGrubu; kapat:
         </ul>
       )}
     </Pencere>
-  );
-}
-
-type Kaynak = 'genel' | 'kart';
-const fiyatYaz = (n: number | null) => (n == null ? '' : String(n).replace('.', ','));
-const fiyatOku = (v: string): number | null | 'hata' => {
-  const t = v.trim();
-  if (!t) return null;
-  const n = Number(t.replace(/\s/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'));
-  return Number.isFinite(n) && n >= 0 ? n : 'hata';
-};
-const para4 = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
-
-/**
- * Bir fiyat grubunun stok fiyatları: tüm stoklar tek ızgarada, grup fiyatı satırda yazılır.
- * Genel ya da kart fiyatından yüzdeyle toplu doldurulabilir. Kayıttan sonra bu gruptaki carilerin
- * sipariş ve tekliflerine bu fiyat gelir.
- */
-export function GrupFiyatlari({ grupId }: { grupId: string }) {
-  const { api, firmaId, git, izin } = useBaglam();
-  const [yenile, setYenile] = useState(0);
-  const { veri, hata } = useVeri(() => api.grupFiyatlari(firmaId, grupId), [firmaId, grupId, yenile]);
-  const [taslak, setTaslak] = useState<Record<string, string>>({});
-  const [mesaj, setMesaj] = useState<{ hata?: boolean; metin: string }>();
-  const [mesgul, setMesgul] = useState(false);
-  const [doldur, setDoldur] = useState({ kaynak: 'genel' as Kaynak, oran: '-10', yuvarla: '0.01', bosOlanlar: true });
-  const yazabilir = izin('stok.yaz');
-  useEffect(() => { if (veri) setTaslak(Object.fromEntries(veri.satirlar.map((s) => [s.urunId, fiyatYaz(s.grupFiyati)]))); }, [veri]);
-  const degisen = useMemo(() => (veri?.satirlar ?? []).filter((s) => {
-    const v = fiyatOku(taslak[s.urunId] ?? '');
-    return v === 'hata' || v !== s.grupFiyati;
-  }), [veri, taslak]);
-  const hatali = degisen.filter((s) => fiyatOku(taslak[s.urunId] ?? '') === 'hata');
-
-  const sutunlar: IzgaraSutunu<GrupFiyatSatiri>[] = [
-    { ad: 'kod', baslik: 'Kod', deger: (s) => s.kod, goster: (s) => <span className="kod">{s.kod}</span> },
-    { ad: 'ad', baslik: 'Stok adı', deger: (s) => s.ad, goster: (s) => <b>{s.ad}</b> },
-    { ad: 'kategori', baslik: 'Kategori', deger: (s) => s.kategori ?? '' },
-    { ad: 'marka', baslik: 'Marka', deger: (s) => s.marka ?? '' },
-    { ad: 'birim', baslik: 'Birim', deger: (s) => s.birim },
-    { ad: 'genel', baslik: 'Genel fiyat', s: true, deger: (s) => s.genelFiyat ?? -1, goster: (s) => (s.genelFiyat == null ? <span className="soluk">—</span> : para4.format(s.genelFiyat)) },
-    { ad: 'kart', baslik: 'Kart fiyatı', s: true, deger: (s) => s.kartFiyati ?? -1, goster: (s) => (s.kartFiyati == null ? <span className="soluk">—</span> : para4.format(s.kartFiyati)) },
-    { ad: 'grup', baslik: `${veri?.grup.ad ?? 'Grup'} fiyatı`, s: true,
-      deger: (s) => { const v = fiyatOku(taslak[s.urunId] ?? ''); return typeof v === 'number' ? v : -1; },
-      goster: (s) => {
-        const v = fiyatOku(taslak[s.urunId] ?? '');
-        return <input className={`grup-fiyat-girdi${v === 'hata' ? ' hatali' : v !== s.grupFiyati ? ' degisti' : ''}`} inputMode="decimal" aria-label={`${s.ad} grup fiyatı`}
-          disabled={!yazabilir} value={taslak[s.urunId] ?? ''} placeholder="—"
-          onClick={(e) => e.stopPropagation()} onChange={(e) => setTaslak((t) => ({ ...t, [s.urunId]: e.target.value }))} />;
-      } },
-    { ad: 'fark', baslik: 'Genele göre', s: true,
-      deger: (s) => { const v = fiyatOku(taslak[s.urunId] ?? ''); return typeof v === 'number' && s.genelFiyat ? (v / s.genelFiyat - 1) * 100 : 0; },
-      goster: (s) => {
-        const v = fiyatOku(taslak[s.urunId] ?? '');
-        if (typeof v !== 'number' || !s.genelFiyat) return '';
-        const f = (v / s.genelFiyat - 1) * 100;
-        return <span className={f < 0 ? 'arti' : f > 0 ? 'eksi' : ''}>{f > 0 ? '+' : ''}%{para4.format(Math.round(f * 10) / 10)}</span>;
-      } },
-    { ad: 'diger', baslik: 'Kademe', s: true, deger: (s) => s.digerSatir, goster: (s) => (s.digerSatir ? <span className="etiket durum v" title="Kademeli ya da tarihli fiyat; stok kartında">+{s.digerSatir}</span> : '') },
-  ];
-  const iz = useListeIzgarasi<GrupFiyatSatiri>({
-    ad: 'grupfiyat', satirlar: veri?.satirlar, sutunlar, kimlik: (s) => s.urunId, gizli: ['marka'],
-    ac: (s) => git(`urun-${s.urunId}`),
-    satirSinifi: (s) => (degisen.includes(s) ? 'degisti' : ''),
-    bosMetin: 'Stok bulunamadı.',
-  });
-
-  const topluDoldur = () => {
-    const oran = Number(doldur.oran.replace(',', '.')) || 0;
-    const adim = Number(doldur.yuvarla) || 0.01;
-    let n = 0;
-    const yeni = { ...taslak };
-    for (const s of iz.liste) {
-      const taban = doldur.kaynak === 'genel' ? s.genelFiyat : s.kartFiyati;
-      if (taban == null) continue;
-      if (doldur.bosOlanlar && (yeni[s.urunId] ?? '').trim()) continue;
-      const v = Math.round((taban * (1 + oran / 100)) / adim) * adim;
-      yeni[s.urunId] = fiyatYaz(Math.round(v * 10000) / 10000); n++;
-    }
-    setTaslak(yeni);
-    setMesaj({ metin: n ? `${n} stokun fiyatı dolduruldu. Kaydetmeyi unutmayın (F2).` : 'Doldurulacak stok yok: görünen satırlarda kaynak fiyat boş ya da grup fiyatı zaten var.' });
-  };
-  const kaydet = async () => {
-    if (!veri || !yazabilir) return;
-    if (hatali.length) { setMesaj({ hata: true, metin: `${hatali.length} satırda geçersiz fiyat var (${hatali.slice(0, 3).map((s) => s.kod).join(', ')}).` }); return; }
-    if (!degisen.length) { setMesaj({ metin: 'Değişiklik yok.' }); return; }
-    setMesgul(true);
-    try {
-      const r = await api.grupFiyatlariKaydet(firmaId, grupId, degisen.map((s) => ({ urunId: s.urunId, fiyat: fiyatOku(taslak[s.urunId] ?? '') as number | null })));
-      setMesaj({ metin: `${veri.grup.ad} fiyatları kaydedildi: ${r.yazilan} fiyat yazıldı${r.silinen ? `, ${r.silinen} fiyat kaldırıldı` : ''}. Bu gruptaki cariler sipariş ve teklifte bu fiyatları alır.` });
-      setYenile((x) => x + 1);
-    } catch (e) { setMesaj({ hata: true, metin: hataMesaji(e) }); } finally { setMesgul(false); }
-  };
-  const geri = async () => { if (!degisen.length || (await onayla('Kaydedilmemiş fiyatlar var. Çıkılsın mı?', { evet: 'Çık', tehlike: true }))) git('fiyatgruplari'); };
-  useKisayollar({ F2: yazabilir && (() => void kaydet()), Escape: () => void geri() });
-
-  const tanimli = veri?.satirlar.filter((s) => s.grupFiyati != null).length ?? 0;
-  return (
-    <>
-      <SayfaSerit ikon="etiket" baslik={veri ? `${veri.grup.ad} · grup fiyatları` : 'Grup fiyatları'} sayi={veri ? `${tanimli} / ${veri.satirlar.length} stok fiyatlı` : undefined}>
-        {yazabilir && <button className="ana yalniz-mobil" onClick={() => void kaydet()} disabled={mesgul}><Ikon ad="kaydet" />Kaydet</button>}
-      </SayfaSerit>
-      <p className="serit-aciklama">
-        Grubun fiyatını stok satırına yazın ya da yukarıdan yüzdeyle toplu doldurun, F2 ile kaydedin. Boş bırakılan stokta bu gruptaki cariye genel fiyat, o da yoksa kart fiyatı gelir.
-        Kademeli (ör. 500 adet üstü) ya da tarihli grup fiyatlarını stok kartının Fiyat bilgileri sekmesinde girersiniz.
-      </p>
-      <ListeDuzeni panel={<>
-        <IslemGrubu anahtar="grupfiyat.islem" baslik="İşlemler">
-          {yazabilir && <Islem ikon="kaydet" yazi={`Kaydet${degisen.length ? ` (${degisen.length})` : ''}`} kisayol="F2" disabled={mesgul || !degisen.length} onClick={() => void kaydet()} />}
-          {yazabilir && <Islem ikon="kapat" yazi="Görünenlerin fiyatını temizle" disabled={!iz.liste.length} onClick={() => setTaslak((t) => ({ ...t, ...Object.fromEntries(iz.liste.map((s) => [s.urunId, ''])) }))} />}
-          {degisen.length > 0 && <Islem ikon="yenile" yazi="Değişiklikleri geri al" onClick={() => setYenile((x) => x + 1)} />}
-          <Islem ikon="urunler" yazi="Stok kartını aç" disabled={!iz.sec} onClick={() => iz.sec && git(`urun-${iz.sec.urunId}`)} />
-          <Islem ikon="cikis" yazi="Fiyat gruplarına dön" kisayol="Esc" onClick={() => void geri()} />
-        </IslemGrubu>
-        <IslemGrubu anahtar="grupfiyat.yardimci" baslik="Yardımcı işlemler">
-          <Islem ikon="cariler" yazi="Cariler" onClick={() => git('cariler')} />
-          <Islem ikon="rapor" yazi="Satış fiyat listesi" onClick={() => git('fiyatlistesi-satis')} />
-          <Islem ikon="urunler" yazi="Stok listesi" onClick={() => git('stokkartlari')} />
-        </IslemGrubu>
-      </>}>
-        <Durum hata={hata} yukleniyor={!veri && !hata} />
-        {mesaj && <div className={mesaj.hata ? 'hata' : 'basari'} role={mesaj.hata ? 'alert' : 'status'}>{!mesaj.hata && <Ikon ad="onay" />}{mesaj.metin}</div>}
-        {veri && yazabilir && (
-          <div className="toplu-doldur" aria-label="Toplu doldur">
-            <b><Ikon ad="yenile" boyut={16} />Toplu doldur</b>
-            <label>Kaynak<select id="gf-kaynak" value={doldur.kaynak} onChange={(e) => setDoldur((d) => ({ ...d, kaynak: e.target.value as Kaynak }))}>
-              <option value="genel">Genel fiyat</option><option value="kart">Kart fiyatı</option>
-            </select></label>
-            <label>Oran %<input id="gf-oran" inputMode="decimal" value={doldur.oran} onChange={(e) => setDoldur((d) => ({ ...d, oran: e.target.value }))} title="Eksi indirim, artı zam" /></label>
-            <label>Yuvarla<select value={doldur.yuvarla} onChange={(e) => setDoldur((d) => ({ ...d, yuvarla: e.target.value }))}>
-              <option value="0.01">Kuruş</option><option value="0.05">0,05</option><option value="0.1">0,10</option><option value="0.5">0,50</option><option value="1">1 TL</option>
-            </select></label>
-            <label className="satir-kutu"><input type="checkbox" checked={doldur.bosOlanlar} onChange={(e) => setDoldur((d) => ({ ...d, bosOlanlar: e.target.checked }))} />Yalnız boş olanlar</label>
-            <button id="gf-doldur" onClick={topluDoldur} disabled={!iz.liste.length}>Görünenlere uygula ({iz.liste.length})</button>
-          </div>
-        )}
-        {veri && iz.izgara}
-      </ListeDuzeni>
-    </>
   );
 }

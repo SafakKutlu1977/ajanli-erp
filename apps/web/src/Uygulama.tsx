@@ -1,4 +1,4 @@
-import { FiyatGruplari, GrupFiyatlari } from './sayfalar/FiyatGruplari';
+import { FiyatGruplari } from './sayfalar/FiyatGruplari';
 import { EvrakSayfasi, StokEvraklari } from './sayfalar/StokEvraklari';
 import { CariEkstresiSayfasi, CariHareketleri, StokEkstresiSayfasi } from './sayfalar/Ekstreler';
 import { StokEnvanteri } from './sayfalar/Envanter';
@@ -87,7 +87,7 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
   if (!oturum) return <Giris api={api} demo={demo} girildi={() => { setHata(undefined); setOturum(true); }} />;
   if (!baglam) return <main><Durum hata={hata} yukleniyor /></main>;
 
-  const anaRota = rota.startsWith('urun') || rota.startsWith('evrak') || rota.startsWith('stok') || rota === 'fiyatgruplari' || rota.startsWith('fiyatgrubu-') || rota.startsWith('fiyatlistesi') || rota === 'birimtanimlari' ? 'stok'
+  const anaRota = rota.startsWith('urun') || rota.startsWith('evrak') || rota.startsWith('stok') || rota === 'fiyatgruplari' || rota.startsWith('fiyatlistesi') || rota === 'birimtanimlari' ? 'stok'
     : rota.startsWith('rapor') ? 'raporlar' : rota.startsWith('analiz') ? 'analiz' : rota.startsWith('fatura-') ? 'faturalar' : rota.startsWith('irsaliye-') ? 'irsaliyeler' : rota.startsWith('siparis-') ? 'siparisler' : rota.startsWith('teklif-') ? 'teklifler'
     : rota.startsWith('cari') ? 'cariler' : rota.startsWith('sevk') ? 'sevkiyat' : rota;
   const ek = (onEk: string) => (rota.startsWith(`${onEk}-`) ? rota.slice(onEk.length + 1) : undefined);
@@ -127,7 +127,6 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
   }
   else if (rota === 'stokkartlari' || rota === 'urunler') sayfa = <Urunler />;
   else if (rota === 'fiyatgruplari') sayfa = <FiyatGruplari />;
-  else if (rota.startsWith('fiyatgrubu-')) sayfa = <GrupFiyatlari key={rota} grupId={rota.slice(11)} />;
   else if (rota === 'depolar') sayfa = <Depolar />;
   else if (rota === 'stok') sayfa = <Stok key="stok" />;
   else if (rota === 'aktarim') sayfa = <Aktarim />;
