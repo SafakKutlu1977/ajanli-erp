@@ -29,6 +29,56 @@ export const EKRANLAR: Record<string, EkranBilgisi> = {
       { metin: 'Alttaki panel seçili carinin iletişim bilgilerini ve son hareketlerini gösterir. En alttaki kutularla pasifleri listeye katarsınız.', hedef: '.depo-alt' },
     ],
   },
+  finansHesap: {
+    baslik: 'Kasa, banka ve POS hesapları',
+    adimlar: [
+      { metin: 'Kasa, banka ve POS hesaplarınız bakiyeleriyle burada. Üstteki şerit toplam giriş, çıkış ve bakiyeyi gösterir.', hedef: '.ozet-serit' },
+      { metin: 'Yeni hesap Ins ile açılır. Banka hesabına IBAN, POS hesabına komisyon oranı ve bağlı banka hesabı girilir.', hedef: '.islemler' },
+      { metin: 'Evrak işlemleri grubundan seçili hesaba tahsilat, ödeme, havale ya da virman girersiniz. Kasa eksiye düşmez; yetersizse kayıt durdurulur.' },
+      { metin: 'Çift tık ya da F4 hesabın ekstresini yürüyen bakiyeyle açar.' },
+    ],
+  },
+  finansEvrak: {
+    baslik: 'Finans evrakları',
+    adimlar: [
+      { metin: 'Kasa, banka, çek-senet bordroları ve toplu fişler burada listelenir. Her evrak çift taraflıdır: toplam borç toplam alacağa eşittir.' },
+      { metin: 'Yeni evrak grubundan evrak türünü seçin. Cari satırları cari hesaba, kasa ve banka satırları hesap hareketlerine kendiliğinden yazılır.', hedef: '.islemler' },
+      { metin: 'Evrak silinmez: İptal et, ters kayıtlı bir iptal evrakı oluşturur. Çek/senet bordroları ters bordroyla düzeltilir.' },
+    ],
+  },
+  finansYeni: {
+    baslik: 'Finans evrakı girişi',
+    adimlar: [
+      { metin: 'Üstteki sekmelerden evrak türünü değiştirebilirsiniz. Cari ve hesabı seçince bakiyeleri altta görünür.' },
+      { metin: 'Çek girişinde her çek ve senet ayrı satırdır; vade ve seri numarasıyla portföye girer. Çıkış, tahsil ve ödeme bordrolarında portföyden işaretleyerek seçersiniz.' },
+      { metin: 'F2 kaydeder; kayıttan sonra evrak numarası verilir ve makbuz ekranı açılır.' },
+    ],
+  },
+  ceksenet: {
+    baslik: 'Çek ve senetler',
+    adimlar: [
+      { metin: 'Müşterilerden aldığınız ve tedarikçilere verdiğiniz çek ve senetler vade sırasıyla listelenir.', hedef: '.ozet-serit' },
+      { metin: 'Portföydeki çeki tahsil bordrosuyla bankaya, çıkış bordrosuyla tedarikçiye ciro edersiniz. Firma çekleri ödeme bordrosuyla kapanır.', hedef: '.islemler' },
+    ],
+  },
+  carivadeli: {
+    baslik: 'Cari vadeli hareketler',
+    adimlar: [
+      { metin: 'Üstteki yaşlandırma tablosu açık alacak ve borçları vade dilimlerine böler.', hedef: '.yaslandirma' },
+      { metin: 'Listede her açık belge, açık kalan tutarı ve gecikme günüyle var. Ödemeler en eski vadeli belgeyi önce kapatır.' },
+    ],
+  },
+  babs: {
+    baslik: 'Ba-Bs izleme',
+    adimlar: [
+      { metin: 'Faturalarınızdan aylık Ba (alış) ve Bs (satış) toplamları cari bazında çıkarılır. Eşiği değiştirerek listeyi daraltabilirsiniz.', hedef: '.filtre' },
+      { metin: 'Ba-Bs formlarının GİB\'e verilmesi kaldırıldı; bu liste karşı firmalarla mutabakat içindir.' },
+    ],
+  },
+  carihizli: {
+    baslik: 'Hızlı cari',
+    adimlar: [{ metin: 'Unvanı yazıp Enter\'a basın; kod otomatik verilir ve form yeni kayda hazırlanır. Cari adayı ve perakende cariyi de buradan açarsınız.' }],
+  },
   cariDetay: {
     baslik: 'Cari ekstresi',
     adimlar: [
@@ -311,6 +361,12 @@ export function ekranAnahtari(rota: string): string {
   if (rota.startsWith('fatura-')) return 'faturaDetay';
   if (rota.startsWith('irsaliye-')) return 'irsaliyeDetay';
   if (rota.startsWith('cari-')) return 'cariDetay';
+  if (rota.startsWith('cariler-')) return 'cariler';
+  if (rota.startsWith('finanshesap-')) return 'finansHesap';
+  if (rota.startsWith('finansevrak') || rota.startsWith('finanshareket')) return 'finansEvrak';
+  if (rota.startsWith('finansyeni-')) return 'finansYeni';
+  if (rota.startsWith('finansekstre')) return 'finansHesap';
+  if (rota.startsWith('ceksenet')) return 'ceksenet';
   if (rota.startsWith('sevk-')) return 'sevkiyatDetay';
   if (rota === 'sevkiyat-toplama') return 'sevkiyatToplama';
   if (rota === 'sevkiyat-araclar') return 'sevkiyatAraclar';

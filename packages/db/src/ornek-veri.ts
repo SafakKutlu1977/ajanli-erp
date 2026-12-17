@@ -98,6 +98,11 @@ export async function ornekVeriYukle(sql: Sql, parola: string): Promise<OrnekVer
       (${merkez.id}, ${kdkCari.id}, 'fatura', 'MRK2026000045', 'Haftalık ikmal', 18250.00)`;
     await tx`INSERT INTO erp.cari (firma_id, kod, tur, unvan, telefon)
       VALUES (${fr1.id}, 'M-001', 'musteri', 'Moda Ofis Yemek Siparişleri', '0216 111 11 11')`;
+    const [banka] = await tx`INSERT INTO erp.finans_hesap (firma_id, tur, kod, ad, banka_adi, sube, iban) VALUES
+      (${merkez.id}, 'banka', 'BNK-01', 'Ziraat Bankası TL', 'Ziraat Bankası', 'Ataşehir', 'TR330001000000000000000001') RETURNING id`;
+    await tx`INSERT INTO erp.finans_hesap (firma_id, tur, kod, ad) VALUES (${merkez.id}, 'kasa', 'KASA-01', 'Merkez kasa'), (${fr1.id}, 'kasa', 'KASA-01', 'Moda kasa')`;
+    await tx`INSERT INTO erp.finans_hesap (firma_id, tur, kod, ad, banka_adi, banka_hesap_id, komisyon_orani)
+      VALUES (${merkez.id}, 'pos', 'POS-01', 'Ziraat sanal POS', 'Ziraat Bankası', ${banka.id}, 1.6)`;
     return { agId: ag.id, merkezId: merkez.id, kadikoyId: fr1.id, cankayaId: fr2.id };
   }) as Promise<OrnekVeri>;
 }

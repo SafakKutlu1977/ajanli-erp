@@ -7,8 +7,8 @@ import { useBaglam } from '../baglam';
 import { Ikon, type IkonAdi } from './Ikon';
 import { useKalici } from './ListeDuzeni';
 
-interface Oge { yazi: string; rota: string; ikon: IkonAdi; esdeger?: string[] }
-interface Grup { baslik: string; sutunlar: Oge[][] }
+export interface Oge { yazi: string; rota: string; ikon: IkonAdi; esdeger?: string[] }
+export interface Grup { baslik: string; sutunlar: Oge[][] }
 
 const t = (tur: string) => `stoktanim-${tur}`;
 export const STOK_MENUSU: Grup[] = [
@@ -45,16 +45,23 @@ function aktifMi(o: Oge, rota: string) {
 }
 
 export function StokMenusu({ rota }: { rota: string }) {
+  return <SeritMenu modul="Stok" ikon="stok" anahtar="erp.stokmenu.acik" menu={STOK_MENUSU} rota={rota} aktifMi={aktifMi} />;
+}
+
+/** Desen tarzı şerit menü: üstte gruplar (sekme), altta seçili grubun öğeleri. Küçültülebilir, durumu hatırlanır. */
+export function SeritMenu({ modul, ikon, anahtar, menu, rota, aktifMi: aktif }: {
+  modul: string; ikon: IkonAdi; anahtar: string; menu: Grup[]; rota: string; aktifMi: (o: Oge, rota: string) => boolean;
+}) {
   const { git } = useBaglam();
-  const [acik, setAcik] = useKalici('erp.stokmenu.acik', typeof matchMedia === 'undefined' || matchMedia('(min-width: 700px)').matches);
-  const rotaGrubu = STOK_MENUSU.find((g) => g.sutunlar.flat().some((o) => aktifMi(o, rota)))?.baslik;
+  const [acik, setAcik] = useKalici(anahtar, typeof matchMedia === 'undefined' || matchMedia('(min-width: 700px)').matches);
+  const rotaGrubu = menu.find((g) => g.sutunlar.flat().some((o) => aktif(o, rota)))?.baslik;
   const [secim, setSecim] = useState<string>();
-  const grup = STOK_MENUSU.find((g) => g.baslik === (secim ?? rotaGrubu)) ?? STOK_MENUSU[0];
+  const grup = menu.find((g) => g.baslik === (secim ?? rotaGrubu)) ?? menu[0];
   return (
-    <nav className={`serit-menu${acik ? '' : ' kucuk'}`} aria-label="Stok menüsü">
+    <nav className={`serit-menu${acik ? '' : ' kucuk'}`} aria-label={`${modul} menüsü`}>
       <div className="serit-sekmeler" role="tablist">
-        <span className="serit-modul"><Ikon ad="stok" boyut={16} />Stok</span>
-        {STOK_MENUSU.map((g) => (
+        <span className="serit-modul"><Ikon ad={ikon} boyut={16} />{modul}</span>
+        {menu.map((g) => (
           <button key={g.baslik} type="button" role="tab" aria-selected={g === grup && acik} className={g === grup && acik ? 'secili' : ''}
             onClick={() => { setSecim(g.baslik); setAcik(true); }}>
             {g.baslik}{g.baslik === rotaGrubu && <i className="serit-nokta" aria-hidden />}
@@ -67,7 +74,7 @@ export function StokMenusu({ rota }: { rota: string }) {
       {acik && (
         <div className="serit-ogeler" role="tabpanel" aria-label={grup.baslik}>
           {grup.sutunlar.flat().map((o) => (
-            <button key={o.rota} type="button" className={aktifMi(o, rota) ? 'secili' : ''} aria-current={aktifMi(o, rota) ? 'page' : undefined} onClick={() => git(o.rota)}>
+            <button key={o.rota} type="button" className={aktif(o, rota) ? 'secili' : ''} aria-current={aktif(o, rota) ? 'page' : undefined} onClick={() => git(o.rota)}>
               <Ikon ad={o.ikon} boyut={15} /><span>{o.yazi}</span>
             </button>
           ))}

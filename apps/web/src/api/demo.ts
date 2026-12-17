@@ -14,7 +14,8 @@ import type { TeklifDetay, TeklifGirdisi, TeklifSatir, StokTanim, StokParti, Fiy
 import { STOK_TANIM_TURLERI, tanimEkiniDogrula, type StokTanimTuru } from '@erp/ortak';
 import { MALI_KALEM_KODLARI, maliAnaliz as maliAnalizHesapla, belgeAyarHatasi, type BelgeAyarlari } from '@erp/ortak';
 import { ORNEK_LOGO } from './demoLogo';
-import type { MaliAnalizSorgusu, MaliKalemGirdisi } from './tipler';
+import type { MaliAnalizSorgusu, MaliKalemGirdisi, FinansEvrakGirdisi, FinansEvrakDetay, FinansHareket, FinansHesap, CekSenet } from './tipler';
+import { FINANS_EVRAK_TURLERI, acikKalemler, babsHesapla, cariBelgeTuru, finansEvrakHatasi, finansEvrakNo, kurus, tutarYaz, type CariSinifi, type CekDurumu, type CekTuru, type CekYonu, type FinansEvrakTuru, type FinansHesapTuru, type FinansSatirGirdisi, type SatirCozumu } from '@erp/ortak';
 
 interface Firma { id: string; unvan: string; tur: FirmaTuru; vergiNo: string; ayar?: FaturaAyarGirdisi }
 type DemoFatura = FaturaDetay & { firmaId: string; sira: number; xml: string | null };
@@ -42,14 +43,27 @@ interface DemoEvrak { id: string; firmaId: string; tur: EvrakTuru; no: string; s
 type StokEslestirmeEksik = { urunId: string; urunKodu: string; urunAdi: string; cariId: string; cariUnvan: string; siparisSayisi: number };
 type DemoTeklif = Omit<TeklifDetay, 'cariUnvan' | 'cariKodu' | 'cariEposta' | 'cariAdres' | 'cariIl' | 'depoAdi' | 'siparisNo' | 'firma' | 'suresiDoldu' | 'sonGonderim' | 'satirSayisi'>
   & { firmaId: string; sira: number };
+type DemoFinansHesap = Omit<FinansHesap, 'giris' | 'cikis' | 'bakiye' | 'sonHareket' | 'bankaHesapAdi'> & { firmaId: string };
+interface DemoFinansSatir { id: string; sira: number; hesapId: string | null; cariId: string | null; cekId: string | null; borc: number; alacak: number; vade: string | null; aciklama: string | null }
+interface DemoFinansEvrak {
+  id: string; firmaId: string; tur: FinansEvrakTuru; sira: number; no: string; tarih: string; belgeNo: string | null; aciklama: string | null;
+  iptalEdilenId: string | null; iptalEdenId: string | null; olusturan: string; zaman: number; satirlar: DemoFinansSatir[];
+}
+interface DemoCek {
+  id: string; firmaId: string; tur: CekTuru; yon: CekYonu; no: string; banka: string | null; sube: string | null; hesapNo: string | null; kesideci: string | null;
+  tutar: number; vade: string; durum: CekDurumu; cariId: string | null; sonCariId: string | null; girisEvrakId: string; sonEvrakId: string;
+}
 interface Durum {
+  finansHesaplar?: DemoFinansHesap[];
+  finansEvraklar?: DemoFinansEvrak[];
+  cekler?: DemoCek[];
   firmalar: Firma[];
   subeler: (Sube & { firmaId: string })[];
   depolar: (Omit<Depo, 'urunSayisi'> & { firmaId: string })[];
   urunler: DemoUrun[];
   hareketler: Hareket[];
   cariler: (Omit<Cari, 'bakiye'> & { firmaId: string })[];
-  cariHareketler: (CariHareket & { cariId: string; zaman: number })[];
+  cariHareketler: (CariHareket & { cariId: string; zaman: number; finansEvrakId?: string | null; vade?: string | null })[];
   sayac: number;
   raporlar?: (KayitliRapor & { olusturan: string })[];
   siparisler: (SiparisDetay & { firmaId: string; sira: number })[];
@@ -822,12 +836,121 @@ export function demoApi(): Api & { sifirla(): void } {
       h.skt = t.toISOString().slice(0, 10);
     }
   };
+
+  // ---------------------------------------------------------------- Finans
+  const hesapBakiye = (id: string) => kurus((d.finansEvraklar ?? []).flatMap((e) => e.satirlar).filter((s) => s.hesapId === id).reduce((t, s) => t + s.borc - s.alacak, 0));
+  const satirAdi = (s: DemoFinansSatir) => {
+    if (s.cariId) return d.cariler.find((c) => c.id === s.cariId)?.unvan ?? '';
+    if (s.hesapId) return d.finansHesaplar!.find((h) => h.id === s.hesapId)?.ad ?? '';
+    const c = d.cekler!.find((x) => x.id === s.cekId);
+    return c ? `${c.tur === 'senet' ? 'Senet' : 'Çek'} ${c.no}` : '';
+  };
+  const finansDetay = (e: DemoFinansEvrak): FinansEvrakDetay => ({
+    id: e.id, tur: e.tur, no: e.no, tarih: e.tarih, belgeNo: e.belgeNo, aciklama: e.aciklama, olusturmaZamani: new Date(e.zaman).toISOString(), olusturan: e.olusturan,
+    iptalEdilenId: e.iptalEdilenId, iptalEdilenNo: d.finansEvraklar!.find((x) => x.id === e.iptalEdilenId)?.no ?? null,
+    iptalEdenId: e.iptalEdenId, iptalEdenNo: d.finansEvraklar!.find((x) => x.id === e.iptalEdenId)?.no ?? null,
+    tutar: kurus(e.satirlar.reduce((t, s) => t + s.borc, 0)),
+    satirlar: e.satirlar.map((s) => {
+      const h = d.finansHesaplar!.find((x) => x.id === s.hesapId); const c = d.cariler.find((x) => x.id === s.cariId); const cek = d.cekler!.find((x) => x.id === s.cekId);
+      return { ...s, ad: satirAdi(s), kod: c?.kod ?? h?.kod ?? cek?.banka ?? null, satirTuru: h ? h.tur : c ? 'cari' : cek!.tur, cekVade: cek?.vade ?? null };
+    }),
+  });
+  /** Sunucudaki evrakIsle ile aynı: denetler, numaralar, cari hareketlerini ve çek durumlarını yazar. */
+  const finansIsle = (firmaId: string, g: FinansEvrakGirdisi, olusturan: string, iptalEdilenId?: string): DemoFinansEvrak => {
+    d.finansHesaplar ??= []; d.finansEvraklar ??= []; d.cekler ??= [];
+    const coz = (s: FinansSatirGirdisi): SatirCozumu | undefined => {
+      if (s.hesapId) { const h = d.finansHesaplar!.find((x) => x.id === s.hesapId && x.firmaId === firmaId); return h && { hesap: { tur: h.tur, ad: h.ad, aktif: h.aktif } }; }
+      if (s.cariId) { const c = d.cariler.find((x) => x.id === s.cariId && x.firmaId === firmaId); return c && { cari: { ad: c.unvan, aktif: c.aktif, aday: c.sinif === 'aday' } }; }
+      if (s.cekId) { const c = d.cekler!.find((x) => x.id === s.cekId && x.firmaId === firmaId); return c && { cek: { no: c.no, yon: c.yon, durum: c.durum, tutar: c.tutar } }; }
+      return {};
+    };
+    const satirlar = g.satirlar.map((s) => ({ ...s, borc: Number(s.borc) || 0, alacak: Number(s.alacak) || 0 }));
+    const m = iptalEdilenId ? null : finansEvrakHatasi(g.tur, satirlar, coz);
+    if (m) throw hata(400, 'gecersiz_girdi', m);
+    const tarih = g.tarih || gunOnce(0);
+    // Kasa eksiye düşemez.
+    for (const s of satirlar) {
+      const h = s.hesapId ? d.finansHesaplar.find((x) => x.id === s.hesapId) : undefined;
+      if (h?.tur !== 'kasa' || !(s.alacak > 0)) continue;
+      const sonra = kurus(hesapBakiye(h.id) + satirlar.filter((x) => x.hesapId === h.id).reduce((t, x) => t + x.borc - x.alacak, 0));
+      if (sonra < 0) throw hata(409, 'kasa_eksi', `${h.ad} bakiyesi yetersiz; bu işlemle ${tutarYaz(Math.abs(sonra))} eksiye düşer.`);
+    }
+    const sira = Math.max(0, ...d.finansEvraklar.filter((x) => x.firmaId === firmaId && x.tur === g.tur).map((x) => x.sira)) + 1;
+    const e: DemoFinansEvrak = { id: yeniId(), firmaId, tur: g.tur, sira, no: finansEvrakNo(g.tur, Number(tarih.slice(0, 4)), sira), tarih, belgeNo: g.belgeNo || null,
+      aciklama: g.aciklama || null, iptalEdilenId: iptalEdilenId ?? null, iptalEdenId: null, olusturan, zaman: Date.now() + d.sayac, satirlar: [] };
+    const karsiCari = satirlar.find((s) => s.cariId)?.cariId ?? null;
+    const cekSayisi = satirlar.filter((x) => x.yeniCek || x.cekId).length;
+    satirlar.forEach((s, i) => {
+      let cekId = s.cekId ?? null;
+      if (s.yeniCek) {
+        const c = s.yeniCek;
+        cekId = yeniId();
+        d.cekler!.push({ id: cekId, firmaId, tur: c.tur, yon: g.tur === 'cek_giris' ? 'alinan' : 'verilen', no: c.no.trim(), banka: c.banka || null, sube: c.sube || null,
+          hesapNo: c.hesapNo || null, kesideci: c.kesideci || null, tutar: s.borc + s.alacak, vade: c.vade, durum: 'portfoy', cariId: karsiCari, sonCariId: karsiCari, girisEvrakId: e.id, sonEvrakId: e.id });
+      } else if (cekId && !iptalEdilenId) {
+        const c = d.cekler!.find((x) => x.id === cekId)!;
+        c.durum = g.tur === 'cek_tahsil' ? 'tahsil' : g.tur === 'cek_cikis' ? 'ciro' : 'odendi'; c.sonEvrakId = e.id;
+        if (g.tur === 'cek_cikis') c.sonCariId = karsiCari;
+      }
+      const vade = s.vade || s.yeniCek?.vade || null;
+      e.satirlar.push({ id: yeniId(), sira: i + 1, hesapId: s.hesapId || null, cariId: s.cariId || null, cekId, borc: s.borc, alacak: s.alacak, vade, aciklama: s.aciklama || null });
+      if (s.cariId) {
+        d.cariHareketler.push({ id: yeniId(), cariId: s.cariId, tarih, belgeTuru: iptalEdilenId ? 'duzeltme' : cariBelgeTuru(g.tur, s.borc), belgeNo: e.no,
+          aciklama: s.aciklama || g.aciklama || (cekSayisi ? `${FINANS_EVRAK_TURLERI[g.tur].kisa} (${cekSayisi} adet)` : FINANS_EVRAK_TURLERI[g.tur].ad),
+          borc: s.borc, alacak: s.alacak, vade, finansEvrakId: e.id, zaman: e.zaman });
+      }
+    });
+    d.finansEvraklar.push(e);
+    return e;
+  };
+  const finansKur = () => {
+    if (d.finansHesaplar) return;
+    d.finansHesaplar = []; d.finansEvraklar = []; d.cekler = [];
+    const hesap = (h: Partial<DemoFinansHesap> & Pick<DemoFinansHesap, 'id' | 'firmaId' | 'tur' | 'kod' | 'ad'>) => d.finansHesaplar!.push({
+      paraBirimi: 'TRY', bankaAdi: null, sube: null, hesapNo: null, iban: null, bankaHesapId: null, komisyonOrani: null, aciklama: null, aktif: true, ...h });
+    hesap({ id: 'fh-kasa', firmaId: 'f-merkez', tur: 'kasa', kod: 'KASA-01', ad: 'Merkez kasa' });
+    hesap({ id: 'fh-kasa2', firmaId: 'f-merkez', tur: 'kasa', kod: 'KASA-02', ad: 'Mutfak avans kasası', aciklama: 'Günlük küçük alımlar' });
+    hesap({ id: 'fh-zir', firmaId: 'f-merkez', tur: 'banka', kod: 'BNK-01', ad: 'Ziraat Bankası TL', bankaAdi: 'Ziraat Bankası', sube: 'Ataşehir', hesapNo: '12345678-5001', iban: 'TR330001000000000000000001' });
+    hesap({ id: 'fh-is', firmaId: 'f-merkez', tur: 'banka', kod: 'BNK-02', ad: 'İş Bankası TL', bankaAdi: 'Türkiye İş Bankası', sube: 'Kozyatağı', hesapNo: '1042-0334455', iban: 'TR640006400000112345678901' });
+    hesap({ id: 'fh-pos', firmaId: 'f-merkez', tur: 'pos', kod: 'POS-01', ad: 'Ziraat sanal POS', bankaAdi: 'Ziraat Bankası', bankaHesapId: 'fh-zir', komisyonOrani: 1.6 });
+    hesap({ id: 'fh-kdk-kasa', firmaId: 'f-kadikoy', tur: 'kasa', kod: 'KASA-01', ad: 'Moda kasa' });
+    hesap({ id: 'fh-kdk-pos', firmaId: 'f-kadikoy', tur: 'pos', kod: 'POS-01', ad: 'Moda restoran POS', bankaAdi: 'Garanti BBVA', komisyonOrani: 1.9 });
+    if (!d.cariler.some((c) => c.id === 'c-per')) {
+      const ek = { vergiDairesi: null, eposta: null, adres: null, riskLimiti: null, aktif: true };
+      d.cariler.push({ id: 'c-per', firmaId: 'f-merkez', kod: 'P-001', tur: 'musteri', unvan: 'Perakende satışlar', vergiNo: null, telefon: null, sinif: 'perakende', ...ek });
+      d.cariler.push({ id: 'c-per2', firmaId: 'f-merkez', kod: 'P-002', tur: 'musteri', unvan: 'Ayşe Kaya (catering)', vergiNo: '10000000146', telefon: '0532 111 22 33', sinif: 'perakende', ...ek });
+      d.cariler.push({ id: 'c-aday', firmaId: 'f-merkez', kod: 'A-001', tur: 'musteri', unvan: 'Beşiktaş Burger (franchise adayı)', vergiNo: null, telefon: '0212 555 44 33', il: 'İstanbul', ilce: 'Beşiktaş', sinif: 'aday', ...ek });
+      d.cariler.push({ id: 'c-aday2', firmaId: 'f-merkez', kod: 'A-002', tur: 'tedarikci', unvan: 'Ege Zeytinyağı (tedarikçi adayı)', vergiNo: null, telefon: '0232 444 10 10', il: 'İzmir', sinif: 'aday', ...ek });
+      d.cariHareketler.push({ id: 'ch-per', cariId: 'c-per2', tarih: gunOnce(6), belgeTuru: 'fatura', belgeNo: 'ORB2026000052', aciklama: 'Catering, 60 kişilik', borc: 3200, alacak: 0, vade: gunOnce(6), zaman: 10 });
+      d.cariHareketler.push({ id: 'ch-eski', cariId: 'c-per2', tarih: gunOnce(70), belgeTuru: 'fatura', belgeNo: 'ORB2026000031', aciklama: 'Toplantı ikramı', borc: 6400, alacak: 0, vade: gunOnce(40), zaman: 0 });
+    }
+    for (const h of d.cariHareketler) if (h.belgeTuru === 'fatura' && h.vade === undefined) {
+      const t = new Date(`${h.tarih}T12:00:00`); t.setDate(t.getDate() + 30); h.vade = t.toISOString().slice(0, 10);
+    }
+    const isle = (gun: number, tur: FinansEvrakTuru, satirlar: FinansSatirGirdisi[], aciklama?: string, belgeNo?: string, firmaId = 'f-merkez') =>
+      finansIsle(firmaId, { tur, tarih: gunOnce(gun), aciklama, belgeNo, satirlar }, firmaId === 'f-merkez' ? 'Merkez Yönetici' : 'Kadıköy Franchise Sahibi');
+    const vade = (n: number) => gunOnce(-n);
+    isle(9, 'banka_gelen', [{ hesapId: 'fh-zir', borc: 15000, alacak: 0 }, { cariId: 'c3', borc: 0, alacak: 15000 }], 'Kadıköy Burger havale', 'EFT-88231');
+    isle(8, 'virman', [{ hesapId: 'fh-kasa', borc: 6000, alacak: 0 }, { hesapId: 'fh-zir', borc: 0, alacak: 6000 }], 'Kasaya nakit çekim');
+    isle(7, 'kasa_odeme', [{ cariId: 'c2', borc: 2000, alacak: 0 }, { hesapId: 'fh-kasa', borc: 0, alacak: 2000 }], 'Fırın Usta nakit ödeme');
+    isle(6, 'banka_giden', [{ cariId: 'c1', borc: 5000, alacak: 0 }, { hesapId: 'fh-zir', borc: 0, alacak: 5000 }], 'Anadolu Et havale');
+    isle(5, 'pos_tahsilat', [{ hesapId: 'fh-pos', borc: 3200, alacak: 0 }, { cariId: 'c-per2', borc: 0, alacak: 3200 }], 'Kredi kartı ile tahsilat');
+    isle(4, 'cek_giris', [
+      { yeniCek: { tur: 'cek', no: '0045871', banka: 'Garanti BBVA', sube: 'Moda', kesideci: 'Kadıköy Burger Ltd. Şti.', vade: vade(25) }, borc: 8000, alacak: 0 },
+      { yeniCek: { tur: 'senet', no: 'S-2026-014', kesideci: 'Kadıköy Burger Ltd. Şti.', vade: vade(55) }, borc: 4850, alacak: 0 },
+      { cariId: 'c3', borc: 0, alacak: 12850 }], 'Kasım bakiyesi için çek ve senet');
+    isle(3, 'cek_cikis', [{ cariId: 'c2', borc: 5000, alacak: 0 },
+      { yeniCek: { tur: 'cek', no: 'ZRT-000112', banka: 'Ziraat Bankası', hesapNo: '12345678-5001', vade: vade(20) }, borc: 0, alacak: 5000 }], 'Fırın Usta firma çeki');
+    isle(2, 'kasa_tahsilat', [{ hesapId: 'fh-kasa', borc: 1500, alacak: 0 }, { cariId: 'c4', borc: 0, alacak: 1500 }], 'Elden tahsilat');
+    isle(1, 'kasa_tahsilat', [{ hesapId: 'fh-kdk-kasa', borc: 9800, alacak: 0 }, { cariId: 'c5', borc: 0, alacak: 9800 }], 'Ofis siparişi nakit', undefined, 'f-kadikoy');
+  };
   hareketleriEvrakla();
   irsaliyeleriKur();
   teklifleriKur();
   stokTanimlariKur();
   maliKalemleriKur();
   belgeAyarlariKur();
+  finansKur();
   const evrakTuruHareket = (tur: EvrakTuru, yon?: 1 | -1): { tur: Hareket['tur']; yon: 1 | -1 } =>
     tur === 'acilis' || tur === 'giris' ? { tur, yon: 1 } : tur === 'cikis' || tur === 'fire' ? { tur, yon: -1 }
       : tur === 'sayim' ? (yon === -1 ? { tur: 'sayim_eksigi', yon: -1 } : { tur: 'sayim_fazlasi', yon: 1 }) : { tur: 'transfer', yon: -1 };
@@ -935,11 +1058,26 @@ export function demoApi(): Api & { sifirla(): void } {
         belgeTuru: ETIKETLER.belgeTuru[h.belgeTuru], gun: h.tarih, ay: h.tarih.slice(0, 7), borc: h.borc, alacak: h.alacak, bakiye: h.borc - h.alacak }];
     });
   };
+  const finansHesapGorunum = (h: DemoFinansHesap): FinansHesap => {
+    const { firmaId: _f, ...r } = h;
+    const ss = (d.finansEvraklar ?? []).flatMap((e) => e.satirlar.filter((s) => s.hesapId === h.id).map((s) => ({ s, e })));
+    return { ...r, bankaHesapAdi: d.finansHesaplar!.find((x) => x.id === h.bankaHesapId)?.ad ?? null,
+      giris: kurus(ss.reduce((t, x) => t + x.s.borc, 0)), cikis: kurus(ss.reduce((t, x) => t + x.s.alacak, 0)), bakiye: hesapBakiye(h.id),
+      sonHareket: ss.map((x) => x.e.tarih).sort().at(-1) ?? null };
+  };
+  const finansHareketSatirlari = (firmaId: string): FinansHareket[] => (d.finansEvraklar ?? []).filter((e) => e.firmaId === firmaId)
+    .sort((x, y) => y.tarih.localeCompare(x.tarih) || y.zaman - x.zaman)
+    .flatMap((e) => [...e.satirlar].reverse().filter((s) => s.hesapId).map((s) => {
+      const h = d.finansHesaplar!.find((x) => x.id === s.hesapId)!;
+      const karsi = e.satirlar.filter((k) => k.id !== s.id && (k.borc > 0) !== (s.borc > 0)).map(satirAdi).join(', ') || null;
+      return { id: s.id, tarih: e.tarih, evrakId: e.id, evrakNo: e.no, evrakTuru: e.tur, belgeNo: e.belgeNo, aciklama: s.aciklama ?? e.aciklama,
+        hesapId: h.id, hesapKodu: h.kod, hesapAdi: h.ad, hesapTuru: h.tur, giris: s.borc, cikis: s.alacak, iptal: !!(e.iptalEdenId || e.iptalEdilenId), karsi };
+    }));
   const cariGorunum = (c: Durum['cariler'][number]): Cari => {
     const { firmaId: _f, ...r } = c;
     const ad = (id?: string | null) => (id ? d.fiyatGruplari.find((g) => g.id === id)?.ad ?? null : null);
     return { ...r, satisFiyatGrubuId: c.satisFiyatGrubuId ?? null, alisFiyatGrubuId: c.alisFiyatGrubuId ?? null,
-      satisFiyatGrubu: ad(c.satisFiyatGrubuId), alisFiyatGrubu: ad(c.alisFiyatGrubuId), bakiye: cariBakiye(c.id) };
+      satisFiyatGrubu: ad(c.satisFiyatGrubuId), alisFiyatGrubu: ad(c.alisFiyatGrubuId), sinif: c.sinif ?? 'normal', bakiye: cariBakiye(c.id) };
   };
 
   return {
@@ -952,7 +1090,7 @@ export function demoApi(): Api & { sifirla(): void } {
     },
     cikis() { oturum = undefined; try { localStorage.removeItem(OTURUM); } catch { /* yok say */ } },
     oturumVar: () => !!oturum,
-    sifirla() { d = baslangic(); hareketleriEvrakla(); irsaliyeleriKur(); teklifleriKur(); stokTanimlariKur(); maliKalemleriKur(); belgeAyarlariKur(); ornekFatura(); kaydet(); },
+    sifirla() { d = baslangic(); hareketleriEvrakla(); irsaliyeleriKur(); teklifleriKur(); stokTanimlariKur(); maliKalemleriKur(); belgeAyarlariKur(); finansKur(); ornekFatura(); kaydet(); },
     async ben(): Promise<Ben> {
       const ids = firmaIdler();
       return bekle({
@@ -960,11 +1098,11 @@ export function demoApi(): Api & { sifirla(): void } {
         firmalar: d.firmalar.filter((f) => ids.includes(f.id)).map((f) => ({ ...f, izinler: oturum!.izinler })),
       });
     },
-    async cariler(firmaId, ara) {
+    async cariler(firmaId, ara, sinif) {
       izin(firmaId, 'cari.oku');
       const a = ara?.toLocaleLowerCase('tr');
       return bekle(d.cariler
-        .filter((c) => c.firmaId === firmaId && (!a || c.unvan.toLocaleLowerCase('tr').includes(a) || c.kod.toLocaleLowerCase('tr').includes(a) || c.vergiNo === ara))
+        .filter((c) => c.firmaId === firmaId && (!sinif || (c.sinif ?? 'normal') === sinif) && (!a || c.unvan.toLocaleLowerCase('tr').includes(a) || c.kod.toLocaleLowerCase('tr').includes(a) || c.vergiNo === ara))
         .sort((x, y) => x.kod.localeCompare(y.kod)).map(cariGorunum));
     },
     async cari(firmaId, cariId) {
@@ -985,7 +1123,7 @@ export function demoApi(): Api & { sifirla(): void } {
       const c = { id: yeniId(), firmaId, kod: g.kod, tur: g.tur, unvan: g.unvan, vergiNo: g.vergiNo || null, vergiDairesi: g.vergiDairesi || null,
         telefon: g.telefon || null, eposta: g.eposta || null, adres: g.adres || null, riskLimiti: g.riskLimiti ?? null, aktif: true,
         il: g.il || null, ilce: g.ilce || null, efaturaMukellefi: !!g.efaturaMukellefi, efaturaEtiket: g.efaturaEtiket || null, eirsaliyeEtiket: g.eirsaliyeEtiket || null,
-        satisFiyatGrubuId: g.satisFiyatGrubuId || null, alisFiyatGrubuId: g.alisFiyatGrubuId || null };
+        satisFiyatGrubuId: g.satisFiyatGrubuId || null, alisFiyatGrubuId: g.alisFiyatGrubuId || null, sinif: g.sinif ?? 'normal' };
       d.cariler.push(c); kaydet();
       return bekle(cariGorunum(c));
     },
@@ -994,9 +1132,10 @@ export function demoApi(): Api & { sifirla(): void } {
       const cr = d.cariler.find((x) => x.id === cariId && x.firmaId === firmaId);
       if (!cr) throw hata(404, 'bulunamadi', 'Cari bulunamadı.');
       if (!cr.aktif) throw hata(409, 'pasif', 'Pasif cariye hareket girilemez. Önce cariyi aktif edin.');
+      if (cr.sinif === 'aday') throw hata(409, 'aday', 'Cari adayına hareket girilemez. Önce cari hesaba dönüştürün.');
       if ((g.borc > 0) === (g.alacak > 0)) throw hata(400, 'gecersiz_girdi', 'Borç veya alacaktan yalnızca biri girilmeli.');
       const h = { id: yeniId(), cariId, tarih: g.tarih || gunOnce(0), belgeTuru: g.belgeTuru, belgeNo: g.belgeNo || null,
-        aciklama: g.aciklama || null, borc: g.borc, alacak: g.alacak, zaman: Date.now() };
+        aciklama: g.aciklama || null, borc: g.borc, alacak: g.alacak, vade: g.vade || null, zaman: Date.now() };
       d.cariHareketler.push(h); kaydet();
       const { cariId: _c, zaman: _z, ...r } = h;
       return bekle(r);
@@ -2198,6 +2337,121 @@ export function demoApi(): Api & { sifirla(): void } {
       izin(firmaId, 'stok.oku');
       const { sonuc, grupAdi } = fiyatBul(firmaId, { ...s, tur: s.tur ?? 'satis' });
       return bekle({ ...(sonuc ?? { birimFiyat: null }), grupAdi });
+    },
+    async cariSinif(firmaId, cariId, sinif) {
+      izin(firmaId, 'cari.yaz');
+      const c = d.cariler.find((x) => x.id === cariId && x.firmaId === firmaId);
+      if (!c) throw hata(404, 'bulunamadi', 'Cari bulunamadı.');
+      if (sinif === 'aday' && c.sinif !== 'aday' && d.cariHareketler.some((h) => h.cariId === cariId)) throw hata(409, 'hareket_var', `${c.kod} carinin hareketi var; cari adayına çevrilemez.`);
+      c.sinif = sinif; kaydet();
+      return bekle({ id: cariId, sinif });
+    },
+    async finansHesaplari(firmaId, tur) {
+      izin(firmaId, 'cari.oku');
+      const sira: FinansHesapTuru[] = ['kasa', 'banka', 'pos'];
+      return bekle((d.finansHesaplar ?? []).filter((h) => h.firmaId === firmaId && (!tur || h.tur === tur))
+        .sort((a, b) => sira.indexOf(a.tur) - sira.indexOf(b.tur) || a.kod.localeCompare(b.kod)).map(finansHesapGorunum));
+    },
+    async finansHesapKaydet(firmaId, g, id) {
+      izin(firmaId, 'cari.yaz');
+      d.finansHesaplar ??= [];
+      const kod = g.kod.trim(); const ad = g.ad.trim();
+      if (!kod || ad.length < 2) throw hata(400, 'gecersiz_girdi', 'Kod ve ad girilmeli.');
+      const iban = g.iban?.replace(/\s/g, '').toUpperCase() || null;
+      if (iban && !/^TR[0-9]{24}$/.test(iban)) throw hata(400, 'gecersiz_girdi', 'IBAN TR ile başlayan 26 karakter olmalı.');
+      if (d.finansHesaplar.some((h) => h.firmaId === firmaId && h.kod === kod && h.id !== id)) throw hata(409, 'cakisma', 'Bu kodla bir hesap zaten var.');
+      const onceki = id ? d.finansHesaplar.find((h) => h.id === id && h.firmaId === firmaId) : undefined;
+      if (id && !onceki) throw hata(404, 'bulunamadi', 'Hesap bulunamadı.');
+      if (onceki && onceki.tur !== g.tur) throw hata(409, 'tur_degismez', 'Hesabın türü değiştirilemez.');
+      const aktif = g.aktif ?? true;
+      if (onceki?.aktif && !aktif && Math.round(hesapBakiye(onceki.id) * 100) !== 0) throw hata(409, 'bakiye_var', `${onceki.ad} hesabının bakiyesi sıfır değil; pasife almadan önce virmanla boşaltın.`);
+      if (g.tur === 'pos' && g.bankaHesapId && d.finansHesaplar.find((h) => h.id === g.bankaHesapId)?.tur !== 'banka') throw hata(400, 'gecersiz_girdi', 'POS hesabının bağlı olduğu hesap bir banka hesabı olmalı.');
+      const v: DemoFinansHesap = { id: id ?? yeniId(), firmaId, tur: g.tur, kod, ad, paraBirimi: g.paraBirimi || 'TRY', bankaAdi: g.tur === 'kasa' ? null : g.bankaAdi || null,
+        sube: g.sube || null, hesapNo: g.hesapNo || null, iban: g.tur === 'banka' ? iban : null, bankaHesapId: g.tur === 'pos' ? g.bankaHesapId || null : null,
+        komisyonOrani: g.tur === 'pos' && g.komisyonOrani != null ? Number(g.komisyonOrani) : null, aciklama: g.aciklama || null, aktif };
+      if (onceki) Object.assign(onceki, v); else d.finansHesaplar.push(v);
+      kaydet();
+      return bekle(finansHesapGorunum(onceki ?? v));
+    },
+    async finansEkstresi(firmaId, id, q = {}) {
+      izin(firmaId, 'cari.oku');
+      const h = (d.finansHesaplar ?? []).find((x) => x.id === id && x.firmaId === firmaId);
+      if (!h) throw hata(404, 'bulunamadi', 'Hesap bulunamadı.');
+      const hepsi = finansHareketSatirlari(firmaId).filter((x) => x.hesapId === id).reverse();
+      const devir = kurus(hepsi.filter((x) => q.baslangic && x.tarih < q.baslangic).reduce((t, x) => t + x.giris - x.cikis, 0));
+      let bakiye = devir; let toplamGiris = 0; let toplamCikis = 0;
+      const satirlar = hepsi.filter((x) => (!q.baslangic || x.tarih >= q.baslangic) && (!q.bitis || x.tarih <= q.bitis))
+        .map((x) => { toplamGiris += x.giris; toplamCikis += x.cikis; bakiye = kurus(bakiye + x.giris - x.cikis); return { ...x, bakiye }; });
+      return bekle({ hesap: finansHesapGorunum(h), devir, satirlar, toplamGiris: kurus(toplamGiris), toplamCikis: kurus(toplamCikis), sonBakiye: bakiye });
+    },
+    async finansHareketleri(firmaId, f = {}) {
+      izin(firmaId, 'cari.oku');
+      const a = f.ara?.toLocaleLowerCase('tr');
+      return bekle(finansHareketSatirlari(firmaId).filter((x) => (!f.tur || x.hesapTuru === f.tur) && (!f.hesapId || x.hesapId === f.hesapId)
+        && (!f.baslangic || x.tarih >= f.baslangic) && (!f.bitis || x.tarih <= f.bitis)
+        && (!a || [x.evrakNo, x.aciklama, x.belgeNo].some((y) => y?.toLocaleLowerCase('tr').includes(a)))));
+    },
+    async finansEvraklari(firmaId, f = {}) {
+      izin(firmaId, 'cari.oku');
+      const a = f.ara?.toLocaleLowerCase('tr');
+      return bekle((d.finansEvraklar ?? []).filter((e) => e.firmaId === firmaId).map((e) => {
+        const cariler = [...new Set(e.satirlar.filter((s) => s.cariId).map(satirAdi))];
+        const hesaplar = [...new Set(e.satirlar.filter((s) => s.hesapId).map(satirAdi))];
+        return { e, o: { id: e.id, tur: e.tur, no: e.no, tarih: e.tarih, belgeNo: e.belgeNo, aciklama: e.aciklama, tutar: kurus(e.satirlar.reduce((t, s) => t + s.borc, 0)),
+          satirSayisi: e.satirlar.length, cariler: cariler.join(', ') || null, hesaplar: hesaplar.join(', ') || null, cekSayisi: e.satirlar.filter((s) => s.cekId).length,
+          iptal: !!e.iptalEdenId, ters: !!e.iptalEdilenId, olusturan: e.olusturan } };
+      }).filter(({ e, o }) => (!f.grup || (f.grup === 'cari' ? e.satirlar.some((s) => s.cariId) : FINANS_EVRAK_TURLERI[e.tur].grup === f.grup))
+        && (!f.tur || e.tur === f.tur) && (!f.cariId || e.satirlar.some((s) => s.cariId === f.cariId))
+        && (!f.baslangic || e.tarih >= f.baslangic) && (!f.bitis || e.tarih <= f.bitis)
+        && (!a || [o.no, o.aciklama, o.belgeNo, o.cariler].some((y) => y?.toLocaleLowerCase('tr').includes(a))))
+        .sort((x, y) => y.e.tarih.localeCompare(x.e.tarih) || y.e.zaman - x.e.zaman).map(({ o }) => o));
+    },
+    async finansEvraki(firmaId, id) {
+      izin(firmaId, 'cari.oku');
+      const e = (d.finansEvraklar ?? []).find((x) => x.id === id && x.firmaId === firmaId);
+      if (!e) throw hata(404, 'bulunamadi', 'Evrak bulunamadı.');
+      return bekle(finansDetay(e));
+    },
+    async finansEvrakEkle(firmaId, g) {
+      izin(firmaId, 'cari.yaz');
+      const e = finansIsle(firmaId, g, oturum!.adSoyad);
+      kaydet();
+      return bekle(finansDetay(e));
+    },
+    async finansEvrakIptal(firmaId, id) {
+      izin(firmaId, 'cari.yaz');
+      const e = (d.finansEvraklar ?? []).find((x) => x.id === id && x.firmaId === firmaId);
+      if (!e) throw hata(404, 'bulunamadi', 'Evrak bulunamadı.');
+      if (e.iptalEdenId) throw hata(409, 'iptal_edilmis', `${e.no} zaten ${d.finansEvraklar!.find((x) => x.id === e.iptalEdenId)?.no} ile iptal edildi.`);
+      if (e.iptalEdilenId) throw hata(409, 'iptal_evraki', `${e.no} bir iptal evrakı; iptal edilemez.`);
+      if (FINANS_EVRAK_TURLERI[e.tur].grup === 'bordro') throw hata(409, 'bordro_iptal', 'Çek/senet bordroları iptal edilemez; çekin durumunu ters bordroyla (ör. çıkış, tahsil) düzeltin.');
+      const ters = finansIsle(firmaId, { tur: e.tur, tarih: gunOnce(0), belgeNo: e.no, aciklama: `${e.no} iptali`,
+        satirlar: e.satirlar.map((s) => ({ hesapId: s.hesapId ?? undefined, cariId: s.cariId ?? undefined, borc: s.alacak, alacak: s.borc, vade: s.vade ?? undefined, aciklama: `${e.no} iptali` })) }, oturum!.adSoyad, e.id);
+      e.iptalEdenId = ters.id; kaydet();
+      return bekle(finansDetay(e));
+    },
+    async cekler(firmaId, f = {}) {
+      izin(firmaId, 'cari.oku');
+      const ev = (id: string) => d.finansEvraklar!.find((x) => x.id === id)!;
+      const unvan = (id: string | null) => (id ? d.cariler.find((c) => c.id === id)?.unvan ?? null : null);
+      return bekle((d.cekler ?? []).filter((c) => c.firmaId === firmaId && (!f.acik || c.durum === 'portfoy') && (!f.yon || c.yon === f.yon))
+        .sort((a, b) => a.vade.localeCompare(b.vade) || a.no.localeCompare(b.no))
+        .map((c): CekSenet => { const { firmaId: _f, ...r } = c; return { ...r, cariUnvan: unvan(c.cariId), sonCariUnvan: unvan(c.sonCariId),
+          girisEvrakNo: ev(c.girisEvrakId).no, girisTarihi: ev(c.girisEvrakId).tarih, sonEvrakNo: ev(c.sonEvrakId).no }; }));
+    },
+    async vadeliHareketler(firmaId, cariId) {
+      izin(firmaId, 'cari.oku');
+      const cariler = new Map(d.cariler.filter((c) => c.firmaId === firmaId && (!cariId || c.id === cariId)).map((c) => [c.id, c]));
+      const hs = d.cariHareketler.filter((h) => cariler.has(h.cariId));
+      return bekle(acikKalemler(hs.map((h) => ({ id: h.id, cariId: h.cariId, tarih: h.tarih, vade: h.vade ?? null, borc: h.borc, alacak: h.alacak })), gunOnce(0)).map((k) => {
+        const h = hs.find((x) => x.id === k.id)!; const c = cariler.get(k.cariId)!;
+        return { ...k, cariKod: c.kod, cariUnvan: c.unvan, belgeTuru: h.belgeTuru, belgeNo: h.belgeNo, aciklama: h.aciklama };
+      }));
+    },
+    async babs(firmaId, ay, esik) {
+      izin(firmaId, 'cari.oku');
+      const r = babsHesapla(d.faturalar.filter((f) => f.firmaId === firmaId).map((f) => ({ cariId: f.cariId, yon: f.yon, tarih: f.tarih, matrah: f.araToplam, iptal: f.durum === 'iptal' })), ay, esik);
+      return bekle(r.map((s) => { const c = d.cariler.find((x) => x.id === s.cariId); return { ...s, cariKod: c?.kod ?? '', cariUnvan: c?.unvan ?? '', vergiNo: c?.vergiNo ?? null, eposta: c?.eposta ?? null }; }));
     },
   };
 }

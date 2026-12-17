@@ -1169,3 +1169,28 @@ tr.satir-uyari td{color:var(--vurgu)}
 .renkler button.secili{box-shadow:0 0 0 2.5px var(--ink)}
 .renkler input[type=color]{width:42px;height:32px;padding:0 2px;border-radius:8px}
 @media(max-width:600px){.belge-onizleme{flex-direction:column;align-items:flex-start}}
+
+/* ---------------------------------------------------------------- Finans */
+.finans-form{display:grid;gap:12px}
+.finans-form .dugmeler{display:flex;gap:8px}
+.finans-satirlar{border:1.5px solid var(--cizgi);border-radius:10px;padding:10px 12px;margin:0;display:grid;gap:8px;min-width:0}
+.finans-satirlar legend{font-weight:600;padding:0 6px}
+.finans-satirlar table input,.finans-satirlar table select{width:100%;min-width:90px;padding:5px 8px}
+.finans-satirlar table input.s{text-align:right}
+.finans-satirlar tr.secili td{background:var(--vurgu-acik)}
+.finans-satirlar tfoot td{vertical-align:middle}
+.finans-satirlar>button.kucuk,.finans-satirlar tfoot button.kucuk{justify-self:start;display:inline-flex;gap:6px;align-items:center}
+.finans-toplam{text-align:right;font-size:15px}
+.finans-toplam b{font-size:17px;margin-left:8px}
+tr.iptal td{color:var(--soluk);text-decoration:line-through}
+tr.iptal td .etiket{text-decoration:none}
+tr.gecikmis td:first-child{box-shadow:inset 3px 0 0 var(--vurgu)}
+.yaslandirma{padding:10px 12px;margin-bottom:10px}
+.yaslandirma table{width:100%}
+.satir-grup{display:flex;gap:6px;align-items:center}
+.satir-grup input{flex:1}
+.bilgi-kutu{font-weight:500}
+.soluk{color:var(--soluk)}
+table.stack tr.devir td{background:var(--bg);font-weight:600;color:var(--soluk)}
+@media print{.serit-menu{display:none}}
+.serit-sekmeler>*{flex-shrink:0}

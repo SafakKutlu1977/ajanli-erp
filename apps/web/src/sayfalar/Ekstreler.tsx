@@ -37,18 +37,9 @@ export function RaporSekmeleri({ aktif }: { aktif: RaporAdi }) {
   );
 }
 
-export function CariSekmeleri({ aktif }: { aktif: 'liste' | 'hareketler' | 'ekstre' }) {
-  const { git } = useBaglam();
-  const s: { ad: typeof aktif; yazi: string; ikon: IkonAdi; rota: string }[] = [
-    { ad: 'liste', yazi: 'Cari listesi', ikon: 'cariler', rota: 'cariler' },
-    { ad: 'hareketler', yazi: 'Cari hareketleri', ikon: 'hareket', rota: 'carihareketler' },
-    { ad: 'ekstre', yazi: 'Cari ekstresi', ikon: 'rapor', rota: 'cariekstre' },
-  ];
-  return (
-    <div className="secmeli sekme" role="tablist" aria-label="Cari bölümleri">
-      {s.map((x) => <button key={x.ad} role="tab" aria-selected={aktif === x.ad} className={aktif === x.ad ? 'secili' : ''} onClick={() => git(x.rota)}><Ikon ad={x.ikon} />{x.yazi}</button>)}
-    </div>
-  );
+/** Eski cari sekmeleri: yerini Finans şerit menüsü aldı. */
+export function CariSekmeleri(_: { aktif: 'liste' | 'hareketler' | 'ekstre' }) {
+  return null;
 }
 
 /** Tarih aralığı ve hızlı seçimler (Bu ay, Bu yıl, Tümü). */
@@ -236,7 +227,7 @@ export function CariHareketleri() {
   const toplam = (veri ?? []).reduce((t, h) => ({ borc: t.borc + h.borc, alacak: t.alacak + h.alacak }), { borc: 0, alacak: 0 });
   return (
     <>
-      <Baslik ikon="cariler" baslik="Cariler" aciklama="Tüm carilerin fatura, tahsilat, ödeme ve diğer hareketleri. Satıra tıklayınca carinin ekstresi açılır." />
+      <Baslik ikon="hareket" baslik="Cari hareket listesi" aciklama="Tüm carilerin fatura, tahsilat, ödeme, çek ve mahsup hareketleri. Satıra tıklayınca carinin ekstresi açılır." />
       <CariSekmeleri aktif="hareketler" />
       <div className="filtre">
         <label>Ara<input id="ch-ara" placeholder="Ünvan, belge no, açıklama" value={f.ara ?? ''} onChange={(e) => setF({ ...f, ara: e.target.value || undefined })} /></label>

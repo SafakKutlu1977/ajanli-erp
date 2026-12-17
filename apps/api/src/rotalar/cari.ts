@@ -26,6 +26,7 @@ const cariGirdisi = z.object({
   eirsaliyeEtiket: z.preprocess(bosuNullYap, z.string().trim().regex(/^urn:mail:.+@.+$/, 'e-İrsaliye etiketi urn:mail:...@... biçiminde olmalı').optional()),
   satisFiyatGrubuId: z.preprocess(bosuNullYap, z.string().uuid().optional()),
   alisFiyatGrubuId: z.preprocess(bosuNullYap, z.string().uuid().optional()),
+  sinif: z.enum(['normal', 'perakende', 'aday']).default('normal'),
 });
 
 const hareketGirdisi = z.object({
@@ -35,6 +36,7 @@ const hareketGirdisi = z.object({
   aciklama: z.string().trim().max(500).optional(),
   borc: z.coerce.number().nonnegative().default(0),
   alacak: z.coerce.number().nonnegative().default(0),
+  vade: z.preprocess(bosuNullYap, z.string().date().optional()),
 }).refine((h) => (h.borc > 0) !== (h.alacak > 0), 'Borç veya alacaktan yalnızca biri girilmeli');
 
 const CARI_ALANLARI = `c.id, c.kod, c.tur, c.unvan, c.vergi_no AS "vergiNo", c.vergi_dairesi AS "vergiDairesi",
@@ -43,17 +45,17 @@ const CARI_ALANLARI = `c.id, c.kod, c.tur, c.unvan, c.vergi_no AS "vergiNo", c.v
   c.satis_fiyat_grubu_id AS "satisFiyatGrubuId", c.alis_fiyat_grubu_id AS "alisFiyatGrubuId",
   (SELECT ad FROM erp.fiyat_grubu WHERE id = c.satis_fiyat_grubu_id) AS "satisFiyatGrubu",
   (SELECT ad FROM erp.fiyat_grubu WHERE id = c.alis_fiyat_grubu_id) AS "alisFiyatGrubu",
-  coalesce(b.bakiye, 0)::float8 AS bakiye`;
+  c.sinif, coalesce(b.bakiye, 0)::float8 AS bakiye`;
 
 export async function cariRotalari(app: FastifyInstance): Promise<void> {
   app.get('/firmalar/:firmaId/cariler', async (istek) => {
     const { firmaId } = firmaParam.parse(istek.params);
     firmaIzniGerekli(istek.yetki, firmaId, 'cari.oku');
-    const { ara } = z.object({ ara: z.string().optional() }).parse(istek.query);
+    const { ara, sinif } = z.object({ ara: z.string().optional(), sinif: z.enum(['normal', 'perakende', 'aday']).optional() }).parse(istek.query);
     return app.baglamla(istek, (tx) => tx`
       SELECT ${tx.unsafe(CARI_ALANLARI)}
       FROM erp.cari c LEFT JOIN erp.cari_bakiye b ON b.cari_id = c.id
-      WHERE c.firma_id = ${firmaId}
+      WHERE c.firma_id = ${firmaId} ${sinif ? tx`AND c.sinif = ${sinif}` : tx``}
         ${ara ? tx`AND (c.unvan ILIKE ${'%' + ara + '%'} OR c.kod ILIKE ${'%' + ara + '%'} OR c.vergi_no = ${ara})` : tx``}
       ORDER BY c.kod`);
   });
@@ -66,11 +68,11 @@ export async function cariRotalari(app: FastifyInstance): Promise<void> {
       await grupDenetle(tx, firmaId, g.tur, g.satisFiyatGrubuId, g.alisFiyatGrubuId);
       const [c] = await tx`
         INSERT INTO erp.cari (firma_id, kod, tur, unvan, vergi_no, vergi_dairesi, telefon, eposta, adres, risk_limiti,
-                              il, ilce, efatura_mukellefi, efatura_etiket, eirsaliye_etiket, satis_fiyat_grubu_id, alis_fiyat_grubu_id)
+                              il, ilce, efatura_mukellefi, efatura_etiket, eirsaliye_etiket, satis_fiyat_grubu_id, alis_fiyat_grubu_id, sinif)
         VALUES (${firmaId}, ${g.kod}, ${g.tur}, ${g.unvan}, ${g.vergiNo ?? null}, ${g.vergiDairesi ?? null},
                 ${g.telefon ?? null}, ${g.eposta ?? null}, ${g.adres ?? null}, ${g.riskLimiti ?? null},
                 ${g.il ?? null}, ${g.ilce ?? null}, ${g.efaturaMukellefi}, ${g.efaturaEtiket ?? null}, ${g.eirsaliyeEtiket ?? null},
-                ${g.satisFiyatGrubuId ?? null}, ${g.alisFiyatGrubuId ?? null})
+                ${g.satisFiyatGrubuId ?? null}, ${g.alisFiyatGrubuId ?? null}, ${g.sinif})
         RETURNING id`;
       const [tam] = await tx`SELECT ${tx.unsafe(CARI_ALANLARI)} FROM erp.cari c
         LEFT JOIN erp.cari_bakiye b ON b.cari_id = c.id WHERE c.id = ${c.id}`;
@@ -90,8 +92,8 @@ export async function cariRotalari(app: FastifyInstance): Promise<void> {
         LEFT JOIN erp.cari_bakiye b ON b.cari_id = c.id WHERE c.id = ${cariId} AND c.firma_id = ${firmaId}`;
       if (!c) throw bulunamadi('Cari');
       const hareketler = await tx`
-        SELECT id, tarih::text, belge_turu AS "belgeTuru", belge_no AS "belgeNo", aciklama,
-               borc::float8, alacak::float8,
+        SELECT id, tarih::text, belge_turu AS "belgeTuru", belge_no AS "belgeNo", aciklama, vade::text,
+               finans_evrak_id AS "finansEvrakId", borc::float8, alacak::float8,
                (sum(borc - alacak) OVER (ORDER BY tarih, olusturma_zamani, id))::float8 AS bakiye
         FROM erp.cari_hareket WHERE cari_id = ${cariId}
         ORDER BY tarih DESC, olusturma_zamani DESC, id DESC`;
@@ -104,14 +106,15 @@ export async function cariRotalari(app: FastifyInstance): Promise<void> {
     const yetki = firmaIzniGerekli(istek.yetki, firmaId, 'cari.yaz');
     const g = hareketGirdisi.parse(istek.body);
     const h = await app.baglamla(istek, async (tx) => {
-      const [c] = await tx`SELECT id, aktif FROM erp.cari WHERE id = ${cariId} AND firma_id = ${firmaId}`;
+      const [c] = await tx`SELECT id, aktif, sinif FROM erp.cari WHERE id = ${cariId} AND firma_id = ${firmaId}`;
       if (!c) throw bulunamadi('Cari');
       if (!c.aktif) throw new IsHatasi(409, 'pasif', 'Pasif cariye hareket girilemez. Önce cariyi aktif edin.');
+      if (c.sinif === 'aday') throw new IsHatasi(409, 'aday', 'Cari adayına hareket girilemez. Önce cari hesaba dönüştürün.');
       const [h] = await tx`
-        INSERT INTO erp.cari_hareket (firma_id, cari_id, tarih, belge_turu, belge_no, aciklama, borc, alacak, olusturan)
+        INSERT INTO erp.cari_hareket (firma_id, cari_id, tarih, belge_turu, belge_no, aciklama, borc, alacak, vade, olusturan)
         VALUES (${firmaId}, ${cariId}, ${g.tarih ?? tx`current_date`}, ${g.belgeTuru}, ${g.belgeNo ?? null},
-                ${g.aciklama ?? null}, ${g.borc}, ${g.alacak}, ${yetki.kullaniciId})
-        RETURNING id, tarih::text, belge_turu AS "belgeTuru", belge_no AS "belgeNo", aciklama, borc::float8, alacak::float8`;
+                ${g.aciklama ?? null}, ${g.borc}, ${g.alacak}, ${g.vade ?? null}, ${yetki.kullaniciId})
+        RETURNING id, tarih::text, belge_turu AS "belgeTuru", belge_no AS "belgeNo", aciklama, vade::text, borc::float8, alacak::float8`;
       await degisiklikKaydet(tx, yetki, {
         firmaId, islem: 'ekle', tablo: 'cari_hareket', kayitId: h.id, sonraki: { ...h, cariId }, olay: 'CariHareketOlustu',
       });
@@ -143,6 +146,25 @@ export async function cariRotalari(app: FastifyInstance): Promise<void> {
       await degisiklikKaydet(tx, yetki, { firmaId, islem: 'guncelle', tablo: 'cari', kayitId: cariId,
         onceki: { aktif: c.aktif }, sonraki: { aktif }, olay: aktif ? 'CariAktifEdildi' : 'CariPasifeAlindi' });
       return { id: cariId, aktif };
+    });
+  });
+
+  /** Cari adayını cari hesaba dönüştürür ya da perakende/normal arasında sınıf değiştirir. Hareketi olan cari adaya çevrilemez. */
+  app.post('/firmalar/:firmaId/cariler/:cariId/sinif', async (istek) => {
+    const { firmaId, cariId } = cariParam.parse(istek.params);
+    const yetki = firmaIzniGerekli(istek.yetki, firmaId, 'cari.yaz');
+    const { sinif } = z.object({ sinif: z.enum(['normal', 'perakende', 'aday']) }).parse(istek.body);
+    return app.baglamla(istek, async (tx) => {
+      const [c] = await tx`SELECT id, kod, sinif FROM erp.cari WHERE id = ${cariId} AND firma_id = ${firmaId} FOR UPDATE`;
+      if (!c) throw bulunamadi('Cari');
+      if (sinif === 'aday' && c.sinif !== 'aday') {
+        const [h] = await tx`SELECT count(*)::int AS n FROM erp.cari_hareket WHERE cari_id = ${cariId}`;
+        if (h.n > 0) throw new IsHatasi(409, 'hareket_var', `${c.kod} carinin hareketi var; cari adayına çevrilemez.`);
+      }
+      await tx`UPDATE erp.cari SET sinif = ${sinif} WHERE id = ${cariId}`;
+      await degisiklikKaydet(tx, yetki, { firmaId, islem: 'guncelle', tablo: 'cari', kayitId: cariId,
+        onceki: { sinif: c.sinif }, sonraki: { sinif }, olay: c.sinif === 'aday' && sinif !== 'aday' ? 'CariAdayiDonusturuldu' : 'CariSinifiDegisti' });
+      return { id: cariId, sinif };
     });
   });
 }

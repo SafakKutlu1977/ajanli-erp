@@ -35,8 +35,26 @@ describe('demo API', () => {
   it('cari bakiyesi yürüyen toplamla hesaplanır', async () => {
     await api.giris('merkez@ornek.test', 'demo');
     const c = await api.cari('f-merkez', 'c1');
-    expect(c.bakiye).toBe(-14400);
-    expect(c.hareketler[0].bakiye).toBe(-14400);
+    // 14.400 TL fatura alacağı − 5.000 TL örnek havale ödemesi
+    expect(c.bakiye).toBe(-9400);
+    expect(c.hareketler[0].bakiye).toBe(-9400);
+  });
+
+  it('finans: tahsilat kasaya ve cariye yazılır, kasa eksiye düşmez, iptal ters kayıt üretir', async () => {
+    await api.giris('merkez@ornek.test', 'demo');
+    const kasa = async () => (await api.finansHesaplari('f-merkez', 'kasa')).find((h) => h.id === 'fh-kasa')!.bakiye;
+    const once = await kasa();
+    const cariOnce = (await api.cari('f-merkez', 'c3')).bakiye;
+    const e = await api.finansEvrakEkle('f-merkez', { tur: 'kasa_tahsilat', satirlar: [{ hesapId: 'fh-kasa', borc: 700, alacak: 0 }, { cariId: 'c3', borc: 0, alacak: 700 }] });
+    expect(e.no).toMatch(/^KT-\d{4}-\d{5}$/);
+    expect(await kasa()).toBe(once + 700);
+    expect((await api.cari('f-merkez', 'c3')).bakiye).toBe(cariOnce - 700);
+    await expect(api.finansEvrakEkle('f-merkez', { tur: 'kasa_odeme', satirlar: [{ cariId: 'c1', borc: 1e7, alacak: 0 }, { hesapId: 'fh-kasa', borc: 0, alacak: 1e7 }] })).rejects.toThrow(/bakiyesi yetersiz/);
+    const ip = await api.finansEvrakIptal('f-merkez', e.id);
+    expect(ip.iptalEdenNo).toBeTruthy();
+    expect(await kasa()).toBe(once);
+    expect((await api.cekler('f-merkez', { acik: true })).length).toBe(3);
+    await expect(api.finansEvrakEkle('f-merkez', { tur: 'kasa_tahsilat', satirlar: [{ hesapId: 'fh-kasa', borc: 1, alacak: 0 }, { cariId: 'c-aday', borc: 0, alacak: 1 }] })).rejects.toThrow(/cari adayı/);
   });
 
   it('önizleme asistanı açıkça işaretlenir, kritik stok ve rapor önerisi verir', async () => {

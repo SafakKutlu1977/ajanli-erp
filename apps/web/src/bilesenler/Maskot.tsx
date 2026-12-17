@@ -37,6 +37,7 @@ const IPUCLARI: Record<string, string[]> = {
   panel: ['Günaydın! Kritik stokları Özet ekranında kırmızıyla gösteriyorum.', 'Asistan ekranına "bu hafta en çok ne sattık?" diye sorabilirsiniz.'],
   stok: ['Bir satırı seçip soldaki İşlemler panelinden işlem yapın; çift tık kartı açar.', 'Stok kartında F2 kaydeder, Alt + 1…9 sekmeler arasında gezdirir.', 'Transfer, iki depodaki stoğu aynı anda günceller.', 'Fire kaydı stoktan düşer ve raporda ayrıca görünür.'],
   urunler: ['Satırı seçin, F4 ya da çift tık kartı açar; F6 kopyalar.', 'Stok kartında F2 kaydeder, Alt + 1…9 sekmeler arasında gezdirir.', 'Barkod üret düğmesi mağaza içi geçerli bir EAN-13 üretir.'],
+  finans: ['Tahsilatı cari listesinden "Tahsilat al" ile tek adımda girebilirsiniz.', 'Vadesi geçen alacaklar Cari vadeli hareketler ekranında kırmızı görünür.', 'Kasa eksiye düşemez; önce bankadan virman yapın.'],
   cariler: ['Cari kartta e-Fatura mükellefi işaretliyse faturayı e-Fatura olarak keserim, değilse e-Arşiv.'],
   siparisler: ['Sipariş onaylanınca sevk ya da mal kabul yapılabilir; kısmi teslim de olur.', 'Teslim edilen miktarlar "Faturala" ile tek tıkta faturaya dönüşür.'],
   faturalar: ['Fatura ayarlarından EDM ya da İzibiz bilgilerinizi girebilirsiniz.', 'Gönderilmiş faturanın durumunu "Durumu sorgula" ile yenileyin.'],
