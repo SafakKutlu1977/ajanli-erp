@@ -18,6 +18,7 @@ export interface Cari {
   eposta: string | null; adres: string | null; riskLimiti: number | null;
   aktif: boolean; bakiye: number;
   il?: string | null; ilce?: string | null; efaturaMukellefi?: boolean; efaturaEtiket?: string | null; eirsaliyeEtiket?: string | null;
+  satisFiyatGrubuId?: string | null; alisFiyatGrubuId?: string | null; satisFiyatGrubu?: string | null; alisFiyatGrubu?: string | null;
 }
 export interface CariHareket {
   id: string; tarih: string; belgeTuru: BelgeTuru; belgeNo: string | null;
@@ -37,6 +38,26 @@ export type ParaBirimi = 'TRY' | 'USD' | 'EUR';
 export interface UrunFiyat {
   tur: 'satis' | 'alis'; liste: string; birim: Birim; fiyat: number; paraBirimi: ParaBirimi; kdvDahil: boolean;
   baslangic?: string | null; bitis?: string | null; ortak?: boolean;
+  /** Boşsa genel (grupsuz) fiyattır. */
+  fiyatGrubuId?: string | null;
+  /** Kademeli fiyat: bu miktar ve üstü için geçerli. */
+  minMiktar?: number;
+}
+/** Kartın üst kısmındaki varsayılan satış/alış fiyatı (Desen ERP'deki Fiyat Bilgileri başlığı). */
+export interface FiyatAyar {
+  satisFiyati: number | null; satisDoviz: ParaBirimi; satisKdvDahil: boolean; satisIskonto: number;
+  alisFiyati: number | null; alisDoviz: ParaBirimi; alisKdvDahil: boolean; alisIskonto: number;
+  hedefKarlilik: number | null;
+}
+export interface UrunMaliyet {
+  sonAlis: number | null; sonAlisTarihi: string | null; ortalama: number | null;
+  girisler: { tarih: string; tur: string; miktar: number; birimMaliyet: number; belgeNo: string | null; depo: string }[];
+}
+export interface FiyatGrubu { id: string; kod: string; ad: string; tur: 'satis' | 'alis'; aciklama: string | null; aktif: boolean; cariSayisi: number; urunSayisi: number }
+export interface FiyatGrubuGirdisi { kod: string; ad: string; tur: 'satis' | 'alis'; aciklama?: string; aktif: boolean }
+export interface FiyatYaniti {
+  birimFiyat: number | null; fiyat?: number; paraBirimi?: ParaBirimi; kdvDahil?: boolean; iskontoOrani?: number;
+  kaynak?: 'grup' | 'genel' | 'varsayilan'; minMiktar?: number; grupAdi: string | null;
 }
 /** Stok kartının kaydedilen hali (POST/PUT gövdesi). */
 export interface UrunKartGirdisi {
@@ -53,6 +74,7 @@ export interface UrunKartGirdisi {
   birimler: { birim: Birim; carpan: number }[];
   barkodlar: { barkod: string; birim: Birim }[];
   fiyatlar: UrunFiyat[];
+  fiyatAyar?: FiyatAyar;
   depolar: { depoId: string; asgari: number; azami?: number | null; raf?: string | null }[];
   tedarikciler: { cariId: string; tedarikciUrunKodu?: string | null; tedarikGun: number; fiyat?: number | null; varsayilan: boolean }[];
   alternatifler: string[];
@@ -74,6 +96,7 @@ export interface UrunKarti extends Omit<UrunKartGirdisi, 'depolar' | 'tedarikcil
   dokumanlar: UrunDokuman[];
   id: string; sahipFirmaId: string; duzenlenebilir: boolean; guncelleme: string;
   tavsiyeFiyatlar: UrunFiyat[];
+  maliyet?: UrunMaliyet;
   depolar: { depoId: string; depoAdi: string; ayarli: boolean; asgari: number; azami: number | null; raf: string | null; miktar: number }[];
   tedarikciler: (UrunKartGirdisi['tedarikciler'][number] & { cariAdi: string })[];
   alternatifler: { id: string; kod: string; ad: string }[];
@@ -95,6 +118,7 @@ export interface CariGirdisi {
   kod: string; tur: CariTuru; unvan: string; vergiNo?: string; vergiDairesi?: string;
   telefon?: string; eposta?: string; adres?: string; riskLimiti?: number;
   il?: string; ilce?: string; efaturaMukellefi?: boolean; efaturaEtiket?: string; eirsaliyeEtiket?: string;
+  satisFiyatGrubuId?: string | null; alisFiyatGrubuId?: string | null;
 }
 export interface CariHareketGirdisi { tarih?: string; belgeTuru: BelgeTuru; belgeNo?: string; aciklama?: string; borc: number; alacak: number }
 export interface DepoGirdisi { kod: string; ad: string; subeId?: string }
@@ -122,7 +146,8 @@ export interface Siparis {
 export type SiparisDetay = Siparis & { satirlar: SiparisSatir[] };
 export interface SiparisGirdisi {
   tur: SiparisTuru; cariId: string; depoId: string; tarih?: string; teslimTarihi?: string; aciklama?: string;
-  satirlar: { urunId: string; miktar: number; birimFiyat: number; iskontoOrani: number; kdvOrani?: number }[];
+  /** Birim fiyat boşsa sunucu carinin fiyat grubundan bulur. */
+  satirlar: { urunId: string; miktar: number; birimFiyat?: number; iskontoOrani?: number; kdvOrani?: number }[];
 }
 export interface TeslimGirdisi { satirlar: { satirId: string; miktar: number }[]; belgeNo?: string }
 export type FaturaDurumu = 'kesildi' | 'gonderiliyor' | 'gonderildi' | 'kabul' | 'red' | 'hata' | 'iptal';
@@ -244,6 +269,11 @@ export interface Api {
   faturaDurum(firmaId: string, id: string): Promise<FaturaDetay>;
   faturaAyarlari(firmaId: string): Promise<FaturaAyarlari>;
   faturaAyarKaydet(firmaId: string, g: FaturaAyarGirdisi): Promise<unknown>;
+  fiyatGruplari(firmaId: string): Promise<FiyatGrubu[]>;
+  fiyatGrubuKaydet(firmaId: string, g: FiyatGrubuGirdisi, id?: string): Promise<FiyatGrubu>;
+  fiyatGrubuCarileri(firmaId: string, id: string, cariIdler: string[]): Promise<{ eklenen: number; cikarilan: number; toplam: number }>;
+  cariFiyatGrubuKaydet(firmaId: string, cariId: string, g: { satisFiyatGrubuId: string | null; alisFiyatGrubuId: string | null }): Promise<unknown>;
+  fiyat(firmaId: string, s: { urunId: string; cariId?: string; tur?: 'satis' | 'alis'; birim?: string; miktar?: number; tarih?: string }): Promise<FiyatYaniti>;
 }
 
 export class ApiHatasi extends Error {

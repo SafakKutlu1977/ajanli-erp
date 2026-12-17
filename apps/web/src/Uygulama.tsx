@@ -1,3 +1,4 @@
+import { FiyatGruplari } from './sayfalar/FiyatGruplari';
 import { useEffect, useMemo, useState } from 'react';
 import type { Api, Ben } from './api/tipler';
 import { Baglam } from './baglam';
@@ -71,7 +72,7 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
   if (!oturum) return <Giris api={api} demo={demo} girildi={() => { setHata(undefined); setOturum(true); }} />;
   if (!baglam) return <main><Durum hata={hata} yukleniyor /></main>;
 
-  const anaRota = rota.startsWith('urun') ? 'stok' : rota.startsWith('fatura-') ? 'faturalar' : rota.startsWith('siparis-') ? 'siparisler' : rota.startsWith('cari-') ? 'cariler' : rota.startsWith('stok') ? 'stok' : rota.startsWith('sevk') ? 'sevkiyat' : rota;
+  const anaRota = rota.startsWith('urun') ? 'stok' : rota.startsWith('fatura-') ? 'faturalar' : rota.startsWith('siparis-') ? 'siparisler' : rota.startsWith('cari-') ? 'cariler' : rota.startsWith('stok') || rota === 'fiyatgruplari' ? 'stok' : rota.startsWith('sevk') ? 'sevkiyat' : rota;
   let sayfa;
   if (rota.startsWith('urun-')) sayfa = <UrunKartiSayfasi key={rota} id={rota.slice(5)} />;
   else if (rota.startsWith('fatura-')) sayfa = <FaturaDetaySayfasi key={rota} id={rota.slice(7)} />;
@@ -86,6 +87,7 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
     sayfa = <Sevkiyatlar sekme={rota === 'sevkiyat' ? 'pano' : rota === 'sevkiyat-toplama' ? 'toplama' : 'araclar'} />;
   }
   else if (rota === 'stokkartlari' || rota === 'urunler') sayfa = <Urunler />;
+  else if (rota === 'fiyatgruplari') sayfa = <FiyatGruplari />;
   else if (rota === 'depolar') sayfa = <Depolar />;
   else if (rota === 'stok') sayfa = <Stok key="stok" />;
   else if (rota === 'aktarim') sayfa = <Aktarim />;

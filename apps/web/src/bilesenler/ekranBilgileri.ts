@@ -107,7 +107,7 @@ export const EKRANLAR: Record<string, EkranBilgisi> = {
     baslik: 'Stok kartları',
     adimlar: [
       { metin: 'Stok ekranındasınız. Burada tüm stok kartlarınız, yani ürün, hammadde, menü ve hizmetleriniz listelenir.' },
-      { metin: 'Bu sekmelerle stok kartları ile stok durumu ve hareketler arasında geçersiniz.', hedef: '.secmeli.sekme' },
+      { metin: 'Bu sekmelerle stok kartları, stok durumu ve fiyat grupları arasında geçersiniz.', hedef: '.secmeli.sekme' },
       { metin: 'Ad, kod, marka ya da barkodla arayın; kategoriye göre süzün. Barkod okuyucuyla da arayabilirsiniz.', hedef: '.filtre' },
       { metin: 'Yeni stok kartı ile kart açarsınız. Bir satıra tıklayınca sekmeli kart açılır.', hedef: '.baslik .dugmeler' },
     ],
@@ -117,8 +117,17 @@ export const EKRANLAR: Record<string, EkranBilgisi> = {
     adimlar: [
       { metin: 'Bu bir stok kartı. Kod, ad, ana birim ve barkod üstte; ayrıntılar sekmelerde.', hedef: '.kart-ust' },
       { metin: 'Soldaki İşlemler menüsü: Kaydet (F2), Vazgeç (Esc), Kopyala, Barkod üret ve Stok hareketleri.', hedef: '.islemler' },
-      { metin: 'Sekmeler: genel bilgiler, birim ve barkodlar, fiyatlar, depolar, boyutlu malzeme, karma koli, e-ticaret, tedarikçiler ve dökümanlar. Alt + 1…9 ile geçebilirsiniz.', hedef: '.kart-sekmeler' },
+      { metin: 'Sekmeler: genel bilgiler, birim ve barkodlar, fiyat bilgileri (satış, alış, maliyet ve fiyat grupları), depolar, boyutlu malzeme, karma koli, e-ticaret, tedarikçiler ve dökümanlar. Alt + 1…9 ile geçebilirsiniz.', hedef: '.kart-sekmeler' },
       { metin: 'Merkezin ortak kartında franchise yalnızca kendi fiyat, depo ve tedarikçisini düzenler. Değişiklik yapınca altta kaydet çubuğu çıkar.' },
+    ],
+  },
+  fiyatgruplari: {
+    baslik: 'Fiyat grupları',
+    adimlar: [
+      { metin: 'Fiyat grupları ekranındasınız. Bayi, toptan, personel gibi gruplar açıp her gruba ayrı fiyat verebilirsiniz.' },
+      { metin: 'Satış grupları müşterilere, alış grupları tedarikçilere uygulanır. Cari ve ürün sayısı grubun ne kadar kullanıldığını gösterir.', hedef: '.panel table' },
+      { metin: 'Carilere uygula ile grubu istediğiniz carilere tek seferde verirsiniz. Siparişte önce carinin grup fiyatı, yoksa genel fiyat gelir.', hedef: 'td.satir-islem' },
+      { metin: 'Grubun ürün fiyatlarını stok kartındaki Fiyat bilgileri sekmesinden girersiniz; miktar kademesi ve tarih aralığı da verebilirsiniz.' },
     ],
   },
   stok: {

@@ -43,6 +43,7 @@ Faz 1'de kalanlar: raf/lokasyon bazında stok (şu an raf bilgisi kartta tutuluy
 
 - Sevkiyat yönetimi: satış siparişinden sevkiyat planlama (kısmi ve birden çok sevkiyat), dört aşamalı pano (planlandı → toplandı → yolda → teslim edildi), bekleyen sevkiyatları ürün bazında birleştirip raf/reyon sırasına dizen toplama listesi, barkod okutarak toplama, eksik toplananın siparişte açık kalması, araç ve şoför kayıtları (plaka ve TCKN denetimi), teslim alan kaydı. Stok araç yola çıktığında düşer; açık sevkiyattaki miktar ayrıca teslim edilemez.
 - e-İrsaliye: yola çıkışta irsaliye numarası (ayrı 3 karakterlik seri) ve UBL-TR 1.2.1 DespatchAdvice XML'i (TEMELIRSALIYE, SEVK; plaka ve şoför bilgisiyle). Carinin e-İrsaliye etiketi varsa entegratöre gönderilir, yoksa kâğıt irsaliye basılır. "Sevkiyatlar" rapor veri seti.
+- Fiyat bilgileri ve fiyat grupları: stok kartında varsayılan satış/alış fiyatı (döviz, KDV dahil, iskonto) ve hedef kârlılık; Satış / Alış / Maliyet fiyatları sekmeleri. Fiyat satırı fiyat grubu, birim, miktar kademesi (ör. 500 ve üstü), döviz ve tarih aralığıyla girilir. Bayi, toptan gibi gruplar tanımlanıp "Carilere uygula" ile istenen carilere tek seferde atanır (cari kartından da değişir). Siparişte fiyat boş bırakılırsa sırayla carinin grup fiyatı, genel fiyat, kartın varsayılan fiyatı gelir.
 
 Faz 2'de kalanlar: fatura iptal/iade, entegratörden gelen faturaları alma, ajanlara onaylı yazma (ör. stok ajanının satınalma taslağı hazırlaması).
 

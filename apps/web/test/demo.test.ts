@@ -97,4 +97,42 @@ describe('demo API', () => {
     const yeni = await api.sevkiyatPlanla('f-merkez', 'sp2', {});
     expect(yeni.satirlar.map((x) => x.miktar)).toEqual([10]);
   });
+
+  it('fiyat grupları: carinin grubu, kademe ve genel fiyat siparişe gelir', async () => {
+    await api.giris('merkez@ornek.test', 'demo');
+    // Kadıköy (c3) Franchise bayi grubunda: 24 TL, 500 ve üstü 23 TL
+    expect(await api.fiyat('f-merkez', { urunId: 'u1', cariId: 'c3', miktar: 10 })).toMatchObject({ birimFiyat: 24, kaynak: 'grup', grupAdi: 'Franchise bayi' });
+    expect(await api.fiyat('f-merkez', { urunId: 'u1', cariId: 'c3', miktar: 600 })).toMatchObject({ birimFiyat: 23, minMiktar: 500 });
+    // Çankaya (c4) grupsuz: genel fiyat 26; HAM-002 yalnızca kart fiyatı (iskontolu)
+    expect(await api.fiyat('f-merkez', { urunId: 'u1', cariId: 'c4' })).toMatchObject({ birimFiyat: 26, kaynak: 'genel' });
+    expect(await api.fiyat('f-merkez', { urunId: 'u2', cariId: 'c4' })).toMatchObject({ birimFiyat: 8.4, iskontoOrani: 2.5, kaynak: 'varsayilan' });
+
+    const gruplar = await api.fiyatGruplari('f-merkez');
+    const toptan = gruplar.find((g) => g.kod === 'TOPTAN')!;
+    await expect(api.fiyatGrubuKaydet('f-merkez', { kod: 'bayi', ad: 'Başka', tur: 'satis', aktif: true })).rejects.toMatchObject({ durum: 409 });
+    // Tedarikçiye satış grubu uygulanamaz; Çankaya'yı Bayi grubuna al
+    await expect(api.fiyatGrubuCarileri('f-merkez', toptan.id, ['c1'])).rejects.toMatchObject({ durum: 400 });
+    const bayi = gruplar.find((g) => g.kod === 'BAYI')!;
+    expect(await api.fiyatGrubuCarileri('f-merkez', bayi.id, ['c3', 'c4'])).toEqual({ eklenen: 1, cikarilan: 0, toplam: 2 });
+    expect((await api.cari('f-merkez', 'c4')).satisFiyatGrubu).toBe('Franchise bayi');
+
+    // Fiyatsız satır: sunucu fiyatı gruptan bulur, elle yazılan fiyat korunur
+    const sp = await api.siparisEkle('f-merkez', { tur: 'satis', cariId: 'c4', depoId: 'd-ana', satirlar: [
+      { urunId: 'u1', miktar: 500 }, { urunId: 'u3', miktar: 10, birimFiyat: 3 },
+    ] });
+    expect(sp.satirlar.map((x) => x.birimFiyat)).toEqual([23, 3]);
+    // Fiyatı hiç olmayan ürün reddedilir
+    await expect(api.siparisEkle('f-merkez', { tur: 'satis', cariId: 'c4', depoId: 'd-ana', satirlar: [{ urunId: 'u4', miktar: 1 }] }))
+      .rejects.toMatchObject({ durum: 400 });
+
+    // Stok kartı: grup fiyatı ağa tavsiye edilemez; aynı kademe iki kez girilemez
+    const k = await api.urun('f-merkez', 'u1');
+    expect(k.fiyatAyar).toMatchObject({ satisFiyati: 27, hedefKarlilik: 30 });
+    expect(k.maliyet?.ortalama).toBe(18.5);
+    const { id: _i, sahipFirmaId: _s, duzenlenebilir: _d, tavsiyeFiyatlar: _t, dokumanlar: _k, maliyet: _m, ...g } = k;
+    const girdi = { ...g, depolar: [], tedarikciler: [], alternatifler: [], bilesenler: [] } as never;
+    const fiyatlar = k.fiyatlar.map((f) => (f.fiyatGrubuId ? { ...f, ortak: true } : f));
+    await expect(api.urunGuncelle('f-merkez', 'u1', { ...(girdi as object), fiyatlar } as never)).rejects.toMatchObject({ durum: 400 });
+    await expect(api.urunGuncelle('f-merkez', 'u1', { ...(girdi as object), fiyatlar: [...k.fiyatlar, k.fiyatlar[1]] } as never)).rejects.toMatchObject({ durum: 400 });
+  });
 });

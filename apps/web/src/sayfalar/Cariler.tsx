@@ -1,6 +1,6 @@
 import { Ikon } from '../bilesenler/Ikon';
 import { useState } from 'react';
-import type { BelgeTuru, CariTuru } from '../api/tipler';
+import type { BelgeTuru, CariTuru, FiyatGrubu } from '../api/tipler';
 import { useBaglam } from '../baglam';
 import { Baslik, Durum, Pencere, bugun, tarih, tl, useForm, useVeri } from '../bilesenler/ortak';
 
@@ -20,7 +20,8 @@ export function Cariler() {
   const [tur, setTur] = useState<'' | CariTuru>('');
   const [acik, setAcik] = useState(false);
   const { veri, hata, yenile } = useVeri(() => api.cariler(firmaId, ara.trim() || undefined), [firmaId, ara]);
-  const form = useForm({ kod: '', tur: 'musteri', unvan: '', vergiNo: '', vergiDairesi: '', telefon: '', eposta: '', riskLimiti: '', adres: '', il: '', ilce: '', efaturaMukellefi: false, efaturaEtiket: '', eirsaliyeEtiket: '' });
+  const gruplar = useVeri(() => (acik ? api.fiyatGruplari(firmaId) : Promise.resolve(undefined)), [firmaId, acik]);
+  const form = useForm({ kod: '', tur: 'musteri', unvan: '', vergiNo: '', vergiDairesi: '', telefon: '', eposta: '', riskLimiti: '', adres: '', il: '', ilce: '', efaturaMukellefi: false, efaturaEtiket: '', eirsaliyeEtiket: '', satisFiyatGrubuId: '', alisFiyatGrubuId: '' });
   const liste = veri?.filter((c) => !tur || c.tur === tur || c.tur === 'her_ikisi');
 
   return (
@@ -38,10 +39,11 @@ export function Cariler() {
         <Durum hata={hata} yukleniyor={!veri} />
         {liste && (liste.length === 0 ? <p className="bos">Kayıt bulunamadı.</p> : (
           <div className="scroll"><table className="stack">
-            <thead><tr><th>Kod</th><th>Unvan</th><th>Tür</th><th>Vergi no</th><th className="s">Bakiye</th></tr></thead>
+            <thead><tr><th>Kod</th><th>Unvan</th><th>Tür</th><th>Fiyat grubu</th><th>Vergi no</th><th className="s">Bakiye</th></tr></thead>
             <tbody>{liste.map((c) => (
               <tr key={c.id} className="tik" onClick={() => git(`cari-${c.id}`)}>
                 <td className="kod">{c.kod}</td><td><b>{c.unvan}</b></td><td>{CARI_TURLERI[c.tur]}</td>
+                <td data-l="Fiyat grubu">{[c.satisFiyatGrubu, c.alisFiyatGrubu].filter(Boolean).map((g) => <span key={g} className="etiket durum v">{g}</span>)}</td>
                 <td>{c.vergiNo ?? ''}</td><td className="s"><Bakiye n={c.bakiye} /></td>
               </tr>))}</tbody>
           </table></div>
@@ -55,6 +57,8 @@ export function Cariler() {
           adres: f.adres || undefined, il: f.il || undefined, ilce: f.ilce || undefined,
           efaturaMukellefi: f.efaturaMukellefi, efaturaEtiket: f.efaturaMukellefi ? f.efaturaEtiket || undefined : undefined,
           eirsaliyeEtiket: f.efaturaMukellefi ? f.eirsaliyeEtiket || undefined : undefined,
+          satisFiyatGrubuId: f.tur !== 'tedarikci' ? f.satisFiyatGrubuId || undefined : undefined,
+          alisFiyatGrubuId: f.tur !== 'musteri' ? f.alisFiyatGrubuId || undefined : undefined,
         });
         yenile();
       }}>
@@ -71,6 +75,8 @@ export function Cariler() {
           <label>Risk limiti (TL)<input type="number" min="0" step="0.01" {...form.alan('riskLimiti')} /></label>
           <label>İl<input {...form.alan('il')} /></label>
           <label>İlçe<input {...form.alan('ilce')} /></label>
+          {form.f.tur !== 'tedarikci' && <label>Satış fiyat grubu<GrupSecimi tur="satis" gruplar={gruplar.veri} {...form.alan('satisFiyatGrubuId')} /></label>}
+          {form.f.tur !== 'musteri' && <label>Alış fiyat grubu<GrupSecimi tur="alis" gruplar={gruplar.veri} {...form.alan('alisFiyatGrubuId')} /></label>}
         </div>
         <label>Adres<input {...form.alan('adres')} /></label>
         <label className="kutu"><input {...form.kutu('efaturaMukellefi')} />e-Fatura mükellefi (değilse e-Arşiv fatura kesilir)</label>
@@ -81,9 +87,21 @@ export function Cariler() {
   );
 }
 
+function GrupSecimi({ tur, gruplar, ...p }: { tur: 'satis' | 'alis'; gruplar?: FiyatGrubu[]; id?: string; value: string; onChange: (e: { target: { value: string } }) => void }) {
+  return (
+    <select {...p}>
+      <option value="">Genel fiyat (grup yok)</option>
+      {(gruplar ?? []).filter((g) => g.tur === tur && (g.aktif || g.id === p.value)).map((g) => <option key={g.id} value={g.id}>{g.ad}</option>)}
+    </select>
+  );
+}
+
 export function CariDetay({ cariId }: { cariId: string }) {
   const { api, firmaId, git, izin } = useBaglam();
   const [acik, setAcik] = useState(false);
+  const [grupAcik, setGrupAcik] = useState(false);
+  const gruplar = useVeri(() => (grupAcik ? api.fiyatGruplari(firmaId) : Promise.resolve(undefined)), [firmaId, grupAcik]);
+  const grupForm = useForm({ satisFiyatGrubuId: '', alisFiyatGrubuId: '' });
   const { veri, hata, yenile } = useVeri(() => api.cari(firmaId, cariId), [firmaId, cariId]);
   const form = useForm({ tarih: bugun(), belgeTuru: 'fatura', belgeNo: '', aciklama: '', yon: 'borc', tutar: '' });
   const risk = veri?.riskLimiti && veri.bakiye > veri.riskLimiti;
@@ -103,6 +121,21 @@ export function CariDetay({ cariId }: { cariId: string }) {
             <div><b>{tl(veri.hareketler.reduce((t, h) => t + h.alacak, 0))}</b><span>Toplam alacak</span></div>
             {veri.riskLimiti != null && <div className={risk ? 'uyari' : ''}><b>{tl(veri.riskLimiti)}</b><span>{risk ? 'Risk limiti aşıldı' : 'Risk limiti'}</span></div>}
           </div>
+          <section className="panel cari-fiyat">
+            <div className="panel-ust">
+              <div>
+                <h2><Ikon ad="etiket" />Fiyat grubu</h2>
+                <p className="not">
+                  {veri.tur !== 'tedarikci' && <>Satış: <b>{veri.satisFiyatGrubu ?? 'Genel fiyat'}</b>{veri.tur === 'her_ikisi' && ' · '}</>}
+                  {veri.tur !== 'musteri' && <>Alış: <b>{veri.alisFiyatGrubu ?? 'Genel fiyat'}</b></>}
+                  {' '}— siparişlerde bu grubun fiyatları otomatik gelir.
+                </p>
+              </div>
+              {izin('cari.yaz') && <button id="cari-grup-degistir" onClick={() => {
+                grupForm.sifirla(); grupForm.setF({ satisFiyatGrubuId: veri.satisFiyatGrubuId ?? '', alisFiyatGrubuId: veri.alisFiyatGrubuId ?? '' }); setGrupAcik(true);
+              }}><Ikon ad="ayarlar" />Değiştir</button>}
+            </div>
+          </section>
           <section className="panel">
             <h2>Hesap ekstresi</h2>
             {veri.hareketler.length === 0 ? <p className="bos">Henüz hareket yok.</p> : (
@@ -121,6 +154,19 @@ export function CariDetay({ cariId }: { cariId: string }) {
           </section>
         </>
       )}
+      <Pencere baslik="Fiyat grubunu değiştir" acik={grupAcik} kapat={() => setGrupAcik(false)} onKaydet={async () => {
+        await api.cariFiyatGrubuKaydet(firmaId, cariId, {
+          satisFiyatGrubuId: veri?.tur !== 'tedarikci' ? grupForm.f.satisFiyatGrubuId || null : null,
+          alisFiyatGrubuId: veri?.tur !== 'musteri' ? grupForm.f.alisFiyatGrubuId || null : null,
+        });
+        yenile();
+      }}>
+        <div className="izgara">
+          {veri?.tur !== 'tedarikci' && <label>Satış fiyat grubu<GrupSecimi tur="satis" gruplar={gruplar.veri} {...grupForm.alan('satisFiyatGrubuId')} /></label>}
+          {veri?.tur !== 'musteri' && <label>Alış fiyat grubu<GrupSecimi tur="alis" gruplar={gruplar.veri} {...grupForm.alan('alisFiyatGrubuId')} /></label>}
+        </div>
+        <p className="ipucu">Grupları <a href="#fiyatgruplari">Stok › Fiyat grupları</a> ekranından tanımlayabilirsiniz.</p>
+      </Pencere>
       <Pencere baslik="Cari hareket ekle" acik={acik} kapat={() => setAcik(false)} onKaydet={async () => {
         const f = form.f; const t = Number(f.tutar);
         await api.cariHareketEkle(firmaId, cariId, {

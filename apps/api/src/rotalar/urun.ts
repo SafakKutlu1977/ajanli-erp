@@ -67,8 +67,10 @@ const kartGirdisi = z.object({
   barkodlar: z.array(z.object({ barkod: z.string().trim().min(1).max(50), birim: BIRIM.default('ADET') })).max(50).default([]),
   fiyatlar: z.array(z.object({
     tur: z.enum(['satis', 'alis']),
+    fiyatGrubuId: z.preprocess((v) => (v === '' ? null : v), z.string().uuid().nullable().default(null)),
     liste: z.string().trim().min(1).max(50).default('Genel'),
     birim: BIRIM.default('ADET'),
+    minMiktar: z.coerce.number().positive().default(1),
     fiyat: sayi,
     paraBirimi: z.enum(['TRY', 'USD', 'EUR']).default('TRY'),
     kdvDahil: z.boolean().default(false),
@@ -76,6 +78,18 @@ const kartGirdisi = z.object({
     bitis: tarih,
     ortak: z.boolean().default(false),
   })).max(100).default([]),
+  /** Kartın üst bölümündeki varsayılan fiyatlar (firmaya özel). */
+  fiyatAyar: z.object({
+    satisFiyati: z.preprocess(bos, sayi.optional()),
+    satisDoviz: z.enum(['TRY', 'USD', 'EUR']).default('TRY'),
+    satisKdvDahil: z.boolean().default(false),
+    satisIskonto: z.coerce.number().min(0).max(100).default(0),
+    alisFiyati: z.preprocess(bos, sayi.optional()),
+    alisDoviz: z.enum(['TRY', 'USD', 'EUR']).default('TRY'),
+    alisKdvDahil: z.boolean().default(false),
+    alisIskonto: z.coerce.number().min(0).max(100).default(0),
+    hedefKarlilik: z.preprocess(bos, z.coerce.number().min(0).max(10000).optional()),
+  }).default({}),
   depolar: z.array(z.object({
     depoId: z.string().uuid(),
     asgari: sayi.default(0),
@@ -160,10 +174,13 @@ async function kartOku(tx: TxSql, firmaId: string, id: string, merkezYetkili: bo
   const [birimler, barkodlar, fiyatlar, tavsiye, depolar, tedarikciler, alternatifler, varyantlar, bilesenler, dokumanlar] = await Promise.all([
     tx`SELECT birim, carpan::float8 AS carpan FROM erp.urun_birim WHERE urun_id = ${id} ORDER BY carpan`,
     tx`SELECT barkod, birim FROM erp.urun_barkod WHERE urun_id = ${id} ORDER BY barkod`,
-    tx`SELECT tur, liste, birim, fiyat::float8 AS fiyat, para_birimi AS "paraBirimi", kdv_dahil AS "kdvDahil",
-              baslangic::text, bitis::text, ortak
-       FROM erp.urun_fiyat WHERE urun_id = ${id} AND firma_id = ${firmaId} ORDER BY tur DESC, liste, baslangic NULLS FIRST`,
-    tx`SELECT p.tur, p.liste, p.birim, p.fiyat::float8 AS fiyat, p.para_birimi AS "paraBirimi", p.kdv_dahil AS "kdvDahil",
+    tx`SELECT p.tur, p.fiyat_grubu_id AS "fiyatGrubuId", coalesce(g.ad, p.liste) AS liste, p.birim, p.min_miktar::float8 AS "minMiktar",
+              p.fiyat::float8 AS fiyat, p.para_birimi AS "paraBirimi", p.kdv_dahil AS "kdvDahil",
+              p.baslangic::text, p.bitis::text, p.ortak
+       FROM erp.urun_fiyat p LEFT JOIN erp.fiyat_grubu g ON g.id = p.fiyat_grubu_id
+       WHERE p.urun_id = ${id} AND p.firma_id = ${firmaId}
+       ORDER BY p.tur DESC, p.fiyat_grubu_id NULLS FIRST, liste, p.birim, p.min_miktar, p.baslangic NULLS FIRST`,
+    tx`SELECT p.tur, p.liste, p.birim, p.min_miktar::float8 AS "minMiktar", p.fiyat::float8 AS fiyat, p.para_birimi AS "paraBirimi", p.kdv_dahil AS "kdvDahil",
               p.baslangic::text, p.bitis::text
        FROM erp.urun_fiyat p
        WHERE p.urun_id = ${id} AND p.ortak AND p.firma_id <> ${firmaId} ORDER BY p.tur DESC, p.liste`,
@@ -188,8 +205,48 @@ async function kartOku(tx: TxSql, firmaId: string, id: string, merkezYetkili: bo
               to_char(olusturma_zamani AT TIME ZONE 'Europe/Istanbul', 'YYYY-MM-DD"T"HH24:MI') AS zaman
        FROM erp.urun_dokuman WHERE urun_id = ${id} AND (firma_id = ${firmaId} OR ortak) ORDER BY kapak DESC, olusturma_zamani DESC`,
   ]);
+  const [ayar] = await tx`SELECT satis_fiyati::float8 AS "satisFiyati", satis_doviz AS "satisDoviz", satis_kdv_dahil AS "satisKdvDahil",
+      satis_iskonto::float8 AS "satisIskonto", alis_fiyati::float8 AS "alisFiyati", alis_doviz AS "alisDoviz",
+      alis_kdv_dahil AS "alisKdvDahil", alis_iskonto::float8 AS "alisIskonto", hedef_karlilik::float8 AS "hedefKarlilik"
+    FROM erp.urun_fiyat_ayar WHERE urun_id = ${id} AND firma_id = ${firmaId}`;
+  const maliyet = await maliyetOku(tx, firmaId, id);
   const duzenlenebilir = u.sahipFirmaId === firmaId && (!u.ortak || merkezYetkili);
-  return { ...u, duzenlenebilir, birimler, barkodlar, fiyatlar, tavsiyeFiyatlar: tavsiye, depolar, tedarikciler, alternatifler, varyantlar, bilesenler, dokumanlar };
+  return { ...u, duzenlenebilir, birimler, barkodlar, fiyatlar, tavsiyeFiyatlar: tavsiye, depolar, tedarikciler, alternatifler, varyantlar, bilesenler, dokumanlar,
+    fiyatAyar: ayar ?? { satisFiyati: null, satisDoviz: 'TRY', satisKdvDahil: false, satisIskonto: 0, alisFiyati: null, alisDoviz: 'TRY', alisKdvDahil: false, alisIskonto: 0, hedefKarlilik: null },
+    maliyet };
+}
+
+/** Firmanın bu ürün için maliyet bilgisi: son alış, ağırlıklı ortalama ve son girişler. */
+export async function maliyetOku(tx: TxSql, firmaId: string, urunId: string) {
+  const girisler = await tx`
+    SELECT (h.tarih AT TIME ZONE 'Europe/Istanbul')::date::text AS tarih, h.tur, h.miktar::float8 AS miktar,
+           h.birim_maliyet::float8 AS "birimMaliyet", h.belge_no AS "belgeNo", d.ad AS depo
+    FROM erp.stok_hareket h JOIN erp.depo d ON d.id = h.depo_id
+    WHERE h.firma_id = ${firmaId} AND h.urun_id = ${urunId} AND h.yon = 1 AND h.birim_maliyet IS NOT NULL
+    ORDER BY h.tarih DESC LIMIT 20`;
+  const [o] = await tx`SELECT (sum(miktar * birim_maliyet) / nullif(sum(miktar), 0))::float8 AS ortalama
+    FROM erp.stok_hareket WHERE firma_id = ${firmaId} AND urun_id = ${urunId} AND yon = 1 AND birim_maliyet IS NOT NULL`;
+  return {
+    sonAlis: (girisler[0]?.birimMaliyet as number | undefined) ?? null,
+    sonAlisTarihi: (girisler[0]?.tarih as string | undefined) ?? null,
+    ortalama: o?.ortalama == null ? null : Math.round(o.ortalama * 10000) / 10000,
+    girisler,
+  };
+}
+
+/** Aynı tür, grup, birim ve asgari miktarda tarihleri çakışan iki fiyat olamaz; hangisinin geçerli olduğu belirsiz kalır. */
+function fiyatCakismasiDenetle(fiyatlar: Kart['fiyatlar'], hata: (m: string) => Error) {
+  for (let i = 0; i < fiyatlar.length; i++) {
+    for (let j = i + 1; j < fiyatlar.length; j++) {
+      const a = fiyatlar[i]; const b = fiyatlar[j];
+      if (a.tur !== b.tur || (a.fiyatGrubuId ?? '') !== (b.fiyatGrubuId ?? '') || a.birim !== b.birim || a.minMiktar !== b.minMiktar) continue;
+      if (!a.fiyatGrubuId && a.liste !== b.liste) continue;
+      const cakisir = (a.baslangic ?? '0000') <= (b.bitis ?? '9999') && (b.baslangic ?? '0000') <= (a.bitis ?? '9999');
+      if (cakisir && (a.baslangic ?? '') === (b.baslangic ?? '')) {
+        throw hata(`${a.fiyatGrubuId ? 'Aynı fiyat grubunda' : `${a.liste} listesinde`} ${a.birim} birimi ve ${a.minMiktar} asgari miktar için aynı tarihten başlayan iki fiyat var.`);
+      }
+    }
+  }
 }
 
 function tutarlilikDenetle(k: Kart) {
@@ -209,6 +266,7 @@ function tutarlilikDenetle(k: Kart) {
     if (!birimSet.has(f.birim)) throw hata(`${f.liste} fiyatının birimi (${f.birim}) kartta tanımlı değil.`);
     if (f.baslangic && f.bitis && f.bitis < f.baslangic) throw hata(`${f.liste} fiyatında bitiş tarihi başlangıçtan önce.`);
   }
+  fiyatCakismasiDenetle(k.fiyatlar, hata);
   if (new Set(k.depolar.map((d) => d.depoId)).size !== k.depolar.length) throw hata('Bir depo birden fazla kez girilmiş.');
   for (const d of k.depolar) {
     if (d.azami !== undefined && d.azami < d.asgari) throw hata('Depo azami stoğu asgari stoktan küçük olamaz.');
@@ -314,6 +372,19 @@ async function firmaKisminiYaz(tx: TxSql, yetki: Yetki, firmaId: string, id: str
       throw new IsHatasi(403, 'yasak', 'Ağ geneline tavsiye fiyatı yalnızca merkez yayınlayabilir.');
     }
   }
+  fiyatCakismasiDenetle(k.fiyatlar, (m) => new IsHatasi(400, 'gecersiz_girdi', m));
+  const grupIdler = [...new Set(k.fiyatlar.flatMap((f) => (f.fiyatGrubuId ? [f.fiyatGrubuId] : [])))];
+  const gruplar = new Map<string, { ad: string; tur: string }>();
+  if (grupIdler.length) {
+    const g = await tx<{ id: string; ad: string; tur: string }[]>`SELECT id, ad, tur FROM erp.fiyat_grubu WHERE id = ANY(${grupIdler}::uuid[]) AND firma_id = ${firmaId}`;
+    if (g.length !== grupIdler.length) throw bulunamadi('Fiyat grubu');
+    g.forEach((x) => gruplar.set(x.id, x));
+    for (const f of k.fiyatlar) {
+      const gr = f.fiyatGrubuId ? gruplar.get(f.fiyatGrubuId)! : undefined;
+      if (gr && gr.tur !== f.tur) throw new IsHatasi(400, 'gecersiz_girdi', `${gr.ad} ${gr.tur === 'satis' ? 'satış' : 'alış'} fiyat grubudur; ${f.tur === 'satis' ? 'satış' : 'alış'} fiyatında kullanılamaz.`);
+      if (gr && f.ortak) throw new IsHatasi(400, 'gecersiz_girdi', 'Fiyat grubuna bağlı fiyat ağa tavsiye edilemez; grup yalnızca bu firmada geçerlidir.');
+    }
+  }
   if (k.depolar.length) {
     const ids = k.depolar.map((d) => d.depoId);
     const [{ n }] = await tx`SELECT count(*)::int AS n FROM erp.depo WHERE id = ANY(${ids}::uuid[]) AND firma_id = ${firmaId}`;
@@ -334,10 +405,21 @@ async function firmaKisminiYaz(tx: TxSql, yetki: Yetki, firmaId: string, id: str
   await tx`DELETE FROM erp.urun_fiyat WHERE urun_id = ${id} AND firma_id = ${firmaId}`;
   if (k.fiyatlar.length) {
     await tx`INSERT INTO erp.urun_fiyat ${tx(k.fiyatlar.map((f) => ({
-      ag_id: yetki.agId, firma_id: firmaId, urun_id: id, ortak: f.ortak, tur: f.tur, liste: f.liste, birim: f.birim,
+      ag_id: yetki.agId, firma_id: firmaId, urun_id: id, ortak: f.ortak, tur: f.tur,
+      liste: f.fiyatGrubuId ? gruplar.get(f.fiyatGrubuId)!.ad : f.liste, fiyat_grubu_id: f.fiyatGrubuId, min_miktar: f.minMiktar, birim: f.birim,
       fiyat: f.fiyat, para_birimi: f.paraBirimi, kdv_dahil: f.kdvDahil, baslangic: f.baslangic ?? null, bitis: f.bitis ?? null,
     })))}`;
   }
+  const a = k.fiyatAyar;
+  await tx`
+    INSERT INTO erp.urun_fiyat_ayar (firma_id, urun_id, satis_fiyati, satis_doviz, satis_kdv_dahil, satis_iskonto,
+                                     alis_fiyati, alis_doviz, alis_kdv_dahil, alis_iskonto, hedef_karlilik)
+    VALUES (${firmaId}, ${id}, ${a.satisFiyati ?? null}, ${a.satisDoviz}, ${a.satisKdvDahil}, ${a.satisIskonto},
+            ${a.alisFiyati ?? null}, ${a.alisDoviz}, ${a.alisKdvDahil}, ${a.alisIskonto}, ${a.hedefKarlilik ?? null})
+    ON CONFLICT (urun_id, firma_id) DO UPDATE SET satis_fiyati = excluded.satis_fiyati, satis_doviz = excluded.satis_doviz,
+      satis_kdv_dahil = excluded.satis_kdv_dahil, satis_iskonto = excluded.satis_iskonto, alis_fiyati = excluded.alis_fiyati,
+      alis_doviz = excluded.alis_doviz, alis_kdv_dahil = excluded.alis_kdv_dahil, alis_iskonto = excluded.alis_iskonto,
+      hedef_karlilik = excluded.hedef_karlilik`;
   await tx`DELETE FROM erp.urun_depo WHERE urun_id = ${id} AND firma_id = ${firmaId}`;
   if (k.depolar.length) {
     await tx`INSERT INTO erp.urun_depo ${tx(k.depolar.map((d) => ({

@@ -14,7 +14,8 @@ export function DurumEtiketi({ durum }: { durum: SiparisDurumu }) {
   return <span className={`etiket durum ${DURUM_SINIFI[durum]}`}>{SIPARIS_DURUMLARI[durum]}</span>;
 }
 
-interface FormSatiri { urunId: string; miktar: string; birimFiyat: string; iskontoOrani: string }
+/** elle: kullanıcı fiyatı kendisi yazdı (otomatik fiyat üzerine yazılmaz). kaynak: fiyatın nereden geldiği. */
+interface FormSatiri { urunId: string; miktar: string; birimFiyat: string; iskontoOrani: string; elle?: boolean; kaynak?: string }
 const bosSatir = (): FormSatiri => ({ urunId: '', miktar: '1', birimFiyat: '', iskontoOrani: '0' });
 
 export function Siparisler() {
@@ -100,6 +101,26 @@ function YeniSiparis({ tur, acik, kapat, olustu }: { tur: SiparisTuru; acik: boo
   const t = siparisToplamlari(hesap);
   const guncelle = (i: number, d: Partial<FormSatiri>) => setSatirlar((x) => x.map((s, j) => (j === i ? { ...s, ...d } : s)));
 
+  // Carinin fiyat grubuna göre fiyatı getirir; elle yazılmış fiyata dokunmaz.
+  const fiyatGetir = (i: number, satir: FormSatiri, cari = cariId) => {
+    if (!satir.urunId || satir.elle) return;
+    const miktarN = say(satir.miktar) || 1;
+    api.fiyat(firmaId, { urunId: satir.urunId, cariId: cari || undefined, tur: tur === 'satis' ? 'satis' : 'alis', miktar: miktarN }).then((f) => {
+      setSatirlar((x) => x.map((s, j) => {
+        if (j !== i || s.urunId !== satir.urunId || s.miktar !== satir.miktar || s.elle) return s;
+        if (f.birimFiyat == null) return { ...s, kaynak: 'Fiyat tanımlı değil' };
+        if (f.paraBirimi && f.paraBirimi !== 'TRY') return { ...s, kaynak: `Fiyat ${f.fiyat} ${f.paraBirimi}; TL fiyatı yazın` };
+        const kaynak = f.kaynak === 'grup' ? `${f.grupAdi} fiyatı` : f.kaynak === 'genel' ? 'Genel fiyat' : 'Kart fiyatı';
+        return { ...s, birimFiyat: String(f.birimFiyat).replace('.', ','), iskontoOrani: String(f.iskontoOrani ?? 0).replace('.', ','),
+          kaynak: f.minMiktar && f.minMiktar > 1 ? `${kaynak} · ${f.minMiktar}+ kademe` : kaynak };
+      }));
+    }).catch(() => { /* fiyat bulunamazsa kullanıcı yazar */ });
+  };
+  const cariSec = (id: string) => {
+    setCariId(id);
+    satirlar.forEach((s, i) => fiyatGetir(i, s, id));
+  };
+
   return (
     <Pencere genis baslik={`Yeni ${TUR_ADI[tur].toLocaleLowerCase('tr')} siparişi`} acik={acik} kaydetYazi="Taslak olarak kaydet"
       kapat={() => { kapat(); setSatirlar([bosSatir()]); setCariId(''); setDepoId(''); setTeslimTarihi(''); setAciklama(''); }}
@@ -112,7 +133,7 @@ function YeniSiparis({ tur, acik, kapat, olustu }: { tur: SiparisTuru; acik: boo
       }}>
       <div className="izgara">
         <label>{tur === 'satis' ? 'Müşteri' : 'Tedarikçi'}
-          <select id="sp-cari" required value={cariId} onChange={(e) => setCariId(e.target.value)}>
+          <select id="sp-cari" required value={cariId} onChange={(e) => cariSec(e.target.value)}>
             <option value="">Seçin</option>
             {uygunCariler.map((c) => <option key={c.id} value={c.id}>{c.unvan}</option>)}
           </select>
@@ -130,14 +151,17 @@ function YeniSiparis({ tur, acik, kapat, olustu }: { tur: SiparisTuru; acik: boo
           const u = urunler.find((x) => x.id === s.urunId);
           return (
             <div key={i} className="ss-satir">
-              <select aria-label="Ürün" id={`sp-urun-${i}`} required={i === 0} value={s.urunId} onChange={(e) => guncelle(i, { urunId: e.target.value })}>
+              <select aria-label="Ürün" id={`sp-urun-${i}`} required={i === 0} value={s.urunId} onChange={(e) => {
+                const y = { ...s, urunId: e.target.value, elle: false, birimFiyat: '', kaynak: undefined };
+                guncelle(i, y); fiyatGetir(i, y);
+              }}>
                 <option value="">Ürün seçin</option>
                 {urunler.map((x) => <option key={x.id} value={x.id}>{x.kod} · {x.ad}</option>)}
               </select>
-              <input aria-label="Miktar" id={`sp-miktar-${i}`} inputMode="decimal" value={s.miktar} onChange={(e) => guncelle(i, { miktar: e.target.value })} />
-              <input aria-label="Birim fiyat" id={`sp-fiyat-${i}`} inputMode="decimal" placeholder="0,00" required={!!s.urunId} value={s.birimFiyat} onChange={(e) => guncelle(i, { birimFiyat: e.target.value })} />
+              <input aria-label="Miktar" id={`sp-miktar-${i}`} inputMode="decimal" value={s.miktar} onChange={(e) => { const y = { ...s, miktar: e.target.value }; guncelle(i, y); fiyatGetir(i, y); }} />
+              <input aria-label="Birim fiyat" id={`sp-fiyat-${i}`} inputMode="decimal" placeholder="0,00" required={!!s.urunId} value={s.birimFiyat} onChange={(e) => guncelle(i, { birimFiyat: e.target.value, elle: true, kaynak: e.target.value ? 'Elle girildi' : undefined })} />
               <input aria-label="İskonto yüzdesi" id={`sp-isk-${i}`} inputMode="decimal" value={s.iskontoOrani} onChange={(e) => guncelle(i, { iskontoOrani: e.target.value })} />
-              <span className="ss-tutar">{u ? tl(satirTutari({ miktar: say(s.miktar), birimFiyat: say(s.birimFiyat), iskontoOrani: say(s.iskontoOrani), kdvOrani: 0 })) : ''}{u && <small>{u.birim} · KDV %{u.kdvOrani}</small>}</span>
+              <span className="ss-tutar">{u ? tl(satirTutari({ miktar: say(s.miktar), birimFiyat: say(s.birimFiyat), iskontoOrani: say(s.iskontoOrani), kdvOrani: 0 })) : ''}{u && <small>{u.birim} · KDV %{u.kdvOrani}</small>}{s.kaynak && <small className="fiyat-kaynak">{s.kaynak}</small>}</span>
               <button type="button" className="sade" aria-label="Satırı sil" disabled={satirlar.length === 1} onClick={() => setSatirlar((x) => x.filter((_, j) => j !== i))}><Ikon ad="kapat" boyut={18} /></button>
             </div>
           );

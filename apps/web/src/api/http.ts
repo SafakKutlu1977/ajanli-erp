@@ -95,5 +95,10 @@ export function httpApi(taban = ''): Api {
     irsaliyeXml: (f, id) => metin(`/firmalar/${f}/sevkiyatlar/${id}/xml`),
     irsaliyeGonder: (f, id) => istek('POST', `/firmalar/${f}/sevkiyatlar/${id}/gonder`),
     irsaliyeDurum: (f, id) => istek('POST', `/firmalar/${f}/sevkiyatlar/${id}/durum`),
+    fiyatGruplari: (f) => istek('GET', `/firmalar/${f}/fiyat-gruplari`),
+    fiyatGrubuKaydet: (f, g, id) => istek(id ? 'PUT' : 'POST', `/firmalar/${f}/fiyat-gruplari${id ? `/${id}` : ''}`, g),
+    fiyatGrubuCarileri: (f, id, cariIdler) => istek('PUT', `/firmalar/${f}/fiyat-gruplari/${id}/cariler`, { cariIdler }),
+    cariFiyatGrubuKaydet: (f, id, g) => istek('PUT', `/firmalar/${f}/cariler/${id}/fiyat-gruplari`, g),
+    fiyat: (f, s) => istek('GET', `/firmalar/${f}/fiyat${q({ ...s, miktar: s.miktar?.toString() })}`),
   };
 }

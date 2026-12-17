@@ -80,6 +80,18 @@ export async function ornekVeriYukle(sql: Sql, parola: string): Promise<OrnekVer
       VALUES (${merkez.id}, 'F-001', 'musteri', 'Kadıköy Burger Ltd. Şti.', '2222222222', 'Kadıköy', 250000, 'İstanbul', 'Kadıköy',
               'Moda Cad. No:10', true, 'urn:mail:defaultpk@kadikoyburger.example') RETURNING id`;
     await tx`UPDATE erp.cari SET eirsaliye_etiket = 'urn:mail:irsaliyepk@kadikoyburger.example' WHERE id = ${kdkCari.id}`;
+    // Fiyat grupları: franchise bayilerine özel fiyat, miktar kademesi; varsayılan kart fiyatı
+    const [bayi] = await tx`INSERT INTO erp.fiyat_grubu (firma_id, kod, ad, tur, aciklama)
+      VALUES (${merkez.id}, 'BAYI', 'Franchise bayi', 'satis', 'Ağdaki franchise şubeleri') RETURNING id`;
+    await tx`INSERT INTO erp.fiyat_grubu (firma_id, kod, ad, tur) VALUES (${merkez.id}, 'TOPTAN', 'Toptan', 'satis'), (${merkez.id}, 'ANLASMALI', 'Anlaşmalı tedarik', 'alis')`;
+    await tx`UPDATE erp.cari SET satis_fiyat_grubu_id = ${bayi.id} WHERE id = ${kdkCari.id}`;
+    await tx`INSERT INTO erp.urun_fiyat (ag_id, firma_id, urun_id, tur, liste, fiyat_grubu_id, birim, min_miktar, fiyat) VALUES
+      (${ag.id}, ${merkez.id}, ${u['HAM-001']}, 'satis', 'Genel', NULL, 'ADET', 1, 26),
+      (${ag.id}, ${merkez.id}, ${u['HAM-001']}, 'satis', 'Franchise bayi', ${bayi.id}, 'ADET', 1, 24),
+      (${ag.id}, ${merkez.id}, ${u['HAM-001']}, 'satis', 'Franchise bayi', ${bayi.id}, 'ADET', 500, 23)`;
+    await tx`INSERT INTO erp.urun_fiyat_ayar (firma_id, urun_id, satis_fiyati, satis_iskonto, alis_fiyati, hedef_karlilik) VALUES
+      (${merkez.id}, ${u['HAM-001']}, 27, 0, 18.5, 30),
+      (${merkez.id}, ${u['HAM-002']}, 8.4, 2.5, 6.2, 25)`;
     await tx`INSERT INTO erp.cari_hareket (firma_id, cari_id, belge_turu, belge_no, aciklama, borc) VALUES
       (${merkez.id}, ${kdkCari.id}, 'fatura', 'MRK2026000045', 'Haftalık ikmal', 18250.00)`;
     await tx`INSERT INTO erp.cari (firma_id, kod, tur, unvan, telefon)

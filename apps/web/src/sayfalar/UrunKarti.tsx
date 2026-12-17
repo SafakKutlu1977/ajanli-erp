@@ -9,6 +9,7 @@ import { HAREKET_ADLARI } from './Stok';
 import { BarkodDurumu, Grup, Liste, SayiKutusu } from '../bilesenler/kartAraclari';
 import { BoyutluMalzeme, Dokumanlar, Eticaret, KarmaKoli, useResimler } from './UrunKartiEk';
 import { olayYay } from '../bilesenler/olaylar';
+import { FiyatBilgileri } from './FiyatBilgileri';
 
 const KOPYA = 'erp.urun.kopya';
 const SEKME_SIRASI = ['genel', 'birimler', 'fiyatlar', 'depolar', 'boyutlar', 'karma', 'eticaret', 'tedarikciler', 'alternatifler', 'pos', 'aciklama', 'dokumanlar', 'hareketler'] as const;
@@ -146,7 +147,7 @@ export function UrunKartiSayfasi({ id }: { id: string }) {
   const SEKMELER: { ad: Sekme; baslik: string; ikon: IkonAdi; sayi?: number }[] = [
     { ad: 'genel', baslik: 'Genel', ikon: 'ayarlar' },
     { ad: 'birimler', baslik: 'Birimler ve barkodlar', ikon: 'barkod', sayi: g.birimler.length + g.barkodlar.length },
-    { ad: 'fiyatlar', baslik: 'Fiyatlar', ikon: 'para', sayi: g.fiyatlar.length },
+    { ad: 'fiyatlar', baslik: 'Fiyat bilgileri', ikon: 'para', sayi: g.fiyatlar.length },
     { ad: 'depolar', baslik: 'Depolar', ikon: 'depolar', sayi: g.depolar.length },
     { ad: 'boyutlar', baslik: 'Boyutlu malzeme', ikon: 'etiket', sayi: g.varyantlar.length },
     { ad: 'karma', baslik: 'Karma koli / reçete', ikon: 'kopyala', sayi: g.bilesenler.length },
@@ -325,26 +326,9 @@ export function UrunKartiSayfasi({ id }: { id: string }) {
             )}
 
             {sekme === 'fiyatlar' && (
-              <div className="gruplar tek">
-                <Grup baslik="Firmanızın fiyatları" ikon="para" aciklama="Aynı liste için tarih aralığı vererek kampanya ya da dönem fiyatı tanımlayabilirsiniz.">
-                  <Liste bos="Fiyat tanımlı değil." satirlar={g.fiyatlar} kilitli={firmaKilitli}
-                    ekle={() => set('fiyatlar', [...g.fiyatlar, { tur: 'satis', liste: 'Genel', birim: g.birim, fiyat: 0, paraBirimi: 'TRY', kdvDahil: false }])}
-                    sil={(i) => set('fiyatlar', g.fiyatlar.filter((_, j) => j !== i))}
-                    ciz={(f, i) => <FiyatSatiri f={f} birimler={kartBirimleri} kilitli={firmaKilitli} merkez={merkezFirma}
-                      degistir={(y) => set('fiyatlar', g.fiyatlar.map((x, j) => (j === i ? y : x)))} />} />
-                </Grup>
-                {!!kart?.tavsiyeFiyatlar.length && (
-                  <Grup baslik="Merkezin tavsiye fiyatları" ikon="firma">
-                    <div className="scroll"><table>
-                      <thead><tr><th>Tür</th><th>Liste</th><th>Birim</th><th className="s">Fiyat</th><th>Geçerlilik</th></tr></thead>
-                      <tbody>{kart.tavsiyeFiyatlar.map((f, i) => (
-                        <tr key={i}><td>{f.tur === 'satis' ? 'Satış' : 'Alış'}</td><td>{f.liste}</td><td>{f.birim}</td>
-                          <td className="s">{fiyatYazi(f)}</td><td className="kod">{gecerlilik(f)}</td></tr>
-                      ))}</tbody>
-                    </table></div>
-                  </Grup>
-                )}
-              </div>
+              <FiyatBilgileri fiyatlar={g.fiyatlar} ayar={g.fiyatAyar} kart={kart} birimler={kartBirimleri} anaBirim={g.birim}
+                kdvOrani={g.kdvOrani} alisKdv={g.alisKdv} kilitli={firmaKilitli} merkez={merkezFirma}
+                fiyatlarDegisti={(f) => set('fiyatlar', f)} ayarDegisti={(x) => set('fiyatAyar', x)} />
             )}
 
             {sekme === 'depolar' && (
@@ -475,35 +459,6 @@ export function UrunKartiSayfasi({ id }: { id: string }) {
 }
 
 
-
-const fiyatYazi = (f: UrunFiyat) =>
-  `${f.paraBirimi === 'TRY' ? tl(f.fiyat) : `${f.fiyat.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ${f.paraBirimi}`}${f.kdvDahil ? ' (KDV dahil)' : ''}`;
-const gecerlilik = (f: UrunFiyat) =>
-  f.baslangic || f.bitis ? `${f.baslangic ? tarih(f.baslangic) : '…'} – ${f.bitis ? tarih(f.bitis) : '…'}` : 'Süresiz';
-
-function FiyatSatiri({ f, birimler, kilitli, merkez, degistir }: { f: UrunFiyat; birimler: Birim[]; kilitli: boolean; merkez: boolean; degistir: (f: UrunFiyat) => void }) {
-  const yaz = (y: Partial<UrunFiyat>) => degistir({ ...f, ...y });
-  return (
-    <div className="satir-alanlar fiyat">
-      <label>Tür
-        <select value={f.tur} disabled={kilitli} onChange={(e) => yaz({ tur: e.target.value as UrunFiyat['tur'] })}>
-          <option value="satis">Satış</option><option value="alis">Alış</option>
-        </select>
-      </label>
-      <label>Liste<input value={f.liste} disabled={kilitli} maxLength={50} list="dl-liste" onChange={(e) => yaz({ liste: e.target.value })} /></label>
-      <label>Birim<select value={f.birim} disabled={kilitli} onChange={(e) => yaz({ birim: e.target.value as Birim })}>{birimler.map((b) => <option key={b}>{b}</option>)}</select></label>
-      <label>Fiyat<SayiKutusu deger={f.fiyat} disabled={kilitli} degistir={(n) => yaz({ fiyat: n ?? 0 })} /></label>
-      <label>Para birimi<select value={f.paraBirimi} disabled={kilitli} onChange={(e) => yaz({ paraBirimi: e.target.value as UrunFiyat['paraBirimi'] })}><option>TRY</option><option>USD</option><option>EUR</option></select></label>
-      <label>Başlangıç<input type="date" value={f.baslangic ?? ''} disabled={kilitli} onChange={(e) => yaz({ baslangic: e.target.value || null })} /></label>
-      <label>Bitiş<input type="date" value={f.bitis ?? ''} disabled={kilitli} onChange={(e) => yaz({ bitis: e.target.value || null })} /></label>
-      <div className="kutular">
-        <label className="kutu"><input type="checkbox" checked={f.kdvDahil} disabled={kilitli} onChange={(e) => yaz({ kdvDahil: e.target.checked })} /> KDV dahil</label>
-        {merkez && <label className="kutu" title="Franchise firmalar bu fiyatı tavsiye olarak görür"><input type="checkbox" checked={!!f.ortak} disabled={kilitli} onChange={(e) => yaz({ ortak: e.target.checked })} /> Ağa tavsiye et</label>}
-      </div>
-      <datalist id="dl-liste"><option value="Genel" /><option value="Restoran" /><option value="Paket servis" /><option value="Franchise" /><option value="Toptan" /></datalist>
-    </div>
-  );
-}
 
 function OzelAlanlar({ deger, kilitli, degistir }: { deger: Record<string, string>; kilitli: boolean; degistir: (o: Record<string, string>) => void }) {
   // Sıra ve yarım girilmiş satırlar için yerel liste tutulur.

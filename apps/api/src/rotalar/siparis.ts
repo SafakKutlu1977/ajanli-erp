@@ -6,6 +6,7 @@ import { IsHatasi, bulunamadi } from '../hata.js';
 import { firmaIzniGerekli, izinVarMi, type Yetki } from '../yetki.js';
 import { degisiklikKaydet } from '../kayit.js';
 import { depoKontrol, hareketYaz } from './stok.js';
+import { fiyatBul } from './fiyat.js';
 
 const firmaParam = z.object({ firmaId: z.string().uuid() });
 const siparisParam = firmaParam.extend({ id: z.string().uuid() });
@@ -21,8 +22,9 @@ const siparisGirdisi = z.object({
   satirlar: z.array(z.object({
     urunId: z.string().uuid(),
     miktar: z.coerce.number().positive(),
-    birimFiyat: z.coerce.number().nonnegative(),
-    iskontoOrani: z.coerce.number().min(0).max(100).default(0),
+    /** Boş bırakılırsa carinin fiyat grubundan, yoksa kartın fiyatından gelir. */
+    birimFiyat: z.preprocess((v) => (v === '' || v === null ? undefined : v), z.coerce.number().nonnegative().optional()),
+    iskontoOrani: z.preprocess((v) => (v === '' || v === null ? undefined : v), z.coerce.number().min(0).max(100).optional()),
     kdvOrani: z.coerce.number().pipe(z.union([z.literal(0), z.literal(1), z.literal(10), z.literal(20)])).optional(),
   })).min(1, 'En az bir satır girilmeli').max(200),
 });
@@ -103,7 +105,20 @@ export async function siparisRotalari(app: FastifyInstance): Promise<void> {
       const urunler = await tx<{ id: string; kdv_orani: number }[]>`
         SELECT id, ${g.tur === 'satis' ? tx`kdv_orani` : tx`alis_kdv AS kdv_orani`} FROM erp.urun WHERE id = ANY(${urunIdler}::uuid[]) AND aktif AND (firma_id = ${firmaId} OR ortak)`;
       if (urunler.length !== urunIdler.length) throw bulunamadi('Ürün');
-      const satirlar = g.satirlar.map((s) => ({ ...s, kdvOrani: s.kdvOrani ?? urunler.find((u) => u.id === s.urunId)!.kdv_orani }));
+      const tarihG = g.tarih ?? new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' });
+      const satirlar = [];
+      for (const s of g.satirlar) {
+        let birimFiyat = s.birimFiyat;
+        let iskontoOrani = s.iskontoOrani;
+        if (birimFiyat === undefined) {
+          const { sonuc } = await fiyatBul(tx, firmaId, { urunId: s.urunId, cariId: g.cariId, tur: g.tur === 'satis' ? 'satis' : 'alis', miktar: s.miktar, tarih: tarihG });
+          if (!sonuc) throw new IsHatasi(400, 'gecersiz_girdi', 'Fiyatı tanımlı olmayan ürün için birim fiyat girin.');
+          if (sonuc.paraBirimi !== 'TRY') throw new IsHatasi(400, 'gecersiz_girdi', `Ürünün fiyatı ${sonuc.paraBirimi} cinsinden; TL birim fiyatını elle girin.`);
+          birimFiyat = sonuc.birimFiyat;
+          iskontoOrani ??= sonuc.iskontoOrani;
+        }
+        satirlar.push({ ...s, birimFiyat: birimFiyat as number, iskontoOrani: iskontoOrani ?? 0, kdvOrani: s.kdvOrani ?? urunler.find((u) => u.id === s.urunId)!.kdv_orani });
+      }
       const t = siparisToplamlari(satirlar);
 
       // Belge numarası firma ve tür başına sıralıdır.

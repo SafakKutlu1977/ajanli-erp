@@ -4,3 +4,4 @@ export * from './siparis.js';
 export * from './ubl.js';
 export * from './barkod.js';
 export * from './irsaliye.js';
+export * from './fiyat.js';

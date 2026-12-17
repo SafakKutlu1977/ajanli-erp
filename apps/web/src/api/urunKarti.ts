@@ -1,4 +1,9 @@
-import type { Birim, HesapTuru, UrunKartGirdisi, UrunKarti } from './tipler';
+import type { Birim, FiyatAyar, HesapTuru, UrunKartGirdisi, UrunKarti } from './tipler';
+
+export const bosFiyatAyar = (): FiyatAyar => ({
+  satisFiyati: null, satisDoviz: 'TRY', satisKdvDahil: false, satisIskonto: 0,
+  alisFiyati: null, alisDoviz: 'TRY', alisKdvDahil: false, alisIskonto: 0, hedefKarlilik: null,
+});
 
 export const BIRIMLER: Birim[] = ['ADET', 'KG', 'GR', 'LT', 'ML', 'PAKET', 'KOLI', 'PORSIYON'];
 export const KDV_ORANLARI = [0, 1, 10, 20];
@@ -18,14 +23,15 @@ export const bosKart = (ortak = false): UrunKartGirdisi => ({
   posKodu: '', posaGitsin: false, teraziUrunu: false, teraziCarpani: 1,
   aciklama: '', ekAciklama: '', ozelAlanlar: {}, aktif: true, ortak,
   birimler: [], barkodlar: [], fiyatlar: [], depolar: [], tedarikciler: [], alternatifler: [],
-  boyutlar: [], varyantlar: [], bilesenler: [], eticaret: {},
+  boyutlar: [], varyantlar: [], bilesenler: [], eticaret: {}, fiyatAyar: bosFiyatAyar(),
 });
 
 /** Sunucudan gelen kartı düzenlenebilir girdiye çevirir. */
 export function kartGirdisi(k: UrunKarti): UrunKartGirdisi {
-  const { id: _i, sahipFirmaId: _s, duzenlenebilir: _d, tavsiyeFiyatlar: _t, dokumanlar: _k, depolar, tedarikciler, alternatifler, bilesenler, ...geri } = k;
+  const { id: _i, sahipFirmaId: _s, duzenlenebilir: _d, tavsiyeFiyatlar: _t, dokumanlar: _k, maliyet: _m, depolar, tedarikciler, alternatifler, bilesenler, ...geri } = k;
   return {
     ...geri,
+    fiyatAyar: geri.fiyatAyar ?? bosFiyatAyar(),
     depolar: depolar.filter((d) => d.ayarli).map((d) => ({ depoId: d.depoId, asgari: d.asgari, azami: d.azami, raf: d.raf })),
     tedarikciler: tedarikciler.map(({ cariAdi: _c, ...t }) => t),
     alternatifler: alternatifler.map((a) => a.id),
