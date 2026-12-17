@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { hedefSatisFiyati, karOrani } from '@erp/ortak';
 import { useBaglam } from '../baglam';
 import { Ikon } from '../bilesenler/Ikon';
-import { tarih, tl, useVeri } from '../bilesenler/ortak';
+import { Pencere, tarih, tl, useVeri } from '../bilesenler/ortak';
 import { Grup, SayiKutusu } from '../bilesenler/kartAraclari';
 import { bosFiyatAyar } from '../api/urunKarti';
 import type { Birim, FiyatAyar, ParaBirimi, UrunFiyat, UrunKarti } from '../api/tipler';
@@ -23,9 +23,14 @@ export function FiyatBilgileri(p: {
   kdvOrani: number; alisKdv: number; kilitli: boolean; merkez: boolean;
   fiyatlarDegisti: (f: UrunFiyat[]) => void; ayarDegisti: (a: FiyatAyar) => void;
 }) {
-  const { api, firmaId, git } = useBaglam();
+  const { api, firmaId, git, izin } = useBaglam();
   const [alt, setAlt] = useState<AltSekme>('satis');
-  const gruplar = useVeri(() => api.fiyatGruplari(firmaId), [firmaId]);
+  const [grupYenile, setGrupYenile] = useState(0);
+  const gruplar = useVeri(() => api.fiyatGruplari(firmaId), [firmaId, grupYenile]);
+  /** Yeni grup penceresi: hangi satıra (ya da yeni satıra: -1) bağlanacağı. */
+  const [yeniGrup, setYeniGrup] = useState<number>();
+  const [grupAd, setGrupAd] = useState('');
+  const [grupKod, setGrupKod] = useState('');
   const a = p.ayar ?? bosFiyatAyar();
   const yazA = (y: Partial<FiyatAyar>) => p.ayarDegisti({ ...a, ...y });
 
@@ -43,6 +48,20 @@ export function FiyatBilgileri(p: {
     tur, liste: 'Genel', fiyatGrubuId: null, birim: p.anaBirim, minMiktar: 1, fiyat: 0, paraBirimi: 'TRY', kdvDahil: false,
   }]);
   const sayi = (t: 'satis' | 'alis') => p.fiyatlar.filter((f) => f.tur === t).length;
+  const grupEkle = () => {
+    const g = turGruplari.find((x) => x.aktif && !satirlar.some(({ f }) => f.fiyatGrubuId === x.id));
+    if (!g) { setGrupAd(''); setGrupKod(''); setYeniGrup(-1); return; }
+    p.fiyatlarDegisti([...p.fiyatlar, { tur, liste: g.ad, fiyatGrubuId: g.id, birim: p.anaBirim, minMiktar: 1, fiyat: tur === 'satis' ? a.satisFiyati ?? 0 : a.alisFiyati ?? 0, paraBirimi: 'TRY', kdvDahil: tur === 'satis' ? a.satisKdvDahil : a.alisKdvDahil, ortak: false }]);
+  };
+  // Normal (kart) fiyatına göre fark: yalnız TL ve aynı KDV durumundaki temel fiyat için.
+  const normal = tur === 'satis' ? (a.satisDoviz === 'TRY' ? a.satisFiyati : null) : (a.alisDoviz === 'TRY' ? a.alisFiyati : null);
+  const normalKdv = tur === 'satis' ? a.satisKdvDahil : a.alisKdvDahil;
+  const fark = (f: UrunFiyat) => {
+    if (!f.fiyatGrubuId || normal == null || !normal || f.paraBirimi !== 'TRY') return null;
+    const kdv = tur === 'satis' ? p.kdvOrani : p.alisKdv;
+    const net = netFiyat(f.fiyat, f.kdvDahil, kdv); const nNet = netFiyat(normal, normalKdv, kdv);
+    return Math.round((net / nNet - 1) * 1000) / 10;
+  };
 
   return (
     <div className="gruplar tek">
@@ -89,13 +108,14 @@ export function FiyatBilgileri(p: {
         {alt !== 'maliyet' && (
           <>
             <p className="ipucu">
-              Fiyat grubu boş bırakılan satır <b>genel</b> fiyattır. Miktar kademeli fiyat içindir: ör. 500 ve üstü alana ayrı fiyat.
+              Fiyat grubu “Genel” olan satır tüm cariler içindir. Miktar kademeli fiyat içindir: ör. 500 ve üstü alana ayrı fiyat.
               Cariye uygulanan gruptaki fiyat, genel fiyattan önce gelir.
             </p>
             {satirlar.length === 0 ? <p className="bos">{tur === 'satis' ? 'Satış' : 'Alış'} fiyatı tanımlı değil. Üstteki varsayılan fiyat kullanılır.</p> : (
               <div className="scroll"><table className="fiyat-tablo">
                 <thead><tr>
                   <th>Fiyat grubu</th><th>Birim</th><th className="s">Miktar ≥</th><th className="orta" title="Fiyata KDV dahil mi?">KDV dahil</th><th>Döviz</th><th className="s">Fiyat</th>
+                  <th className="s" title="Kartın normal fiyatına göre (KDV hariç karşılaştırılır)">Normale göre</th>
                   <th>Geçerlilik</th>{p.merkez && <th className="orta" title="Franchise firmalar bu fiyatı tavsiye olarak görür">Tavsiye</th>}{!p.kilitli && <th />}
                 </tr></thead>
                 <tbody>{satirlar.map(({ f, i }) => {
@@ -104,12 +124,14 @@ export function FiyatBilgileri(p: {
                     <tr key={i} className={gecmis ? 'soluk' : ''}>
                       <td data-l="Fiyat grubu">
                         <select className="grup" aria-label="Fiyat grubu" value={f.fiyatGrubuId ?? ''} disabled={p.kilitli} onChange={(e) => {
+                          if (e.target.value === '__yeni') { setGrupAd(''); setGrupKod(''); setYeniGrup(i); return; }
                           const g = turGruplari.find((x) => x.id === e.target.value);
                           yazF(i, { fiyatGrubuId: g?.id ?? null, liste: g?.ad ?? 'Genel', ortak: g ? false : f.ortak });
                         }}>
                           <option value="">Genel</option>
                           {turGruplari.map((g) => <option key={g.id} value={g.id} disabled={!g.aktif}>{g.ad}{g.aktif ? '' : ' (pasif)'}</option>)}
                           {f.fiyatGrubuId && !turGruplari.some((g) => g.id === f.fiyatGrubuId) && <option value={f.fiyatGrubuId}>{f.liste}</option>}
+                          {izin('stok.yaz') && <option value="__yeni">+ Yeni fiyat grubu…</option>}
                         </select>
                       </td>
                       <td data-l="Birim"><select className="birim" aria-label="Birim" value={f.birim} disabled={p.kilitli} onChange={(e) => yazF(i, { birim: e.target.value as Birim })}>{p.birimler.map((b) => <option key={b}>{b}</option>)}</select></td>
@@ -117,6 +139,7 @@ export function FiyatBilgileri(p: {
                       <td data-l="KDV dahil" className="orta"><input type="checkbox" aria-label="KDV dahil" checked={f.kdvDahil} disabled={p.kilitli} onChange={(e) => yazF(i, { kdvDahil: e.target.checked })} /></td>
                       <td data-l="Döviz"><select className="doviz" aria-label="Döviz" value={f.paraBirimi} disabled={p.kilitli} onChange={(e) => yazF(i, { paraBirimi: e.target.value as ParaBirimi })}>{DOVIZLER.map((d) => <option key={d}>{d}</option>)}</select></td>
                       <td data-l="Fiyat" className="s"><SayiKutusu aria-label="Fiyat" className="fiyat-kutu" deger={f.fiyat} disabled={p.kilitli} degistir={(n) => yazF(i, { fiyat: n ?? 0 })} /></td>
+                      <td data-l="Normale göre" className="s fark">{(() => { const x = fark(f); return x == null ? '' : <span className={x < 0 ? 'arti' : x > 0 ? 'eksi' : ''}>{x > 0 ? '+' : ''}%{x.toLocaleString('tr-TR')}</span>; })()}</td>
                       <td data-l="Geçerlilik" className="tarihler">
                         <input aria-label="Başlangıç" title="Başlangıç (boşsa hemen)" type="date" value={f.baslangic ?? ''} disabled={p.kilitli} onChange={(e) => yazF(i, { baslangic: e.target.value || null })} />
                         <input aria-label="Bitiş" title="Bitiş (boşsa süresiz)" type="date" value={f.bitis ?? ''} disabled={p.kilitli} onChange={(e) => yazF(i, { bitis: e.target.value || null })} />
@@ -130,10 +153,16 @@ export function FiyatBilgileri(p: {
                 })}</tbody>
               </table></div>
             )}
-            {!p.kilitli && <button type="button" onClick={ekle}><Ikon ad="arti" />{tur === 'satis' ? 'Satış' : 'Alış'} fiyatı ekle</button>}
-            {gruplar.veri && turGruplari.length === 0 && (
-              <p className="not">Henüz {tur === 'satis' ? 'satış' : 'alış'} fiyat grubu yok. <a href="#fiyatgruplari">Fiyat grupları</a> ekranından ekleyebilirsiniz.</p>
+            {!p.kilitli && (
+              <div className="dugme-satiri">
+                <button type="button" className="ana" id="fiyat-grup-ekle" onClick={grupEkle}><Ikon ad="etiket" />Fiyat grubu fiyatı ekle</button>
+                <button type="button" onClick={ekle}><Ikon ad="arti" />Genel {tur === 'satis' ? 'satış' : 'alış'} fiyatı ekle</button>
+              </div>
             )}
+            <p className="not">
+              <b>Nasıl çalışır?</b> Burada bir fiyat grubu seçip (ya da “+ Yeni fiyat grubu…” ile oluşturup) bu stok için farklı fiyatı yazın ve kartı kaydedin.
+              Sonra cari kartında <b>Fiyat grubunu değiştir</b> ile bu grubu seçin: o cari {tur === 'satis' ? 'sipariş ve teklifte bu ürünü' : 'satınalmada bu ürünü'} bu fiyattan alır.
+            </p>
           </>
         )}
 
@@ -158,6 +187,18 @@ export function FiyatBilgileri(p: {
           )
         )}
       </section>
+
+      <Pencere baslik={`Yeni ${tur === 'satis' ? 'satış' : 'alış'} fiyat grubu`} acik={yeniGrup !== undefined} kapat={() => setYeniGrup(undefined)} kaydetYazi="Grubu oluştur" onKaydet={async () => {
+        const g = await api.fiyatGrubuKaydet(firmaId, { kod: grupKod.trim() || grupAd.trim().toLocaleUpperCase('tr').replace(/[^A-Z0-9ÇĞİÖŞÜ]/g, '').slice(0, 10) || 'GRUP', ad: grupAd.trim(), tur, aktif: true });
+        setGrupYenile((x) => x + 1);
+        const satir: UrunFiyat = { tur, liste: g.ad, fiyatGrubuId: g.id, birim: p.anaBirim, minMiktar: 1, fiyat: tur === 'satis' ? a.satisFiyati ?? 0 : a.alisFiyati ?? 0, paraBirimi: 'TRY', kdvDahil: tur === 'satis' ? a.satisKdvDahil : a.alisKdvDahil, ortak: false };
+        if (yeniGrup === -1 || yeniGrup === undefined) p.fiyatlarDegisti([...p.fiyatlar, satir]);
+        else p.fiyatlarDegisti(p.fiyatlar.map((x, j) => (j === yeniGrup ? { ...x, fiyatGrubuId: g.id, liste: g.ad, ortak: false } : x)));
+      }}>
+        <label>Grup adı<input id="yeni-grup-ad" required maxLength={50} autoFocus value={grupAd} placeholder="ör. Bayi, Toptan, Personel" onChange={(e) => setGrupAd(e.target.value)} /></label>
+        <label>Kod<input id="yeni-grup-kod" maxLength={20} value={grupKod} placeholder="Boşsa addan üretilir" onChange={(e) => setGrupKod(e.target.value)} /></label>
+        <p className="ipucu">Grup tüm stoklarda kullanılabilir. Bu stokun grup fiyatını tabloya yazıp kartı kaydedin, sonra grubu cari kartında seçin.</p>
+      </Pencere>
 
       {!!p.kart?.tavsiyeFiyatlar.length && (
         <Grup baslik="Merkezin tavsiye fiyatları" ikon="firma">

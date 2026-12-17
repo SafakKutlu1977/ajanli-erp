@@ -418,7 +418,7 @@ tr.soluk td{opacity:.5}tr.soluk td b{text-decoration:line-through}
 .fiyat-tablo th{font-size:12.5px;white-space:nowrap}
 .fiyat-tablo select,.fiyat-tablo input{min-height:38px;padding:6px 8px;font-size:14px}
 .fiyat-tablo select{padding-right:22px;background-position:right 6px center}
-.fiyat-tablo select.grup{width:126px}
+.fiyat-tablo select.grup{width:170px}
 .fiyat-tablo select.birim{width:90px}
 .fiyat-tablo select.doviz{width:76px}
 .fiyat-tablo input.kisa{width:54px;text-align:right}
@@ -1134,3 +1134,9 @@ tr.satir-uyari td{color:var(--vurgu)}
 .mali-tablo .s{text-align:right!important}
 @media(max-width:640px){ .mali-ozet{grid-template-columns:repeat(2,minmax(0,1fr))} .mali-ozet>div{padding:7px 10px} }
 @media(max-width:900px){ .mali-tablo{table-layout:auto} .mali-tablo th.c-ad,.mali-tablo th.c-bakiye{width:auto} }
+
+/* Stok kartı fiyat grubu ve cariye özel fiyatlar */
+.dugme-satiri{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.fiyat-tablo td.fark{white-space:nowrap;font-size:13px;font-variant-numeric:tabular-nums}
+.fiyat-tablo .arti{color:var(--iyi)}.fiyat-tablo .eksi{color:var(--vurgu)}
+.cari-ozel-fiyat h2{display:flex;align-items:center;gap:8px}

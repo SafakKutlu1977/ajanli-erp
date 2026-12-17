@@ -223,6 +223,8 @@ export function CariDetay({ cariId }: { cariId: string }) {
             { ikon: 'hareket', deger: tl(veri.hareketler.reduce((t, h) => t + h.alacak, 0)), ad: 'toplam alacak' },
             ...(veri.riskLimiti != null ? [{ ikon: 'uyari' as const, deger: tl(veri.riskLimiti), ad: risk ? 'risk limiti aşıldı' : 'risk limiti', uyari: !!risk }] : []),
           ]} />
+          <CariOzelFiyatlar satisGrubu={veri.tur !== 'tedarikci' ? veri.satisFiyatGrubu ?? null : null} alisGrubu={veri.tur !== 'musteri' ? veri.alisFiyatGrubu ?? null : null}
+            yenileme={`${veri.satisFiyatGrubuId}-${veri.alisFiyatGrubuId}`} degistir={izin('cari.yaz') ? grupAc : undefined} />
           <section className="panel">
             <div className="panel-ust"><h2>Hesap hareketleri</h2><button className="sade" onClick={() => git(`cariekstre-${cariId}`)}>Tarih aralıklı ekstre ve yazdırma ›</button></div>
             {veri.hareketler.length === 0 ? <p className="bos">Henüz hareket yok.</p> : (
@@ -272,5 +274,56 @@ export function CariDetay({ cariId }: { cariId: string }) {
         <label>Açıklama<input {...form.alan('aciklama')} /></label>
       </Pencere>
     </>
+  );
+}
+
+/**
+ * Cari kartında carinin fiyat grubundaki özel stok fiyatları: hangi ürünü hangi fiyattan alacağı.
+ * Fiyatlar stok kartının Fiyat bilgileri sekmesinde gruba göre girilir.
+ */
+function CariOzelFiyatlar({ satisGrubu, alisGrubu, yenileme, degistir }: { satisGrubu: string | null; alisGrubu: string | null; yenileme: string; degistir?: () => void }) {
+  const { api, firmaId, git, izin } = useBaglam();
+  const okur = izin('stok.oku');
+  const l = useVeri(async () => {
+    if (!okur) return [];
+    const parca = await Promise.all([
+      satisGrubu ? api.fiyatListesi(firmaId, 'satis').then((x) => x.map((s) => ({ ...s, tur: 'satis' as const, grup: satisGrubu }))) : [],
+      alisGrubu ? api.fiyatListesi(firmaId, 'alis').then((x) => x.map((s) => ({ ...s, tur: 'alis' as const, grup: alisGrubu }))) : [],
+    ]);
+    return parca.flat().flatMap((s) => s.grupFiyatlari.filter((g) => g.grup === s.grup).map((g) => ({ s, g })));
+  }, [firmaId, satisGrubu, alisGrubu, yenileme]);
+  const grupYok = !satisGrubu && !alisGrubu;
+  return (
+    <section className="panel cari-ozel-fiyat">
+      <div className="panel-ust">
+        <h2><Ikon ad="etiket" boyut={18} />Cariye özel fiyatlar</h2>
+        {degistir && <button className="sade" onClick={degistir}>{grupYok ? 'Fiyat grubu seç' : 'Fiyat grubunu değiştir'} ›</button>}
+      </div>
+      {grupYok ? (
+        <p className="bos">Bu cariye fiyat grubu seçilmemiş; stokların normal fiyatı geçerli. Stok kartında bir fiyat grubuna fiyat girip burada o grubu seçerseniz cari o ürünleri grup fiyatından alır.</p>
+      ) : !okur ? <p className="bos">Stok fiyatlarını görme yetkiniz yok.</p> : (
+        <>
+          <Durum hata={l.hata} yukleniyor={!l.veri && !l.hata} />
+          {l.veri && (l.veri.length === 0 ? (
+            <p className="bos"><b>{[satisGrubu, alisGrubu].filter(Boolean).join(', ')}</b> grubunda henüz fiyatı girilmiş stok yok. Stok kartının Fiyat bilgileri sekmesinden bu gruba fiyat girin.</p>
+          ) : (
+            <div className="scroll"><table className="stack veri-izgara sik">
+              <thead><tr><th>Stok</th><th>Grup</th><th>Birim</th><th className="s">Miktar ≥</th><th className="s">Normal fiyat</th><th className="s">Bu cariye</th><th>Geçerlilik</th></tr></thead>
+              <tbody>{l.veri.map(({ s, g }, i) => (
+                <tr key={i} className="tik" title="Stok kartını aç" onClick={() => git(`urun-${s.urunId}`)}>
+                  <td data-l="Stok"><span className="kod">{s.urunKodu}</span> <b>{s.urunAdi}</b></td>
+                  <td data-l="Grup">{g.grup}{s.tur === 'alis' ? ' (alış)' : ''}</td>
+                  <td data-l="Birim">{g.birim}</td>
+                  <td data-l="Miktar ≥" className="s">{g.minMiktar > 1 ? g.minMiktar.toLocaleString('tr-TR') : ''}</td>
+                  <td data-l="Normal fiyat" className="s">{s.fiyat == null ? '—' : s.paraBirimi === 'TRY' ? tl(s.fiyat) : `${s.fiyat} ${s.paraBirimi}`}</td>
+                  <td data-l="Bu cariye" className="s"><b>{g.paraBirimi === 'TRY' ? tl(g.fiyat) : `${g.fiyat} ${g.paraBirimi}`}</b></td>
+                  <td data-l="Geçerlilik" className="kod">{g.baslangic || g.bitis ? `${g.baslangic ? tarih(g.baslangic) : '…'} – ${g.bitis ? tarih(g.bitis) : '…'}` : 'Süresiz'}</td>
+                </tr>
+              ))}</tbody>
+            </table></div>
+          ))}
+        </>
+      )}
+    </section>
   );
 }
