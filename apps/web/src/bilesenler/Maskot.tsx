@@ -106,10 +106,10 @@ export function DawnKarakter({ ifade, kirp, bak, isaret = false, sahne = false }
         {/* kel kafa, parlak alın */}
         <ellipse cx="60" cy="64" rx="31.5" ry="38" fill={`url(#${kimlik}-bas)`} />
         <ellipse cx="49" cy="36" rx="11" ry="6" fill="#fff" opacity=".28" transform="rotate(-18 49 36)" />
-        {/* koyu kahve, kısa ve dolgun sakal; bıyıkla birleşir */}
-        <path d="M30 70c0 20 12 34 30 34s30-14 30-34c-3 8-7 13-12 14-5-5-11-6-18-6s-13 1-18 6c-5-1-9-6-12-14z" fill="#3e2a20" />
-        <path d="M30 70c0 20 12 34 30 34s30-14 30-34c-3 8-7 13-12 14-5-5-11-6-18-6s-13 1-18 6c-5-1-9-6-12-14z" fill={`url(#${kimlik}-sakal)`} opacity=".5" />
-        <path d="M46 85c5-4 10-4 14-2 4-2 9-2 14 2-2 3-6 4-14 2.5-8 1.5-12 .5-14-2.5z" fill="#3e2a20" />
+        {/* top sakal: bıyık ağzın iki yanından inip çenedeki sakalla birleşir; yanaklar tıraşlı */}
+        <path d="M44 86c-1 9 2 15 7 18 3 2 6 2.5 9 2.5s6-.5 9-2.5c5-3 8-9 7-18-2 0-3.5 1.5-4 4-1 5-5 8-12 8s-11-3-12-8c-.5-2.5-2-4-4-4z" fill="#3e2a20" />
+        <path d="M44 86c-1 9 2 15 7 18 3 2 6 2.5 9 2.5s6-.5 9-2.5c5-3 8-9 7-18-2 0-3.5 1.5-4 4-1 5-5 8-12 8s-11-3-12-8c-.5-2.5-2-4-4-4z" fill={`url(#${kimlik}-sakal)`} opacity=".5" />
+        <path d="M45 87.5c3-4.5 9-6 15-3.6 6-2.4 12-.9 15 3.6-4 1.2-9 1-15-.6-6 1.6-11 1.8-15 .6z" fill="#3e2a20" />
         {/* kalın koyu kaşlar */}
         <g fill="#2e211b" className="tan-kas" style={{ transform: `translateY(${kas}px)` }}>
           <path d="M35 52c5-5 12-6 18-3.5l-1.2 3.6c-5-1.4-10-.6-14.5 2.2z" />
