@@ -50,17 +50,22 @@ const dar = () => innerWidth < 700;
 /** Karakterin çizimi. `bak` gözbebeklerinin yönü (-1…1). */
 export function TanHoca({ ifade, kirp, bak }: { ifade: Ifade; kirp: boolean; bak: { x: number; y: number } }) {
   const saskin = ifade === 'saskin';
-  const gozOlcek = saskin ? 1.4 : 1;
-  const gozY = kirp && !saskin ? 0.1 : 1;
-  const px = bak.x * 2.6, py = bak.y * 2;
-  const goz = (cx: number) => (
-    <g transform={`translate(${cx} 63) scale(${gozOlcek} ${gozOlcek * gozY}) translate(${-cx} -63)`} className="tan-goz">
-      <ellipse cx={cx} cy="63" rx="7.2" ry="6.6" fill="#fff" />
-      <circle cx={cx + px} cy={63 + py} r={saskin ? 3.6 : 4.4} fill="#3b82d6" />
-      <circle cx={cx + px} cy={63 + py} r={saskin ? 1.6 : 2.1} fill="#14213d" />
-      <circle cx={cx + px + 1.3} cy={61.6 + py} r="1.1" fill="#fff" />
-    </g>
-  );
+  const gozOlcek = saskin ? 1.35 : 1;
+  const kapali = kirp && !saskin;
+  const px = bak.x * 2.4, py = bak.y * 1.8;
+  const goz = (cx: number) => kapali
+    // Kırpışta göz, gülen bir yay olarak kapanır.
+    ? <path key={cx} d={`M${cx - 7} 63.5q7 5.5 14 0`} fill="none" stroke="#2f2840" strokeWidth="2.4" strokeLinecap="round" />
+    : (
+      <g key={cx} transform={`translate(${cx} 63) scale(${gozOlcek}) translate(${-cx} -63)`} className="tan-goz">
+        <ellipse cx={cx} cy="63" rx="8.2" ry="7.8" fill="#fff" />
+        <circle cx={cx + px} cy={63.5 + py} r={saskin ? 4 : 5.3} fill="#3b82d6" />
+        <circle cx={cx + px} cy={63.5 + py} r={saskin ? 4 : 5.3} fill="none" stroke="#2563b0" strokeWidth=".8" />
+        <circle cx={cx + px} cy={63.5 + py} r={saskin ? 1.7 : 2.6} fill="#14213d" />
+        <circle cx={cx + px + 1.7} cy={61.6 + py} r="1.6" fill="#fff" />
+        <circle cx={cx + px - 1.6} cy={65.4 + py} r=".8" fill="#fff" opacity=".9" />
+      </g>
+    );
   const kas = saskin ? -7 : ifade === 'dusunuyor' ? -3 : 0;
   const kimlik = `tan${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   return (
@@ -76,7 +81,7 @@ export function TanHoca({ ifade, kirp, bak }: { ifade: Ifade; kirp: boolean; bak
           <rect y="7" width="10" height="1.2" fill="rgb(232 85 42 / .75)" />
         </pattern>
         <pattern id={`${kimlik}-sakal`} width="2.6" height="2.6" patternUnits="userSpaceOnUse">
-          <circle cx="1.3" cy="1.3" r=".4" fill="#6f6a70" />
+          <circle cx="1.3" cy="1.3" r=".45" fill="#2a2427" />
         </pattern>
       </defs>
       <g className="tan-govde">
@@ -95,8 +100,8 @@ export function TanHoca({ ifade, kirp, bak }: { ifade: Ifade; kirp: boolean; bak
         {/* kafa */}
         <ellipse cx="60" cy="66" rx="31" ry="36" fill="#f6cfae" />
         {/* kirli sakal: çene, yanaklar ve üst dudak */}
-        <path d="M31 72c1 18 12 31 29 31s28-13 29-31c-4 9-9 14-14 15-4-5-9-6-15-6s-11 1-15 6c-5-1-10-6-14-15z" fill={`url(#${kimlik}-sakal)`} opacity=".55" />
-        <path d="M31 72c1 18 12 31 29 31s28-13 29-31c-4 9-9 14-14 15-4-5-9-6-15-6s-11 1-15 6c-5-1-10-6-14-15z" fill="#8d8790" opacity=".12" />
+        <path d="M31 72c1 18 12 31 29 31s28-13 29-31c-4 9-9 14-14 15-4-5-9-6-15-6s-11 1-15 6c-5-1-10-6-14-15z" fill={`url(#${kimlik}-sakal)`} opacity=".6" />
+        <path d="M31 72c1 18 12 31 29 31s28-13 29-31c-4 9-9 14-14 15-4-5-9-6-15-6s-11 1-15 6c-5-1-10-6-14-15z" fill="#3b3538" opacity=".32" />
         {/* düz kır saç: yandan ayrılmış, alına düşen perçem */}
         <path d="M29 66c-3-26 9-42 31-42s35 16 31 42l-3.5 1c0-11-3-19-8-25-9 7-25 10-41 6-3 6-5 11-5 18z" fill="#cfd3d9" stroke="#aeb4bd" strokeWidth="1.2" strokeLinejoin="round" />
         <path d="M38 33c10-6 30-8 44 2M44 29c8 3 16 9 22 17M33 42c1 7 2 14 1.5 22M87 44c2 7 2 13 1.5 21" fill="none" stroke="#b3b9c1" strokeWidth="1.1" strokeLinecap="round" />
@@ -113,10 +118,11 @@ export function TanHoca({ ifade, kirp, bak }: { ifade: Ifade; kirp: boolean; bak
           <path d="M58 62c1.4-1.6 2.6-1.6 4 0M34 61l-6-2M86 61l6-2" fill="none" />
         </g>
         {/* yanaklar */}
-        <ellipse cx="38" cy="82" rx="6" ry="3.5" fill="#f2a38c" opacity={ifade === 'mutlu' ? 0.75 : 0.45} />
-        <ellipse cx="82" cy="82" rx="6" ry="3.5" fill="#f2a38c" opacity={ifade === 'mutlu' ? 0.75 : 0.45} />
+        <ellipse cx="37" cy="80" rx="7" ry="4.2" fill="#f59a86" opacity={ifade === 'mutlu' ? 0.8 : 0.6} />
+        <ellipse cx="83" cy="80" rx="7" ry="4.2" fill="#f59a86" opacity={ifade === 'mutlu' ? 0.8 : 0.6} />
         {/* burun ve üst dudak */}
-        <path d="M60 68c-2 6-3 10 0 12" fill="none" stroke="#d99a77" strokeWidth="2" strokeLinecap="round" />
+        <ellipse cx="60" cy="77" rx="3.6" ry="2.7" fill="#eaa985" />
+        <ellipse cx="59" cy="76.2" rx="1.2" ry=".8" fill="#fff" opacity=".5" />
         <path d="M46 86c5-4 10-4 14-2 4-2 9-2 14 2-5 2-9 2-14 1-5 1-9 1-14-1z" fill={`url(#${kimlik}-sakal)`} />
         {/* ağız */}
         {saskin
@@ -125,7 +131,7 @@ export function TanHoca({ ifade, kirp, bak }: { ifade: Ifade; kirp: boolean; bak
             ? <path d="M47 90c4 10 22 10 26 0z" fill="#7a2f2a" stroke="#7a2f2a" strokeWidth="1.5" strokeLinejoin="round" />
             : ifade === 'dusunuyor'
               ? <path d="M52 94c4-2 10-1 15 1" fill="none" stroke="#7a2f2a" strokeWidth="2.4" strokeLinecap="round" />
-              : <path d="M49 91c5 6 17 6 22 0" fill="none" stroke="#7a2f2a" strokeWidth="2.6" strokeLinecap="round" />}
+              : <path d="M48 89.5c5 7.5 19 7.5 24 0" fill="none" stroke="#7a2f2a" strokeWidth="2.6" strokeLinecap="round" />}
         {ifade === 'mutlu' && <path d="M50 91h20" stroke="#fff" strokeWidth="2.2" />}
       </g>
     </svg>
@@ -167,7 +173,12 @@ export function Maskot({ sayfa, asistanaGit }: { sayfa: string; asistanaGit: () 
   useEffect(() => {
     let t: number;
     const dongu = () => {
-      t = window.setTimeout(() => { setKirp(true); setTimeout(() => setKirp(false), 140); dongu(); }, 2500 + Math.random() * 3500);
+      t = window.setTimeout(() => {
+        const kirpis = (sonra?: () => void) => { setKirp(true); setTimeout(() => { setKirp(false); sonra?.(); }, 170); };
+        // Ara sıra art arda iki kez kırpar.
+        kirpis(Math.random() < 0.3 ? () => setTimeout(() => kirpis(), 160) : undefined);
+        dongu();
+      }, 2000 + Math.random() * 2800);
     };
     dongu();
     return () => clearTimeout(t);
