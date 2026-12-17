@@ -47,6 +47,7 @@ export function httpApi(taban = ''): Api {
     cari: (id, cariId) => istek('GET', `${f(id)}/cariler/${cariId}`),
     cariEkle: (id, g) => istek('POST', `${f(id)}/cariler`, g),
     cariHareketEkle: (id, cariId, g) => istek('POST', `${f(id)}/cariler/${cariId}/hareketler`, g),
+    cariAktiflik: (id, cariId, aktif) => istek('POST', `${f(id)}/cariler/${cariId}/aktiflik`, { aktif }),
     urunler: (id) => istek('GET', `${f(id)}/urunler`),
     urun: (id, u) => istek('GET', `${f(id)}/urunler/${u}`),
     urunEkle: (id, g) => istek('POST', `${f(id)}/urunler`, g),

@@ -832,13 +832,31 @@ export function demoApi(): Api & { sifirla(): void } {
     },
     async cariHareketEkle(firmaId, cariId, g) {
       izin(firmaId, 'cari.yaz');
-      if (!d.cariler.some((x) => x.id === cariId && x.firmaId === firmaId)) throw hata(404, 'bulunamadi', 'Cari bulunamadı.');
+      const cr = d.cariler.find((x) => x.id === cariId && x.firmaId === firmaId);
+      if (!cr) throw hata(404, 'bulunamadi', 'Cari bulunamadı.');
+      if (!cr.aktif) throw hata(409, 'pasif', 'Pasif cariye hareket girilemez. Önce cariyi aktif edin.');
       if ((g.borc > 0) === (g.alacak > 0)) throw hata(400, 'gecersiz_girdi', 'Borç veya alacaktan yalnızca biri girilmeli.');
       const h = { id: yeniId(), cariId, tarih: g.tarih || gunOnce(0), belgeTuru: g.belgeTuru, belgeNo: g.belgeNo || null,
         aciklama: g.aciklama || null, borc: g.borc, alacak: g.alacak, zaman: Date.now() };
       d.cariHareketler.push(h); kaydet();
       const { cariId: _c, zaman: _z, ...r } = h;
       return bekle(r);
+    },
+    async cariAktiflik(firmaId, cariId, aktif) {
+      izin(firmaId, 'cari.yaz');
+      const c = d.cariler.find((x) => x.id === cariId && x.firmaId === firmaId);
+      if (!c) throw hata(404, 'bulunamadi', 'Cari bulunamadı.');
+      if (c.aktif !== aktif && !aktif) {
+        const b = cariBakiye(cariId);
+        if (Math.round(b * 100) !== 0) {
+          const tutar = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Math.abs(b));
+          throw hata(409, 'bakiye_var', `${c.kod} carinin ${tutar} TL ${b > 0 ? 'borç' : 'alacak'} bakiyesi var; pasife alınamaz. Önce tahsilat, ödeme ya da düzeltme fişiyle sıfıra çekin.`);
+        }
+        const acik = d.siparisler.filter((x) => x.cariId === cariId && ['taslak', 'onaylandi', 'kismi'].includes(x.durum));
+        if (acik.length) throw hata(409, 'acik_siparis', `${c.kod} carinin ${acik.length} açık siparişi var (${acik[0].no}${acik.length > 1 ? ' ve diğerleri' : ''}); önce tamamlayın ya da iptal edin.`);
+      }
+      c.aktif = aktif; kaydet();
+      return bekle({ id: cariId, aktif });
     },
     async urunler(firmaId) {
       izin(firmaId, 'stok.oku');

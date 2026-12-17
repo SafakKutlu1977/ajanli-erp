@@ -40,6 +40,28 @@ describe('cari', () => {
     expect(d.hareketler[0].bakiye).toBe(1100);
   });
 
+  it('cari pasife alınır: bakiye sıfırsa; bakiye ya da açık sipariş varken engellenir', async () => {
+    const yol = `/firmalar/${o.veri.kadikoyId}/cariler`;
+    const id = (await o.istek(kadikoy, 'POST', yol, { kod: 'M-PAS', tur: 'musteri', unvan: 'Pasif deneme' })).json().id;
+    await o.istek(kadikoy, 'POST', `${yol}/${id}/hareketler`, { belgeTuru: 'fatura', borc: 250 });
+    const engel = await o.istek(kadikoy, 'POST', `${yol}/${id}/aktiflik`, { aktif: false });
+    expect(engel.statusCode).toBe(409);
+    expect(engel.json().kod).toBe('bakiye_var');
+    await o.istek(kadikoy, 'POST', `${yol}/${id}/hareketler`, { belgeTuru: 'tahsilat', alacak: 250 });
+    expect((await o.istek(kadikoy, 'POST', `${yol}/${id}/aktiflik`, { aktif: false })).json()).toEqual({ id, aktif: false });
+    expect((await o.istek(kadikoy, 'GET', `${yol}/${id}`)).json().aktif).toBe(false);
+    // Pasif cariye hareket girilmez; yeniden aktif edilebilir
+    expect((await o.istek(kadikoy, 'POST', `${yol}/${id}/hareketler`, { belgeTuru: 'fatura', borc: 1 })).statusCode).toBe(409);
+    expect((await o.istek(kadikoy, 'POST', `${yol}/${id}/aktiflik`, { aktif: true })).json().aktif).toBe(true);
+    // Açık siparişi olan cari pasife alınamaz
+    const [u] = await o.admin`SELECT id FROM erp.urun WHERE kod = 'HAM-001'`;
+    const [dp] = await o.admin`SELECT id FROM erp.depo WHERE kod = 'KDK-MUTFAK'`;
+    await o.istek(kadikoy, 'POST', `/firmalar/${o.veri.kadikoyId}/siparisler`, { tur: 'satis', cariId: id, depoId: dp.id, satirlar: [{ urunId: u.id, miktar: 1, birimFiyat: 1 }] });
+    expect((await o.istek(kadikoy, 'POST', `${yol}/${id}/aktiflik`, { aktif: false })).json().kod).toBe('acik_siparis');
+    // Başka firmanın carisi
+    expect((await o.istek(kadikoy, 'POST', `/firmalar/${o.veri.merkezId}/cariler/${id}/aktiflik`, { aktif: false })).statusCode).toBe(404);
+  });
+
   it('hem borç hem alacak girilemez', async () => {
     const liste = (await o.istek(kadikoy, 'GET', `/firmalar/${o.veri.kadikoyId}/cariler`)).json();
     const r = await o.istek(kadikoy, 'POST', `/firmalar/${o.veri.kadikoyId}/cariler/${liste[0].id}/hareketler`,

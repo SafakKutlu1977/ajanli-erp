@@ -180,3 +180,63 @@ export function useSutunAyari(anahtar: string, varsayilan: SutunAyari[]): [Sutun
   const degistir = (a: SutunAyari[]) => { setAyar(a); try { localStorage.setItem(anahtar, JSON.stringify(a)); } catch { /* yok say */ } };
   return [ayar, degistir];
 }
+
+export interface IzgaraSutunu<T> {
+  ad: string; baslik: string; s?: boolean;
+  deger: (x: T) => string | number | boolean | null | undefined;
+  /** Süzgeçte ve değer listesinde kullanılan metin; verilmezse değerin kendisi. */
+  metin?: (x: T) => string;
+  goster?: (x: T) => ReactNode;
+}
+
+export const izgaraMetni = <T,>(s: IzgaraSutunu<T>, x: T) => {
+  if (s.metin) return s.metin(x) || BOS_DEGER;
+  const v = s.deger(x);
+  return v == null || v === '' ? BOS_DEGER : String(v);
+};
+
+/** Sütun altı metin süzgeci ve huniden çok değerli seçim; değer listesi diğer süzgeçlere göre daralır. */
+export function useIzgaraSuzgeci<T>(satirlar: T[], sutunlar: IzgaraSutunu<T>[], ekKosul: (x: T) => boolean = () => true) {
+  const [filtre, setFiltre] = useState<Record<string, string>>({});
+  const [secimler, setSecimler] = useState<Record<string, string[] | undefined>>({});
+  const gecer = (x: T, haric?: string) => ekKosul(x) && sutunlar.every((s) => {
+    if (s.ad === haric) return true;
+    const sec = secimler[s.ad];
+    if (sec?.length && !sec.includes(izgaraMetni(s, x))) return false;
+    const f = filtre[s.ad]?.trim().toLocaleLowerCase('tr');
+    if (!f) return true;
+    return String(s.deger(x) ?? '').toLocaleLowerCase('tr').includes(f) || (!!s.metin && s.metin(x).toLocaleLowerCase('tr').includes(f));
+  });
+  const liste = satirlar.filter((x) => gecer(x));
+  const degerler = (s: IzgaraSutunu<T>) => {
+    const say = new Map<string, number>();
+    for (const x of satirlar) if (gecer(x, s.ad)) { const m = izgaraMetni(s, x); say.set(m, (say.get(m) ?? 0) + 1); }
+    const sayisal = (v: string) => Number(v.replace(/[^\d,-]/g, '').replace(',', '.'));
+    return [...say].map(([deger, adet]) => ({ deger, adet })).sort((a, b) => (a.deger === BOS_DEGER ? 1 : b.deger === BOS_DEGER ? -1
+      : s.s ? sayisal(a.deger) - sayisal(b.deger) : a.deger.localeCompare(b.deger, 'tr')));
+  };
+  const aktifSecimler = sutunlar.filter((s) => secimler[s.ad]?.length);
+  const suzguVar = Object.values(filtre).some((x) => x.trim()) || aktifSecimler.length > 0;
+  const temizle = () => { setFiltre({}); setSecimler({}); };
+  return { liste, filtre, setFiltre, secimler, setSecimler, degerler, aktifSecimler, suzguVar, temizle };
+}
+
+/** Etkin değer süzgeçlerini çip olarak gösterir. */
+export function SuzgecCipleri<T>({ sutunlar, gorunur, secimler, kaldir }: {
+  sutunlar: IzgaraSutunu<T>[]; gorunur: IzgaraSutunu<T>[]; secimler: Record<string, string[] | undefined>; kaldir: (ad: string) => void;
+}) {
+  return (
+    <>
+      {sutunlar.filter((s) => secimler[s.ad]?.length).map((s) => {
+        const v = secimler[s.ad]!;
+        return (
+          <span key={s.ad} className="suzgec-cip">
+            <b>{s.baslik}:</b> {v.length > 2 ? `${v.slice(0, 2).join(', ')} +${v.length - 2}` : v.join(', ')}
+            {!gorunur.includes(s) && <small> (gizli sütun)</small>}
+            <button type="button" aria-label={`${s.baslik} süzgecini kaldır`} onClick={() => kaldir(s.ad)}>×</button>
+          </span>
+        );
+      })}
+    </>
+  );
+}

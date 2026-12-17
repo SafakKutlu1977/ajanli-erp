@@ -1,9 +1,10 @@
 import { CariSekmeleri } from './Ekstreler';
 import { Ikon } from '../bilesenler/Ikon';
 import { useState } from 'react';
-import type { BelgeTuru, CariTuru, FiyatGrubu } from '../api/tipler';
+import type { BelgeTuru, Cari, CariTuru, FiyatGrubu } from '../api/tipler';
+import { DegerSuzgeci, SutunSecici, SuzgecCipleri, useIzgaraSuzgeci, useSutunAyari, type IzgaraSutunu, type SutunAyari } from '../bilesenler/IzgaraAraclari';
 import { useBaglam } from '../baglam';
-import { Baslik, Durum, Pencere, bugun, tarih, tl, useForm, useVeri } from '../bilesenler/ortak';
+import { Baslik, Durum, Pencere, bugun, hataMesaji, tarih, tl, useForm, useVeri } from '../bilesenler/ortak';
 
 export const CARI_TURLERI: Record<CariTuru, string> = { musteri: 'Müşteri', tedarikci: 'Tedarikçi', her_ikisi: 'Müşteri ve tedarikçi' };
 export const BELGE_TURLERI: Record<BelgeTuru, string> = {
@@ -15,41 +16,88 @@ function Bakiye({ n }: { n: number }) {
   return <span className={n > 0 ? 'arti' : 'eksi'}>{tl(Math.abs(n))} {n > 0 ? '(B)' : '(A)'}</span>;
 }
 
+const CARI_GIZLI = ['alisFiyatGrubu', 'vergiDairesi', 'eposta', 'ilce', 'adres', 'efatura', 'riskLimiti'];
+
 export function Cariler() {
   const { api, firmaId, git, izin } = useBaglam();
-  const [ara, setAra] = useState('');
-  const [tur, setTur] = useState<'' | CariTuru>('');
   const [acik, setAcik] = useState(false);
-  const { veri, hata, yenile } = useVeri(() => api.cariler(firmaId, ara.trim() || undefined), [firmaId, ara]);
+  const [pasif, setPasif] = useState(false);
+  const { veri, hata, yenile } = useVeri(() => api.cariler(firmaId), [firmaId]);
   const gruplar = useVeri(() => (acik ? api.fiyatGruplari(firmaId) : Promise.resolve(undefined)), [firmaId, acik]);
   const form = useForm({ kod: '', tur: 'musteri', unvan: '', vergiNo: '', vergiDairesi: '', telefon: '', eposta: '', riskLimiti: '', adres: '', il: '', ilce: '', efaturaMukellefi: false, efaturaEtiket: '', eirsaliyeEtiket: '', satisFiyatGrubuId: '', alisFiyatGrubuId: '' });
-  const liste = veri?.filter((c) => !tur || c.tur === tur || c.tur === 'her_ikisi');
+
+  const sutunlar: IzgaraSutunu<Cari>[] = [
+    { ad: 'kod', baslik: 'Kod', deger: (c) => c.kod, goster: (c) => <span className="kod">{c.kod}</span> },
+    { ad: 'unvan', baslik: 'Unvan', deger: (c) => c.unvan, goster: (c) => <b>{c.unvan}</b> },
+    { ad: 'tur', baslik: 'Tür', deger: (c) => CARI_TURLERI[c.tur] },
+    { ad: 'satisFiyatGrubu', baslik: 'Satış fiyat grubu', deger: (c) => c.satisFiyatGrubu, goster: (c) => (c.satisFiyatGrubu ? <span className="etiket durum v">{c.satisFiyatGrubu}</span> : '') },
+    { ad: 'alisFiyatGrubu', baslik: 'Alış fiyat grubu', deger: (c) => c.alisFiyatGrubu, goster: (c) => (c.alisFiyatGrubu ? <span className="etiket durum v">{c.alisFiyatGrubu}</span> : '') },
+    { ad: 'vergiNo', baslik: 'Vergi no', deger: (c) => c.vergiNo, goster: (c) => <span className="kod">{c.vergiNo ?? ''}</span> },
+    { ad: 'vergiDairesi', baslik: 'Vergi dairesi', deger: (c) => c.vergiDairesi },
+    { ad: 'telefon', baslik: 'Telefon', deger: (c) => c.telefon },
+    { ad: 'eposta', baslik: 'E-posta', deger: (c) => c.eposta },
+    { ad: 'il', baslik: 'İl', deger: (c) => c.il },
+    { ad: 'ilce', baslik: 'İlçe', deger: (c) => c.ilce },
+    { ad: 'adres', baslik: 'Adres', deger: (c) => c.adres },
+    { ad: 'efatura', baslik: 'e-Fatura', deger: (c) => (c.efaturaMukellefi ? 'e-Fatura' : 'e-Arşiv') },
+    { ad: 'riskLimiti', baslik: 'Risk limiti', s: true, deger: (c) => c.riskLimiti, metin: (c) => (c.riskLimiti == null ? '' : tl(c.riskLimiti)), goster: (c) => (c.riskLimiti == null ? '' : tl(c.riskLimiti)) },
+    { ad: 'bakiye', baslik: 'Bakiye', s: true, deger: (c) => c.bakiye,
+      metin: (c) => (c.bakiye === 0 ? tl(0) : `${tl(Math.abs(c.bakiye))} ${c.bakiye > 0 ? '(B)' : '(A)'}`), goster: (c) => <Bakiye n={c.bakiye} /> },
+  ];
+  const varsayilan: SutunAyari[] = sutunlar.map((s) => ({ ad: s.ad, gorunur: !CARI_GIZLI.includes(s.ad) }));
+  const [ayar, setAyar] = useSutunAyari('erp.cariliste.sutunlar', varsayilan);
+  const gorunur = ayar.filter((a) => a.gorunur).map((a) => sutunlar.find((s) => s.ad === a.ad)!).filter(Boolean);
+  const sz = useIzgaraSuzgeci(veri ?? [], sutunlar, (c) => pasif || c.aktif);
+  const toplam = sz.liste.reduce((t, c) => t + c.bakiye, 0);
 
   return (
     <>
-      <Baslik ikon="cariler" baslik="Cariler" aciklama="Müşteri ve tedarikçi hesapları. (B) borçlu, (A) alacaklı bakiye.">
+      <Baslik ikon="cariler" baslik="Cariler" aciklama="Müşteri ve tedarikçi hesapları. (B) borçlu, (A) alacaklı bakiye. Sütun altına yazarak ya da huniden birden çok değer seçerek süzün.">
         {izin('cari.yaz') && <button className="ana" onClick={() => { form.sifirla(); setAcik(true); }}><Ikon ad="arti" />Yeni cari</button>}
       </Baslik>
       <CariSekmeleri aktif="liste" />
-      <div className="filtre">
-        <label>Ara<input id="cari-ara" placeholder="Unvan, kod veya vergi no" value={ara} onChange={(e) => setAra(e.target.value)} /></label>
-        <label>Tür<select id="cari-tur" value={tur} onChange={(e) => setTur(e.target.value as CariTuru | '')}>
-          <option value="">Tümü</option><option value="musteri">Müşteriler</option><option value="tedarikci">Tedarikçiler</option>
-        </select></label>
-      </div>
-      <section className="panel">
+      <section className="panel izgara-panel cari-izgara">
         <Durum hata={hata} yukleniyor={!veri} />
-        {liste && (liste.length === 0 ? <p className="bos">Kayıt bulunamadı.</p> : (
-          <div className="scroll"><table className="stack">
-            <thead><tr><th>Kod</th><th>Unvan</th><th>Tür</th><th>Fiyat grubu</th><th>Vergi no</th><th className="s">Bakiye</th></tr></thead>
-            <tbody>{liste.map((c) => (
-              <tr key={c.id} className="tik" onClick={() => git(`cari-${c.id}`)}>
-                <td className="kod">{c.kod}</td><td><b>{c.unvan}</b></td><td>{CARI_TURLERI[c.tur]}</td>
-                <td data-l="Fiyat grubu">{[c.satisFiyatGrubu, c.alisFiyatGrubu].filter(Boolean).map((g) => <span key={g} className="etiket durum v">{g}</span>)}</td>
-                <td>{c.vergiNo ?? ''}</td><td className="s"><Bakiye n={c.bakiye} /></td>
-              </tr>))}</tbody>
-          </table></div>
-        ))}
+        {veri && (
+          <>
+            <div className="izgara-ust">
+              <SutunSecici sutunlar={sutunlar} ayar={ayar} degistir={setAyar} varsayilan={varsayilan} />
+              <SuzgecCipleri sutunlar={sutunlar} gorunur={gorunur} secimler={sz.secimler} kaldir={(ad) => sz.setSecimler((m) => ({ ...m, [ad]: undefined }))} />
+            </div>
+            <div className="scroll izgara-kaydir">
+              <table className="veri-izgara">
+                <thead>
+                  <tr><th className="no">#</th><th className="orta">Aktif</th>{gorunur.map((s) => <th key={s.ad} className={s.s ? 's' : ''}>{s.baslik}</th>)}</tr>
+                  <tr className="suzgec">
+                    <th className="no"><Ikon ad="ara" boyut={14} /></th>
+                    <th><input type="checkbox" aria-label="Pasifleri de göster" title="Pasifleri de göster" checked={pasif} onChange={(e) => setPasif(e.target.checked)} /></th>
+                    {gorunur.map((s) => (
+                      <th key={s.ad}><div className="suzgec-hucre">
+                        <input aria-label={`${s.baslik} süz`} id={`cari-suz-${s.ad}`} value={sz.filtre[s.ad] ?? ''} onChange={(e) => sz.setFiltre({ ...sz.filtre, [s.ad]: e.target.value })} />
+                        <DegerSuzgeci baslik={s.baslik} secim={sz.secimler[s.ad]} degerleriGetir={() => sz.degerler(s)}
+                          degistir={(x) => sz.setSecimler((m) => ({ ...m, [s.ad]: x }))} />
+                      </div></th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {sz.liste.map((c, i) => (
+                    <tr key={c.id} className={`tik ${c.aktif ? '' : 'soluk'}`} onClick={() => git(`cari-${c.id}`)}>
+                      <td className="no">{i + 1}</td>
+                      <td className="orta">{c.aktif ? <Ikon ad="onay" boyut={16} /> : ''}</td>
+                      {gorunur.map((s) => <td key={s.ad} className={s.s ? 's' : ''}>{s.goster ? s.goster(c) : String(s.deger(c) ?? '')}</td>)}
+                    </tr>
+                  ))}
+                  {sz.liste.length === 0 && <tr><td colSpan={gorunur.length + 2} className="bos">Kayıt bulunamadı.</td></tr>}
+                </tbody>
+              </table>
+            </div>
+            <div className="izgara-alt">
+              <span>{sz.liste.length} / {veri.length} kayıt · Toplam bakiye <b><Bakiye n={toplam} /></b></span>
+              {sz.suzguVar && <button className="sade" onClick={sz.temizle}>Süzgeçleri temizle</button>}
+            </div>
+          </>
+        )}
       </section>
       <Pencere baslik="Yeni cari" acik={acik} kapat={() => setAcik(false)} onKaydet={async () => {
         const f = form.f;
@@ -107,6 +155,7 @@ export function CariDetay({ cariId }: { cariId: string }) {
   const { veri, hata, yenile } = useVeri(() => api.cari(firmaId, cariId), [firmaId, cariId]);
   const form = useForm({ tarih: bugun(), belgeTuru: 'fatura', belgeNo: '', aciklama: '', yon: 'borc', tutar: '' });
   const risk = veri?.riskLimiti && veri.bakiye > veri.riskLimiti;
+  const [aktiflikHata, setAktiflikHata] = useState<string>();
 
   return (
     <>
@@ -114,10 +163,16 @@ export function CariDetay({ cariId }: { cariId: string }) {
       <Durum hata={hata} yukleniyor={!veri} />
       {veri && (
         <>
-          <Baslik ikon="cariler" baslik={veri.unvan} aciklama={<>{veri.kod} · {CARI_TURLERI[veri.tur]}{veri.vergiNo && ` · VKN ${veri.vergiNo}`}{veri.telefon && ` · ${veri.telefon}`}</>}>
+          <Baslik ikon="cariler" baslik={veri.unvan} aciklama={<>{!veri.aktif && <span className="etiket durum soluk">Pasif</span>} {veri.kod} · {CARI_TURLERI[veri.tur]}{veri.vergiNo && ` · VKN ${veri.vergiNo}`}{veri.telefon && ` · ${veri.telefon}`}</>}>
             <button onClick={() => git(`cariekstre-${cariId}`)}><Ikon ad="rapor" />Cari ekstresi</button>
-            {izin('cari.yaz') && <button className="ana" onClick={() => { form.sifirla(); setAcik(true); }}><Ikon ad="arti" />Hareket ekle</button>}
+            {izin('cari.yaz') && <button title={veri.aktif ? 'Bakiyesi sıfırsa ve açık siparişi yoksa pasife alınır' : 'Cariyi yeniden kullanıma açar'} onClick={async () => {
+              if (veri.aktif && !confirm(`${veri.unvan} pasife alınsın mı? Pasif cariye hareket ve sipariş girilemez.`)) return;
+              setAktiflikHata(undefined);
+              try { await api.cariAktiflik(firmaId, cariId, !veri.aktif); yenile(); } catch (e) { setAktiflikHata(hataMesaji(e)); }
+            }}><Ikon ad={veri.aktif ? 'kapat' : 'onay'} />{veri.aktif ? 'Pasife al' : 'Aktif et'}</button>}
+            {izin('cari.yaz') && veri.aktif && <button className="ana" onClick={() => { form.sifirla(); setAcik(true); }}><Ikon ad="arti" />Hareket ekle</button>}
           </Baslik>
+          {aktiflikHata && <div className="hata" role="alert">{aktiflikHata}</div>}
           <div className="rakamlar">
             <div className={risk ? 'uyari' : ''}><b><Bakiye n={veri.bakiye} /></b><span>Bakiye</span></div>
             <div><b>{tl(veri.hareketler.reduce((t, h) => t + h.borc, 0))}</b><span>Toplam borç</span></div>

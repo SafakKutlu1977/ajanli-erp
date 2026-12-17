@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { bulunamadi } from '../hata.js';
+import { IsHatasi, bulunamadi } from '../hata.js';
 import { firmaIzniGerekli } from '../yetki.js';
 import { degisiklikKaydet } from '../kayit.js';
 import { grupDenetle } from './fiyat.js';
@@ -104,8 +104,9 @@ export async function cariRotalari(app: FastifyInstance): Promise<void> {
     const yetki = firmaIzniGerekli(istek.yetki, firmaId, 'cari.yaz');
     const g = hareketGirdisi.parse(istek.body);
     const h = await app.baglamla(istek, async (tx) => {
-      const [c] = await tx`SELECT id FROM erp.cari WHERE id = ${cariId} AND firma_id = ${firmaId}`;
+      const [c] = await tx`SELECT id, aktif FROM erp.cari WHERE id = ${cariId} AND firma_id = ${firmaId}`;
       if (!c) throw bulunamadi('Cari');
+      if (!c.aktif) throw new IsHatasi(409, 'pasif', 'Pasif cariye hareket girilemez. Önce cariyi aktif edin.');
       const [h] = await tx`
         INSERT INTO erp.cari_hareket (firma_id, cari_id, tarih, belge_turu, belge_no, aciklama, borc, alacak, olusturan)
         VALUES (${firmaId}, ${cariId}, ${g.tarih ?? tx`current_date`}, ${g.belgeTuru}, ${g.belgeNo ?? null},
@@ -117,5 +118,31 @@ export async function cariRotalari(app: FastifyInstance): Promise<void> {
       return h;
     });
     return yanit.status(201).send(h);
+  });
+
+  /** Hareketi olmayan ya da bakiyesi sıfırlanmış, açık siparişi kalmamış cari pasife alınabilir. */
+  app.post('/firmalar/:firmaId/cariler/:cariId/aktiflik', async (istek) => {
+    const { firmaId, cariId } = cariParam.parse(istek.params);
+    const yetki = firmaIzniGerekli(istek.yetki, firmaId, 'cari.yaz');
+    const { aktif } = z.object({ aktif: z.boolean() }).parse(istek.body);
+    return app.baglamla(istek, async (tx) => {
+      const [c] = await tx`SELECT c.id, c.kod, c.aktif, coalesce(b.bakiye, 0)::float8 AS bakiye
+        FROM erp.cari c LEFT JOIN erp.cari_bakiye b ON b.cari_id = c.id WHERE c.id = ${cariId} AND c.firma_id = ${firmaId} FOR UPDATE OF c`;
+      if (!c) throw bulunamadi('Cari');
+      if (c.aktif === aktif) return { id: cariId, aktif };
+      if (!aktif) {
+        if (Math.round(c.bakiye * 100) !== 0) {
+          const tutar = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Math.abs(c.bakiye));
+          throw new IsHatasi(409, 'bakiye_var', `${c.kod} carinin ${tutar} TL ${c.bakiye > 0 ? 'borç' : 'alacak'} bakiyesi var; pasife alınamaz. Önce tahsilat, ödeme ya da düzeltme fişiyle sıfıra çekin.`);
+        }
+        const [s] = await tx`SELECT count(*)::int AS n, min(no) AS no FROM erp.siparis
+          WHERE cari_id = ${cariId} AND durum IN ('taslak', 'onaylandi', 'kismi')`;
+        if (s.n > 0) throw new IsHatasi(409, 'acik_siparis', `${c.kod} carinin ${s.n} açık siparişi var (${s.no}${s.n > 1 ? ' ve diğerleri' : ''}); önce tamamlayın ya da iptal edin.`);
+      }
+      await tx`UPDATE erp.cari SET aktif = ${aktif} WHERE id = ${cariId}`;
+      await degisiklikKaydet(tx, yetki, { firmaId, islem: 'guncelle', tablo: 'cari', kayitId: cariId,
+        onceki: { aktif: c.aktif }, sonraki: { aktif }, olay: aktif ? 'CariAktifEdildi' : 'CariPasifeAlindi' });
+      return { id: cariId, aktif };
+    });
   });
 }

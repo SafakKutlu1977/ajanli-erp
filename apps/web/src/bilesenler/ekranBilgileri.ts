@@ -24,7 +24,8 @@ export const EKRANLAR: Record<string, EkranBilgisi> = {
     baslik: 'Cariler',
     adimlar: [
       { metin: 'Cariler ekranı müşteri ve tedarikçilerinizin listesidir. Bakiye sütunu kimden alacaklı, kime borçlu olduğunuzu gösterir.' },
-      { metin: 'Üstteki arama kutusuyla unvan, kod ya da vergi numarasına göre arayın.', hedef: '.filtre' },
+      { metin: 'Sütunlar düğmesiyle istemediğiniz sütunu gizler, vergi dairesi, e-posta, ilçe, risk limiti gibi sütunları ekler ve sıralarsınız. Seçiminiz hatırlanır.', hedef: '.sutun-dugme' },
+      { metin: 'Sütun altındaki kutuya yazarak süzün; huniden aynı sütunda birden çok değer seçebilirsiniz, ör. İl sütununda hem İstanbul hem Ankara. Aktif kutusu pasif carileri de gösterir.', hedef: 'tr.suzgec' },
       { metin: 'Yeni cari düğmesiyle kart açarsınız. Cari e-Fatura mükellefiyse kartta işaretleyin; faturayı ona göre keserim.', hedef: '.baslik .dugmeler' },
       { metin: 'Bir satıra tıklayınca cari ekstresi açılır: tüm borç, alacak ve yürüyen bakiye orada.' },
     ],
@@ -34,6 +35,7 @@ export const EKRANLAR: Record<string, EkranBilgisi> = {
     adimlar: [
       { metin: 'Bu ekran carinin ekstresidir. Faturalar, ödemeler ve tahsilatlar tarih sırasıyla, yürüyen bakiyeyle listelenir.' },
       { metin: 'Hareket ekle ile tahsilat, ödeme ya da açılış kaydı girersiniz. Satış faturaları buraya kendiliğinden düşer.', hedef: '.baslik .dugmeler' },
+      { metin: 'Pasife al, bakiyesi sıfır ve açık siparişi olmayan cariyi kullanımdan kaldırır. Bakiye varsa önce tahsilat, ödeme ya da düzeltme fişiyle sıfıra çekin.' },
     ],
   },
   siparisler: {

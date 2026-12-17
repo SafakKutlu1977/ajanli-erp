@@ -292,6 +292,7 @@ export interface Api {
   cari(firmaId: string, cariId: string): Promise<CariDetay>;
   cariEkle(firmaId: string, g: CariGirdisi): Promise<Cari>;
   cariHareketEkle(firmaId: string, cariId: string, g: CariHareketGirdisi): Promise<CariHareket>;
+  cariAktiflik(firmaId: string, cariId: string, aktif: boolean): Promise<{ id: string; aktif: boolean }>;
   urunler(firmaId: string): Promise<Urun[]>;
   urun(firmaId: string, id: string): Promise<UrunKarti>;
   urunEkle(firmaId: string, g: Partial<UrunKartGirdisi> & Pick<UrunKartGirdisi, 'kod' | 'ad'>): Promise<UrunKarti>;
