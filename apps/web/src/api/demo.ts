@@ -12,6 +12,8 @@ import { bosFiyatAyar, bosKart } from './urunKarti';
 import { epostaGecerliMi, teklifEpostaKonusu, teklifNo } from '@erp/ortak';
 import type { TeklifDetay, TeklifGirdisi, TeklifSatir, StokTanim, StokParti, FiyatListesiSatiri, TopluGuncellemeAlanlari } from './tipler';
 import { STOK_TANIM_TURLERI, tanimEkiniDogrula, type StokTanimTuru } from '@erp/ortak';
+import { MALI_KALEM_KODLARI, maliAnaliz as maliAnalizHesapla } from '@erp/ortak';
+import type { MaliAnalizSorgusu, MaliKalemGirdisi } from './tipler';
 
 interface Firma { id: string; unvan: string; tur: FirmaTuru; vergiNo: string; ayar?: FaturaAyarGirdisi }
 type DemoFatura = FaturaDetay & { firmaId: string; sira: number; xml: string | null };
@@ -59,6 +61,7 @@ interface Durum {
   irsaliyeler?: DemoIrsaliye[];
   teklifler?: DemoTeklif[];
   stokTanimlari?: (Omit<StokTanim, 'kullanim'> & { firmaId: string })[];
+  maliKalemler?: { firmaId: string; kod: string; tutar: number; aciklama: string | null }[];
 }
 
 export const DEMO_PAROLA = 'demo';
@@ -748,6 +751,21 @@ export function demoApi(): Api & { sifirla(): void } {
     return teklifSatirlari(firmaId, cari.id, g.satirlar, g.tarih);
   };
   /** Stok tanım listelerine örnekler ve bazı giriş hareketlerine lot/SKT (parti listesi boş kalmasın). */
+  /** Mali analiz raporu için örnek elle girilen kalemler (kasa, banka, SGK...). */
+  const maliKalemleriKur = () => {
+    if (d.maliKalemler) return;
+    const k = (firmaId: string, kod: string, tutar: number, aciklama: string | null = null) => ({ firmaId, kod, tutar, aciklama });
+    d.maliKalemler = [
+      k('f-merkez', 'kasa', 48250, 'Merkez kasa gün sonu'), k('f-merkez', 'banka', 412800, 'İş Bankası + Garanti'),
+      k('f-merkez', 'banka_pos', 36400, 'Hesaba geçmemiş POS'), k('f-merkez', 'portfoy_cek', 85000),
+      k('f-merkez', 'verilen_depozito', 60000, 'Depo kira depozitosu'), k('f-merkez', 'is_avans', 7500),
+      k('f-merkez', 'kredi_karti', 23900), k('f-merkez', 'personel_borc', 142000, 'Aralık maaşları'),
+      k('f-merkez', 'sgk_borc', 51300), k('f-merkez', 'kendi_cek', 120000, '3 adet, Ocak vadeli'),
+      k('f-merkez', 'finansal_kiralama', 186000, 'Soğuk zincir kamyonet'),
+      k('f-kadikoy', 'kasa', 9800), k('f-kadikoy', 'banka', 64200), k('f-kadikoy', 'personel_borc', 38000),
+    ];
+  };
+
   const stokTanimlariKur = () => {
     if (d.stokTanimlari) return;
     d.stokTanimlari = [];
@@ -797,6 +815,7 @@ export function demoApi(): Api & { sifirla(): void } {
   irsaliyeleriKur();
   teklifleriKur();
   stokTanimlariKur();
+  maliKalemleriKur();
   const evrakTuruHareket = (tur: EvrakTuru, yon?: 1 | -1): { tur: Hareket['tur']; yon: 1 | -1 } =>
     tur === 'acilis' || tur === 'giris' ? { tur, yon: 1 } : tur === 'cikis' || tur === 'fire' ? { tur, yon: -1 }
       : tur === 'sayim' ? (yon === -1 ? { tur: 'sayim_eksigi', yon: -1 } : { tur: 'sayim_fazlasi', yon: 1 }) : { tur: 'transfer', yon: -1 };
@@ -921,7 +940,7 @@ export function demoApi(): Api & { sifirla(): void } {
     },
     cikis() { oturum = undefined; try { localStorage.removeItem(OTURUM); } catch { /* yok say */ } },
     oturumVar: () => !!oturum,
-    sifirla() { d = baslangic(); hareketleriEvrakla(); irsaliyeleriKur(); teklifleriKur(); stokTanimlariKur(); ornekFatura(); kaydet(); },
+    sifirla() { d = baslangic(); hareketleriEvrakla(); irsaliyeleriKur(); teklifleriKur(); stokTanimlariKur(); maliKalemleriKur(); ornekFatura(); kaydet(); },
     async ben(): Promise<Ben> {
       const ids = firmaIdler();
       return bekle({
@@ -1229,6 +1248,38 @@ export function demoApi(): Api & { sifirla(): void } {
         }
       }
       return bekle({ eslesmeler, eksikler: [...say.values()].sort((a, b) => b.siparisSayisi - a.siparisSayisi) });
+    },
+    async maliAnaliz(firmaId, q: MaliAnalizSorgusu) {
+      izin(firmaId, 'cari.oku');
+      const tarih = q.tarih || gunOnce(0);
+      const cariler = d.cariler.filter((c) => c.firmaId === firmaId);
+      const stokIzni = oturum!.izinler.includes('*') || oturum!.izinler.includes('stok.oku');
+      let stok = null;
+      if (stokIzni) {
+        const env = await this.stokEnvanteri(firmaId, { tarih, maliyet: q.maliyet ?? 'ortalama', aktiflik: 'tumu' });
+        stok = env.satirlar.map((x) => ({ hesapTuru: x.hesapTuru, kategori: x.kategori,
+          tutar: (q.maliyet === 'sonAlis' ? x.sonAlisTutar : x.ortalamaTutar) ?? 0 }));
+      }
+      return bekle(maliAnalizHesapla({
+        tarih,
+        cariler: cariler.map((c) => ({ id: c.id, kod: c.kod, unvan: c.unvan, tur: c.tur })),
+        cariHareketler: d.cariHareketler.filter((h) => cariler.some((c) => c.id === h.cariId)).map((h) => ({ cariId: h.cariId, tarih: h.tarih, borc: h.borc, alacak: h.alacak })),
+        faturalar: d.faturalar.filter((f) => f.firmaId === firmaId).map((f) => ({ yon: f.yon, tip: f.tip, tarih: f.tarih, kdvToplam: f.kdvToplam, durum: f.durum })),
+        stok,
+        elle: (d.maliKalemler ?? []).filter((x) => x.firmaId === firmaId),
+        cariBas: q.cariBas, cariBit: q.cariBit,
+      }));
+    },
+    async maliKalemleriKaydet(firmaId, kalemler: MaliKalemGirdisi[]) {
+      izin(firmaId, 'cari.yaz');
+      if (kalemler.some((k) => !MALI_KALEM_KODLARI.includes(k.kod) || !Number.isFinite(k.tutar))) throw hata(400, 'gecersiz_girdi', 'Geçersiz kalem.');
+      d.maliKalemler ??= [];
+      for (const k of kalemler) {
+        d.maliKalemler = d.maliKalemler.filter((x) => !(x.firmaId === firmaId && x.kod === k.kod));
+        if (k.tutar !== 0) d.maliKalemler.push({ firmaId, kod: k.kod, tutar: Math.round(k.tutar * 100) / 100, aciklama: k.aciklama?.trim() || null });
+      }
+      kaydet();
+      await bekle(undefined);
     },
     async urunTopluGuncelle(firmaId, urunIdler, alanlar: TopluGuncellemeAlanlari) {
       izin(firmaId, 'stok.yaz');

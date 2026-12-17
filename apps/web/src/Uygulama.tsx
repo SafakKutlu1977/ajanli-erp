@@ -29,6 +29,7 @@ import { StokMenusu } from './bilesenler/StokSekmeleri';
 import { BirimTanimlari, FiyatListesi, HizliStok, PartiListesi, StokEslestirmeSayfasi, StokHareketListesi, TanimListesi, TopluGuncelleme } from './sayfalar/StokTanimlari';
 import { stokTanimTuruMu, type StokTanimTuru } from '@erp/ortak';
 import { ekranAnahtari } from './bilesenler/ekranBilgileri';
+import { MaliAnalizRaporu, MaliKalemler } from './sayfalar/Analiz';
 
 const MENU: { rota: string; ad: string; izin: string; ikon: IkonAdi; hedef?: string }[] = [
   { rota: 'panel', ad: 'Özet', izin: '', ikon: 'ozet' },
@@ -42,6 +43,7 @@ const MENU: { rota: string; ad: string; izin: string; ikon: IkonAdi; hedef?: str
   { rota: 'depolar', ad: 'Depolar', izin: 'stok.oku', ikon: 'depolar' },
   { rota: 'stok', ad: 'Stok', izin: 'stok.oku', ikon: 'stok', hedef: 'stokkartlari' },
   { rota: 'yonetim', ad: 'Yönetim', izin: 'cari.oku', ikon: 'yonetim' },
+  { rota: 'analiz', ad: 'Analiz', izin: 'cari.oku', ikon: 'analiz' },
   { rota: 'raporlar', ad: 'Raporlar', izin: 'cari.oku|stok.oku', ikon: 'raporlar' },
   { rota: 'aktarim', ad: 'Veri aktarımı', izin: 'cari.yaz|stok.yaz', ikon: 'aktarim' },
 ];
@@ -86,7 +88,7 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
   if (!baglam) return <main><Durum hata={hata} yukleniyor /></main>;
 
   const anaRota = rota.startsWith('urun') || rota.startsWith('evrak') || rota.startsWith('stok') || rota === 'fiyatgruplari' || rota.startsWith('fiyatlistesi') || rota === 'birimtanimlari' ? 'stok'
-    : rota.startsWith('rapor') ? 'raporlar' : rota.startsWith('fatura-') ? 'faturalar' : rota.startsWith('irsaliye-') ? 'irsaliyeler' : rota.startsWith('siparis-') ? 'siparisler' : rota.startsWith('teklif-') ? 'teklifler'
+    : rota.startsWith('rapor') ? 'raporlar' : rota.startsWith('analiz') ? 'analiz' : rota.startsWith('fatura-') ? 'faturalar' : rota.startsWith('irsaliye-') ? 'irsaliyeler' : rota.startsWith('siparis-') ? 'siparisler' : rota.startsWith('teklif-') ? 'teklifler'
     : rota.startsWith('cari') ? 'cariler' : rota.startsWith('sevk') ? 'sevkiyat' : rota;
   const ek = (onEk: string) => (rota.startsWith(`${onEk}-`) ? rota.slice(onEk.length + 1) : undefined);
   let sayfa;
@@ -130,6 +132,8 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
   else if (rota === 'aktarim') sayfa = <Aktarim />;
   else if (rota === 'raporlar') sayfa = <Raporlar />;
   else if (rota === 'yonetim') sayfa = <Yonetim />;
+  else if (rota === 'analiz') sayfa = <MaliAnalizRaporu />;
+  else if (rota === 'analiz-kalemler') sayfa = <MaliKalemler />;
   else if (rota === 'asistan') sayfa = <Asistan />;
   else sayfa = <Panel />;
 

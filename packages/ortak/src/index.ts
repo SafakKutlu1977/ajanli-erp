@@ -9,3 +9,4 @@ export * from './envanter.js';
 export * from './yonetim.js';
 export * from './teklif.js';
 export * from './stokTanim.js';
+export * from './maliAnaliz.js';

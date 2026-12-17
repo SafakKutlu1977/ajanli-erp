@@ -29,6 +29,7 @@ const YOLLAR: Record<string, string> = {
   yenile: 'M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5',
   uyari: 'M12 4l9 16H3zM12 10v4M12 17v.1',
   firma: 'M4 21V5l8-2v18M12 8h8v13M7 8h2M7 12h2M7 16h2M15 12h2M15 16h2M3 21h18',
+  analiz: 'M11 4a8 8 0 1 0 8 8h-8zM14 3v7h7a7 7 0 0 0-7-7z',
   para: 'M3 7h18v10H3zM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM6.5 10v.1M17.5 14v.1',
   onay: 'M5 12.5l4.5 4.5L19 7.5',
   kapat: 'M6 6l12 12M18 6L6 18',

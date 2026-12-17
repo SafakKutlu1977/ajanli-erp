@@ -137,6 +137,8 @@ export interface StokEslestirme {
   eslesmeler: { id: string; urunId: string; urunKodu: string; urunAdi: string; cariId: string; cariKodu: string; cariUnvan: string; tedarikciKodu: string | null; fiyat: number | null; tedarikGun: number; varsayilan: boolean }[];
   eksikler: { urunId: string; urunKodu: string; urunAdi: string; cariId: string; cariUnvan: string; siparisSayisi: number }[];
 }
+export interface MaliAnalizSorgusu { tarih?: string; maliyet?: 'ortalama' | 'sonAlis'; cariBas?: string; cariBit?: string }
+export interface MaliKalemGirdisi { kod: string; tutar: number; aciklama?: string }
 export interface TopluGuncellemeAlanlari {
   marka?: string | null; kategori1?: string | null; kategori2?: string | null; kategori3?: string | null; rafReyon?: string | null;
   hesapTuru?: HesapTuru; kdvOrani?: 0 | 1 | 10 | 20; alisKdv?: 0 | 1 | 10 | 20; kritikStok?: number; aktif?: boolean;
@@ -199,7 +201,7 @@ export interface CariEkstresi {
 export type CariHareketSatiri = CariHareket & { faturaId: string | null; cariId: string; cariKod: string; cariUnvan: string };
 export interface TransferGirdisi { kaynakDepoId: string; hedefDepoId: string; urunId: string; miktar: number; aciklama?: string }
 
-import type { KarlilikDonemi, UrunKarliligi, YonetimOzeti } from '@erp/ortak';
+import type { KarlilikDonemi, MaliAnaliz, UrunKarliligi, YonetimOzeti } from '@erp/ortak';
 import type { Aktiflik, BakiyeDurumu, EnvanterSatiri, EnvanterSiralamasi, EnvanterToplami, MaliyetYontemi, OrtalamaDonemi } from '@erp/ortak';
 import type { AktarimSonucu, AktarimTuru, HamSatir, RaporSonucu, RaporTanimi } from '@erp/ortak';
 export type { AktarimSonucu, AktarimTuru, HamSatir, RaporSonucu, RaporTanimi };
@@ -361,6 +363,8 @@ export interface Api {
   fiyatListesi(firmaId: string, tur: 'satis' | 'alis'): Promise<FiyatListesiSatiri[]>;
   stokEslestirme(firmaId: string): Promise<StokEslestirme>;
   urunTopluGuncelle(firmaId: string, urunIdler: string[], alanlar: TopluGuncellemeAlanlari): Promise<{ guncellenen: number; atlanan: number }>;
+  maliAnaliz(firmaId: string, q: MaliAnalizSorgusu): Promise<MaliAnaliz>;
+  maliKalemleriKaydet(firmaId: string, kalemler: MaliKalemGirdisi[]): Promise<void>;
   stokHareketEkle(firmaId: string, g: StokHareketGirdisi): Promise<unknown>;
   transfer(firmaId: string, g: TransferGirdisi): Promise<unknown>;
   aktar(firmaId: string, tur: AktarimTuru, g: AktarimIstegi): Promise<AktarimSonucu>;

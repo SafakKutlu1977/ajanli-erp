@@ -280,6 +280,20 @@ export const EKRANLAR: Record<string, EkranBilgisi> = {
       { metin: 'Parti toplu işlemde partileri işaretleyip tek tıkla fire, çıkış ya da transfer evrakı açarsınız; lot ve SKT satıra kendiliğinden gelir.', hedef: '.islemler' },
     ],
   },
+  analiz: {
+    baslik: 'Mali analiz raporu',
+    adimlar: [
+      { metin: 'Soldaki parametrelerle son hareket tarihini, maliyet yöntemini, döviz türünü ve kurları seçip Çalıştır (F5) ile raporu alırsınız.', hedef: '.rapor-parametre' },
+      { metin: 'Üstte toplam varlık, toplam borç ve net durum var. Net durum varlıklardan borçların düşülmesiyle bulunur.', hedef: '.mali-ozet' },
+      { metin: '"oto" işaretli kalemler cari, fatura ve stok kayıtlarından hesaplanır. Kasa, banka, çek gibi kalemlere satıra tıklayıp tutar girersiniz.', hedef: '.mali-tablolar' },
+    ],
+  },
+  analizKalem: {
+    baslik: 'Elle girilen değerler',
+    adimlar: [
+      { metin: 'Kayıtlardan hesaplanamayan kalemlerin güncel tutarlarını buraya yazıp F2 ile kaydedersiniz. Otomatik kalemlere yazılan tutar düzeltme olarak eklenir.', hedef: '.mali-tablolar' },
+    ],
+  },
   stokListeEk: {
     baslik: 'Stok listeleri',
     adimlar: [
@@ -310,5 +324,6 @@ export function ekranAnahtari(rota: string): string {
   if (rota.startsWith('stokekstre') || rota.startsWith('rapor-stokekstre')) return 'stokekstre';
   if (rota.startsWith('cariekstre') || rota.startsWith('rapor-cariekstre')) return 'cariekstre';
   if (rota.startsWith('stok')) return 'stok';
+  if (rota === 'analiz-kalemler') return 'analizKalem';
   return EKRANLAR[rota] ? rota : 'panel';
 }
