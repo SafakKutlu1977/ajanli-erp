@@ -1,0 +1,73 @@
+/**
+ * Dawn ERP ikonları: 24×24 ızgarada, 1.8 kalınlıkta çizgi ikonlar.
+ * Her iş alanının kendi ikonu vardır; renk her zaman metinden (currentColor) gelir.
+ */
+const YOLLAR: Record<string, string> = {
+  ozet: 'M4 13a8 8 0 0 1 16 0M12 13l4-4M6.5 17h11M4 20h16',
+  asistan: 'M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6zM18.5 14l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8zM5.5 15l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z',
+  cariler: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c.6-3.4 3.2-5.5 6.5-5.5s5.9 2.1 6.5 5.5M16 4.3a3.5 3.5 0 0 1 0 6.4M18 14.8c1.9.7 3.2 2.5 3.5 5.2',
+  urunler: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9',
+  depolar: 'M3 10l9-6 9 6v10H3zM7 20v-7h10v7M7 16h10',
+  stok: 'M12 3l9 4.5-9 4.5-9-4.5zM3 12l9 4.5 9-4.5M3 16.5L12 21l9-4.5',
+  siparisler: 'M8 4h8v3H8zM6 5.5H5a1 1 0 0 0-1 1V20a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V6.5a1 1 0 0 0-1-1h-1M8 12h8M8 16h5',
+  satis: 'M3 4h2.5l2.2 11h10.6L20.5 7H6.5M9.5 19.5a1 1 0 1 0 0 .1M17 19.5a1 1 0 1 0 0 .1',
+  satinalma: 'M4 8h16l-1.5 12h-13zM8.5 8V6.5a3.5 3.5 0 0 1 7 0V8M12 11.5v5M9.5 14l2.5 2.5 2.5-2.5',
+  raporlar: 'M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6M20 16V6',
+  aktarim: 'M12 15V4M7.5 8.5L12 4l4.5 4.5M4 14v5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5',
+  arti: 'M12 5v14M5 12h14',
+  kaydet: 'M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6',
+  gonder: 'M4 12l16-8-6 16-2.5-6.5zM11.5 13.5L20 4',
+  hareket: 'M7 4v16M3.5 16.5L7 20l3.5-3.5M17 20V4M13.5 7.5L17 4l3.5 3.5',
+  transfer: 'M4 8h14M14.5 4.5L18 8l-3.5 3.5M20 16H6M9.5 12.5L6 16l3.5 3.5',
+  rapor: 'M6 3h9l4 4v14H6zM14.5 3v4.5H19M9 17v-3M12.5 17v-6M16 17v-4',
+  cikis: 'M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10',
+  yenile: 'M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5',
+  uyari: 'M12 4l9 16H3zM12 10v4M12 17v.1',
+  firma: 'M4 21V5l8-2v18M12 8h8v13M7 8h2M7 12h2M7 16h2M15 12h2M15 16h2M3 21h18',
+  para: 'M3 7h18v10H3zM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM6.5 10v.1M17.5 14v.1',
+  onay: 'M5 12.5l4.5 4.5L19 7.5',
+  kapat: 'M6 6l12 12M18 6L6 18',
+};
+
+export type IkonAdi = keyof typeof YOLLAR;
+
+export function Ikon({ ad, boyut = 20 }: { ad: IkonAdi; boyut?: number }) {
+  return (
+    <svg className="ikon" width={boyut} height={boyut} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={YOLLAR[ad]} />
+    </svg>
+  );
+}
+
+/** Dawn ERP logosu: ufuk çizgisinden doğan güneş, üç ışık şeridi. */
+export function LogoIsaret({ boyut = 36 }: { boyut?: number }) {
+  return (
+    <svg width={boyut} height={boyut} viewBox="0 0 48 48" aria-hidden="true" className="logo-isaret">
+      <defs>
+        <linearGradient id="dawn-gok" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#2a1f45" />
+          <stop offset="1" stopColor="#4a2a52" />
+        </linearGradient>
+        <linearGradient id="dawn-gunes" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#ffc15e" />
+          <stop offset="1" stopColor="#ff6a3d" />
+        </linearGradient>
+      </defs>
+      <rect width="48" height="48" rx="12" fill="url(#dawn-gok)" />
+      <path d="M11 30a13 13 0 0 1 26 0z" fill="url(#dawn-gunes)" />
+      <path d="M24 9v5M12.5 14l3 3.5M35.5 14l-3 3.5" stroke="#ffc15e" strokeWidth="2.6" strokeLinecap="round" />
+      <path d="M7 30h34" stroke="#fff4e6" strokeWidth="2.6" strokeLinecap="round" />
+      <path d="M13 35.5h22M18 40.5h12" stroke="#ff8a4c" strokeWidth="2.6" strokeLinecap="round" opacity=".85" />
+    </svg>
+  );
+}
+
+export function Logo({ boyut = 36 }: { boyut?: number }) {
+  return (
+    <div className="logo">
+      <LogoIsaret boyut={boyut} />
+      <span className="logo-yazi">Dawn<span>ERP</span></span>
+    </div>
+  );
+}

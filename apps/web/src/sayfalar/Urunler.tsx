@@ -1,3 +1,4 @@
+import { Ikon } from '../bilesenler/Ikon';
 import { useState } from 'react';
 import type { Birim } from '../api/tipler';
 import { useBaglam } from '../baglam';
@@ -17,10 +18,10 @@ export function Urunler() {
 
   return (
     <>
-      <Baslik baslik="Ürünler" aciklama={merkezFirma
+      <Baslik ikon="urunler" baslik="Ürünler" aciklama={merkezFirma
         ? 'Ortak ürünler tüm franchise ağıyla paylaşılır.'
         : 'Merkezin ortak ürünlerini kullanırsınız; yalnızca size özel ürünleri buradan ekleyebilirsiniz.'}>
-        {izin('stok.yaz') && <button className="ana" onClick={() => { form.sifirla(); setAcik(true); }}>Yeni ürün</button>}
+        {izin('stok.yaz') && <button className="ana" onClick={() => { form.sifirla(); setAcik(true); }}><Ikon ad="arti" />Yeni ürün</button>}
       </Baslik>
       <div className="filtre"><label>Ara<input id="urun-ara" placeholder="Ad, kod veya barkod" value={ara} onChange={(e) => setAra(e.target.value)} /></label></div>
       <section className="panel">

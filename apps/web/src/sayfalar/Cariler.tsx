@@ -1,3 +1,4 @@
+import { Ikon } from '../bilesenler/Ikon';
 import { useState } from 'react';
 import type { BelgeTuru, CariTuru } from '../api/tipler';
 import { useBaglam } from '../baglam';
@@ -24,8 +25,8 @@ export function Cariler() {
 
   return (
     <>
-      <Baslik baslik="Cariler" aciklama="Müşteri ve tedarikçi hesapları. (B) borçlu, (A) alacaklı bakiye.">
-        {izin('cari.yaz') && <button className="ana" onClick={() => { form.sifirla(); setAcik(true); }}>Yeni cari</button>}
+      <Baslik ikon="cariler" baslik="Cariler" aciklama="Müşteri ve tedarikçi hesapları. (B) borçlu, (A) alacaklı bakiye.">
+        {izin('cari.yaz') && <button className="ana" onClick={() => { form.sifirla(); setAcik(true); }}><Ikon ad="arti" />Yeni cari</button>}
       </Baslik>
       <div className="filtre">
         <label>Ara<input id="cari-ara" placeholder="Unvan, kod veya vergi no" value={ara} onChange={(e) => setAra(e.target.value)} /></label>
@@ -84,8 +85,8 @@ export function CariDetay({ cariId }: { cariId: string }) {
       <Durum hata={hata} yukleniyor={!veri} />
       {veri && (
         <>
-          <Baslik baslik={veri.unvan} aciklama={<>{veri.kod} · {CARI_TURLERI[veri.tur]}{veri.vergiNo && ` · VKN ${veri.vergiNo}`}{veri.telefon && ` · ${veri.telefon}`}</>}>
-            {izin('cari.yaz') && <button className="ana" onClick={() => { form.sifirla(); setAcik(true); }}>Hareket ekle</button>}
+          <Baslik ikon="cariler" baslik={veri.unvan} aciklama={<>{veri.kod} · {CARI_TURLERI[veri.tur]}{veri.vergiNo && ` · VKN ${veri.vergiNo}`}{veri.telefon && ` · ${veri.telefon}`}</>}>
+            {izin('cari.yaz') && <button className="ana" onClick={() => { form.sifirla(); setAcik(true); }}><Ikon ad="arti" />Hareket ekle</button>}
           </Baslik>
           <div className="rakamlar">
             <div className={risk ? 'uyari' : ''}><b><Bakiye n={veri.bakiye} /></b><span>Bakiye</span></div>

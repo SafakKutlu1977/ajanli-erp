@@ -1,3 +1,4 @@
+import { Ikon } from '../bilesenler/Ikon';
 import { useState } from 'react';
 import { useBaglam } from '../baglam';
 import { Baslik, Durum, Pencere, useForm, useVeri } from '../bilesenler/ortak';
@@ -13,8 +14,8 @@ export function Depolar() {
 
   return (
     <>
-      <Baslik baslik="Depolar" aciklama="Merkez depo, şube mutfakları ve soğuk odalar.">
-        {izin('stok.yaz') && <button className="ana" onClick={() => { form.sifirla(); setAcik(true); }}>Yeni depo</button>}
+      <Baslik ikon="depolar" baslik="Depolar" aciklama="Merkez depo, şube mutfakları ve soğuk odalar.">
+        {izin('stok.yaz') && <button className="ana" onClick={() => { form.sifirla(); setAcik(true); }}><Ikon ad="arti" />Yeni depo</button>}
       </Baslik>
       <section className="panel">
         <Durum hata={hata} yukleniyor={!veri} />

@@ -1,3 +1,4 @@
+import { Ikon } from '../bilesenler/Ikon';
 import { useEffect, useRef, useState } from 'react';
 import { useBaglam } from '../baglam';
 import { Baslik, hataMesaji, miktar } from '../bilesenler/ortak';
@@ -55,7 +56,7 @@ export function Asistan() {
 
   return (
     <>
-      <Baslik baslik="Asistan" aciklama="Ne istediğinizi yazın; asistan işi raporlama ya da stok ajanına verir. Ajanlar yalnızca sizin görebildiğiniz verilere bakar ve kayıt değiştirmez.">
+      <Baslik ikon="asistan" baslik="Asistan" aciklama="Ne istediğinizi yazın; asistan işi raporlama ya da stok ajanına verir. Ajanlar yalnızca sizin görebildiğiniz verilere bakar ve kayıt değiştirmez.">
         {konusmalar.length > 0 && <button className="sade" onClick={() => setKonusmalar([])}>Konuşmayı temizle</button>}
       </Baslik>
 
@@ -83,7 +84,7 @@ export function Asistan() {
         <textarea id="asistan-mesaj" aria-label="Asistana mesaj" rows={2} maxLength={4000} value={mesaj} placeholder="Örneğin: Kadıköy deposunda patates ne zaman biter?"
           onChange={(e) => setMesaj(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sor(mesaj); } }} />
-        <button className="ana" disabled={bekliyor || !mesaj.trim()}>{bekliyor ? 'Çalışıyor…' : 'Gönder'}</button>
+        <button className="ana" disabled={bekliyor || !mesaj.trim()}><Ikon ad="gonder" />{bekliyor ? 'Çalışıyor…' : 'Gönder'}</button>
       </form>
     </>
   );
@@ -107,7 +108,7 @@ function Yanit({ y, raporuAc }: { y: AjanYaniti; raporuAc: () => void }) {
       {y.raporOnerisi && (
         <div className="oneri">
           <div><b>{y.raporOnerisi.baslik}</b><span>{y.raporOnerisi.aciklama}</span></div>
-          <button className="ana" onClick={raporuAc}>Rapor tasarımcısında aç</button>
+          <button className="ana" onClick={raporuAc}><Ikon ad="rapor" />Rapor tasarımcısında aç</button>
         </div>
       )}
       {y.adimlar.length > 0 && (

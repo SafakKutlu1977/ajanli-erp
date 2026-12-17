@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import type { Api } from '../api/tipler';
 import { hataMesaji } from '../bilesenler/ortak';
+import { Logo } from '../bilesenler/Ikon';
+import { ShafakSahnesi } from './Panel';
 
 export function Giris({ api, demo, girildi }: { api: Api; demo: boolean; girildi: () => void }) {
   const [eposta, setEposta] = useState('');
@@ -14,10 +16,11 @@ export function Giris({ api, demo, girildi }: { api: Api; demo: boolean; girildi
   return (
     <div className="giris">
       <section className="sol">
-        <div className="logo">Ajanlı <span>ERP</span></div>
+        <ShafakSahnesi />
+        <Logo boyut={44} />
         <div>
-          <h1>Bütün franchise ağınız tek ekranda.</h1>
-          <p>Merkez tüm şubelerin stoğunu ve carisini görür. Her franchise yalnızca kendi verisiyle çalışır.</p>
+          <h1>İşinize her sabah net bir bakış.</h1>
+          <p>Cari, stok, depo ve raporlar tek yerde. Merkez bütün franchise ağını görür, her şube kendi verisiyle çalışır; yapay zekâ ajanları da işin yükünü alır.</p>
         </div>
         <div className="agac" aria-label="Örnek franchise yapısı">
           <div className="m"><b>Örnek Burger Gıda A.Ş.</b><small>Merkez</small></div>
@@ -27,7 +30,7 @@ export function Giris({ api, demo, girildi }: { api: Api; demo: boolean; girildi
       </section>
       <section className="sag">
         <form onSubmit={(e) => { e.preventDefault(); gir(eposta, parola); }}>
-          <h2>Giriş yap</h2>
+          <h2>Dawn ERP'ye giriş</h2>
           <label>E-posta<input id="eposta" type="email" autoComplete="username" required value={eposta} onChange={(e) => setEposta(e.target.value)} /></label>
           <label>Parola<input id="parola" type="password" autoComplete="current-password" required value={parola} onChange={(e) => setParola(e.target.value)} /></label>
           {hata && <div className="hata" role="alert">{hata}</div>}

@@ -1,7 +1,7 @@
-# Ajanlı ERP
+# Dawn ERP
 
 Franchise yapısını destekleyen, yapay zekâ ajanlarıyla çalışan bulut ERP.
-Mimari taslak: proje dokümanı "Ajanlı ERP mimari taslağı".
+Mimari taslak: proje dokümanı "Ajanlı ERP mimari taslağı" (proje sonradan Dawn ERP adını aldı).
 
 ## Durum
 

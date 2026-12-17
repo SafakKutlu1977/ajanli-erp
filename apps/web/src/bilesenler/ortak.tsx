@@ -1,3 +1,4 @@
+import { Ikon, type IkonAdi } from './Ikon';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ApiHatasi } from '../api/tipler';
 
@@ -68,10 +69,13 @@ export function Durum({ hata, yukleniyor }: { hata?: string; yukleniyor: boolean
   return null;
 }
 
-export function Baslik(p: { baslik: string; aciklama?: ReactNode; children?: ReactNode }) {
+export function Baslik(p: { baslik: string; aciklama?: ReactNode; children?: ReactNode; ikon?: IkonAdi }) {
   return (
     <div className="baslik">
-      <div><h1>{p.baslik}</h1>{p.aciklama && <p>{p.aciklama}</p>}</div>
+      <div className="baslik-sol">
+        {p.ikon && <span className="baslik-ikon"><Ikon ad={p.ikon} boyut={26} /></span>}
+        <div><h1>{p.baslik}</h1>{p.aciklama && <p>{p.aciklama}</p>}</div>
+      </div>
       {p.children && <div className="dugmeler">{p.children}</div>}
     </div>
   );

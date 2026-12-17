@@ -1,3 +1,4 @@
+import { Ikon } from '../bilesenler/Ikon';
 import { useState } from 'react';
 import type { StokHareketGirdisi, StokHareketTuru } from '../api/tipler';
 import { useBaglam } from '../baglam';
@@ -28,10 +29,10 @@ export function Stok({ depoId: ilkDepo }: { depoId?: string }) {
 
   return (
     <>
-      <Baslik baslik="Stok" aciklama="Depo bazında anlık miktarlar ve hareket geçmişi.">
+      <Baslik ikon="stok" baslik="Stok" aciklama="Depo bazında anlık miktarlar ve hareket geçmişi.">
         {izin('stok.yaz') && <>
-          <button className="ana" onClick={() => ac('hareket')}>Stok hareketi</button>
-          <button onClick={() => ac('transfer')}>Depolar arası transfer</button>
+          <button className="ana" onClick={() => ac('hareket')}><Ikon ad="hareket" />Stok hareketi</button>
+          <button onClick={() => ac('transfer')}><Ikon ad="transfer" />Depolar arası transfer</button>
         </>}
       </Baslik>
       <div className="filtre">

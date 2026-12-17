@@ -95,7 +95,7 @@ export function Aktarim() {
 
   return (
     <>
-      <Baslik baslik="Veri aktarımı" aciklama="Logo, Mikro, Netsis veya Excel'den cari ve ürün listelerini içeri alın. Önce önizleme yapılır, onaylamadan hiçbir şey kaydedilmez." />
+      <Baslik ikon="aktarim" baslik="Veri aktarımı" aciklama="Logo, Mikro, Netsis veya Excel'den cari ve ürün listelerini içeri alın. Önce önizleme yapılır, onaylamadan hiçbir şey kaydedilmez." />
 
       <section className="panel adim">
         <h2>1. Ne aktarılacak?</h2>

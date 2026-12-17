@@ -1,3 +1,4 @@
+import { Ikon } from '../bilesenler/Ikon';
 import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { AJAN_RAPOR_ANAHTARI } from './Asistan';
 import { HAZIR_RAPORLAR, VERI_SETLERI, pivotla, veriSeti, type Gorunum, type RaporSonucu, type RaporTanimi, type VeriSetiAdi } from '@erp/ortak';
@@ -98,9 +99,9 @@ export function Raporlar() {
 
   return (
     <>
-      <Baslik baslik="Raporlar" aciklama="Alanları sürükleyip kutulara bırakın; rapor anında güncellenir.">
-        <button onClick={() => yukle(bosTanim(tanim.veriSeti), 'Yeni rapor')}>Yeni rapor</button>
-        <button className="ana" disabled={!tanim.degerler.length} onClick={() => { form.setF({ ad: ad === 'Yeni rapor' ? '' : ad, paylasim: 'kisisel' }); setKaydetAcik(true); }}>Kaydet</button>
+      <Baslik ikon="raporlar" baslik="Raporlar" aciklama="Alanları sürükleyip kutulara bırakın; rapor anında güncellenir.">
+        <button onClick={() => yukle(bosTanim(tanim.veriSeti), 'Yeni rapor')}><Ikon ad="arti" />Yeni rapor</button>
+        <button className="ana" disabled={!tanim.degerler.length} onClick={() => { form.setF({ ad: ad === 'Yeni rapor' ? '' : ad, paylasim: 'kisisel' }); setKaydetAcik(true); }}><Ikon ad="kaydet" />Kaydet</button>
       </Baslik>
 
       <div className="tasarimci">

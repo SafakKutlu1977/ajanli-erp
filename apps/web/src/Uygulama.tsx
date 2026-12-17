@@ -11,16 +11,17 @@ import { Stok } from './sayfalar/Stok';
 import { Aktarim } from './sayfalar/Aktarim';
 import { Raporlar } from './sayfalar/Raporlar';
 import { Asistan } from './sayfalar/Asistan';
+import { Ikon, Logo, type IkonAdi } from './bilesenler/Ikon';
 
-const MENU = [
-  { rota: 'panel', ad: 'Özet', izin: '' },
-  { rota: 'asistan', ad: 'Asistan', izin: 'cari.oku|stok.oku' },
-  { rota: 'cariler', ad: 'Cariler', izin: 'cari.oku' },
-  { rota: 'urunler', ad: 'Ürünler', izin: 'stok.oku' },
-  { rota: 'depolar', ad: 'Depolar', izin: 'stok.oku' },
-  { rota: 'stok', ad: 'Stok', izin: 'stok.oku' },
-  { rota: 'raporlar', ad: 'Raporlar', izin: 'cari.oku|stok.oku' },
-  { rota: 'aktarim', ad: 'Veri aktarımı', izin: 'cari.yaz|stok.yaz' },
+const MENU: { rota: string; ad: string; izin: string; ikon: IkonAdi }[] = [
+  { rota: 'panel', ad: 'Özet', izin: '', ikon: 'ozet' },
+  { rota: 'asistan', ad: 'Asistan', izin: 'cari.oku|stok.oku', ikon: 'asistan' },
+  { rota: 'cariler', ad: 'Cariler', izin: 'cari.oku', ikon: 'cariler' },
+  { rota: 'urunler', ad: 'Ürünler', izin: 'stok.oku', ikon: 'urunler' },
+  { rota: 'depolar', ad: 'Depolar', izin: 'stok.oku', ikon: 'depolar' },
+  { rota: 'stok', ad: 'Stok', izin: 'stok.oku', ikon: 'stok' },
+  { rota: 'raporlar', ad: 'Raporlar', izin: 'cari.oku|stok.oku', ikon: 'raporlar' },
+  { rota: 'aktarim', ad: 'Veri aktarımı', izin: 'cari.yaz|stok.yaz', ikon: 'aktarim' },
 ];
 
 const hashOku = () => location.hash.slice(1) || 'panel';
@@ -78,7 +79,7 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
     <Baglam.Provider value={baglam}>
       <div className="duzen">
         <aside className="yan">
-          <div className="logo">Ajanlı <span>ERP</span></div>
+          <Logo />
           {ben!.firmalar.length > 1 && (
             <select aria-label="Firma" id="firma-secici" value={firmaId} onChange={(e) => {
               setFirmaId(e.target.value); sakla('erp.firma', e.target.value);
@@ -89,13 +90,13 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
           )}
           <nav>
             {MENU.filter((m) => !m.izin || m.izin.split('|').some(baglam.izin)).map((m) => (
-              <a key={m.rota} href={`#${m.rota}`} className={anaRota === m.rota ? 'aktif' : ''}>{m.ad}</a>
+              <a key={m.rota} href={`#${m.rota}`} className={anaRota === m.rota ? 'aktif' : ''}><Ikon ad={m.ikon} />{m.ad}</a>
             ))}
           </nav>
           <div className="alt">
             <span>{ben!.adSoyad}</span>
-            <button onClick={() => { api.cikis(); sakla('erp.firma'); setBen(undefined); setOturum(false); }}>Çıkış</button>
-            {demo && sifirla && <button onClick={() => { sifirla(); location.reload(); }}>Örnek veriyi sıfırla</button>}
+            <button onClick={() => { api.cikis(); sakla('erp.firma'); setBen(undefined); setOturum(false); }}><Ikon ad="cikis" boyut={18} />Çıkış</button>
+            {demo && sifirla && <button onClick={() => { sifirla(); location.reload(); }}><Ikon ad="yenile" boyut={18} />Örnek veriyi sıfırla</button>}
           </div>
         </aside>
         <main key={firmaId}>{sayfa}</main>
