@@ -1,44 +1,20 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { eanGecerli, magazaIciBarkod } from '@erp/ortak';
+import { magazaIciBarkod } from '@erp/ortak';
 import { useBaglam } from '../baglam';
 import { Ikon, type IkonAdi } from '../bilesenler/Ikon';
 import { Durum, hataMesaji, miktar, tarih, tl, useVeri } from '../bilesenler/ortak';
 import type { Birim, Cari, Depo, StokHareket, Urun, UrunFiyat, UrunKartGirdisi, UrunKarti } from '../api/tipler';
 import { BIRIMLER, HESAP_TURLERI, KDV_ORANLARI, bosKart, kartGirdisi, temizle } from '../api/urunKarti';
 import { HAREKET_ADLARI } from './Stok';
+import { BarkodDurumu, Grup, Liste, SayiKutusu } from '../bilesenler/kartAraclari';
+import { BoyutluMalzeme, Dokumanlar, Eticaret, KarmaKoli, useResimler } from './UrunKartiEk';
+import { olayYay } from '../bilesenler/olaylar';
 
 const KOPYA = 'erp.urun.kopya';
-const SEKME_SIRASI = ['genel', 'birimler', 'fiyatlar', 'depolar', 'tedarikciler', 'alternatifler', 'pos', 'aciklama', 'hareketler'] as const;
+const SEKME_SIRASI = ['genel', 'birimler', 'fiyatlar', 'depolar', 'boyutlar', 'karma', 'eticaret', 'tedarikciler', 'alternatifler', 'pos', 'aciklama', 'dokumanlar', 'hareketler'] as const;
 type Sekme = typeof SEKME_SIRASI[number];
 
-/** Türkçe ondalık (virgül) de kabul eden sayı kutusu. Boş bırakılırsa null döner. */
-function SayiKutusu({ deger, degistir, ...p }: { deger: number | null | undefined; degistir: (n: number | null) => void } & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'value'>) {
-  const [t, setT] = useState(deger == null ? '' : String(deger));
-  useEffect(() => {
-    const n = t.trim() === '' ? null : Number(t.replace(',', '.'));
-    if (n !== deger) setT(deger == null ? '' : String(deger));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [deger]);
-  return (
-    <input inputMode="decimal" {...p} value={t} onChange={(e) => {
-      const v = e.target.value;
-      setT(v);
-      if (v.trim() === '') return degistir(null);
-      const n = Number(v.replace(',', '.'));
-      if (!Number.isNaN(n)) degistir(n);
-    }} />
-  );
-}
 
-function Grup({ baslik, ikon, children, aciklama }: { baslik: string; ikon: IkonAdi; children: ReactNode; aciklama?: string }) {
-  return (
-    <fieldset className="grup">
-      <legend><Ikon ad={ikon} boyut={18} />{baslik}</legend>
-      {aciklama && <p className="ipucu">{aciklama}</p>}
-      {children}
-    </fieldset>
-  );
-}
 
 export function UrunKartiSayfasi({ id }: { id: string }) {
   const { api, firmaId, ben, git, izin } = useBaglam();
@@ -109,7 +85,7 @@ export function UrunKartiSayfasi({ id }: { id: string }) {
   async function kaydet() {
     if (mesgul || !yazabilir) return;
     if (!g.kod.trim() || g.ad.trim().length < 2) {
-      setHata('Kod ve en az 2 harfli ad girilmeli.'); setSekme('genel'); kodRef.current?.focus(); return;
+      setHata('Kod ve en az 2 harfli ad girilmeli.'); olayYay({ tur: 'hata', mesaj: 'Kod ve en az 2 harfli ad girilmeli.' }); setSekme('genel'); kodRef.current?.focus(); return;
     }
     setMesgul(true); setHata(undefined); setBilgi(undefined);
     try {
@@ -135,7 +111,7 @@ export function UrunKartiSayfasi({ id }: { id: string }) {
   const kopyala = () => {
     if (degisti && !confirm('Kaydedilmemiş değişiklikler kopyaya taşınır ama bu kart kaydedilmez. Devam edilsin mi?')) return;
     const { guncelleme: _g, ...k } = g;
-    sessionStorage.setItem(KOPYA, JSON.stringify({ ...k, kod: '', barkod: '', barkodlar: [], ad: `${g.ad} (kopya)` }));
+    sessionStorage.setItem(KOPYA, JSON.stringify({ ...k, kod: '', barkod: '', barkodlar: [], varyantlar: g.varyantlar.map((v) => ({ ...v, barkod: '' })), ad: `${g.ad} (kopya)` }));
     if (yeni) location.reload(); else git('urun-yeni');
   };
 
@@ -153,19 +129,33 @@ export function UrunKartiSayfasi({ id }: { id: string }) {
     return () => removeEventListener('keydown', dinle);
   }, []);
 
+  // Dar ekranda seçilen sekme görünür alana kaydırılır (ilk açılışta değil).
+  const ilkSekme = useRef(true);
+  useEffect(() => {
+    if (ilkSekme.current) { ilkSekme.current = false; return; }
+    document.querySelector('.kart-sekmeler .secili')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [sekme]);
+
   const depoSatirlari = useMemo(() => kart?.depolar
     ?? (yardimci.veri?.depolar ?? []).map((d: Depo) => ({ depoId: d.id, depoAdi: d.ad, miktar: 0 })), [kart, yardimci.veri]);
   const ozelSayi = Object.keys(g.ozelAlanlar).length;
+  const resimler = useResimler(kart);
+  const kapakId = kart?.dokumanlar.find((d) => d.kapak)?.id ?? kart?.dokumanlar.find((d) => d.tur.startsWith('image/'))?.id;
+  const kapak = kapakId ? resimler[kapakId] : undefined;
 
   const SEKMELER: { ad: Sekme; baslik: string; ikon: IkonAdi; sayi?: number }[] = [
     { ad: 'genel', baslik: 'Genel', ikon: 'ayarlar' },
     { ad: 'birimler', baslik: 'Birimler ve barkodlar', ikon: 'barkod', sayi: g.birimler.length + g.barkodlar.length },
     { ad: 'fiyatlar', baslik: 'Fiyatlar', ikon: 'para', sayi: g.fiyatlar.length },
     { ad: 'depolar', baslik: 'Depolar', ikon: 'depolar', sayi: g.depolar.length },
+    { ad: 'boyutlar', baslik: 'Boyutlu malzeme', ikon: 'etiket', sayi: g.varyantlar.length },
+    { ad: 'karma', baslik: 'Karma koli / reçete', ikon: 'kopyala', sayi: g.bilesenler.length },
+    { ad: 'eticaret', baslik: 'E-Ticaret', ikon: 'satis' },
     { ad: 'tedarikciler', baslik: 'Tedarikçiler', ikon: 'satinalma', sayi: g.tedarikciler.length },
     { ad: 'alternatifler', baslik: 'Alternatifler', ikon: 'transfer', sayi: g.alternatifler.length },
     { ad: 'pos', baslik: 'Restoran ve POS', ikon: 'restoran' },
     { ad: 'aciklama', baslik: 'Açıklama ve özel alanlar', ikon: 'not', sayi: ozelSayi },
+    { ad: 'dokumanlar', baslik: 'Dökümanlar', ikon: 'indir', sayi: kart?.dokumanlar.length },
     { ad: 'hareketler', baslik: 'Stok hareketleri', ikon: 'hareket' },
   ];
 
@@ -193,7 +183,7 @@ export function UrunKartiSayfasi({ id }: { id: string }) {
         <div className="kart-govde">
           <section className="panel kart-ust">
             <div className="kart-kimlik">
-              <span className="baslik-ikon"><Ikon ad="urunler" boyut={26} /></span>
+              {kapak ? <img className="kart-kapak" src={kapak} alt="" /> : <span className="baslik-ikon"><Ikon ad="urunler" boyut={26} /></span>}
               <div>
                 <h1>{yeni ? 'Yeni stok kartı' : g.ad || kart?.ad}</h1>
                 <div className="kart-rozetler">
@@ -233,7 +223,7 @@ export function UrunKartiSayfasi({ id }: { id: string }) {
           <div className="kart-sekmeler" role="tablist" aria-label="Kart sekmeleri">
             {SEKMELER.map((s, i) => (
               <button key={s.ad} role="tab" aria-selected={sekme === s.ad} className={sekme === s.ad ? 'secili' : ''} onClick={() => setSekme(s.ad)}
-                title={`Alt + ${i + 1}`} disabled={s.ad === 'hareketler' && yeni}>
+                title={i < 9 ? `Alt + ${i + 1}` : undefined} disabled={s.ad === 'hareketler' && yeni}>
                 <Ikon ad={s.ikon} boyut={18} />{s.baslik}{!!s.sayi && <span className="sayac">{s.sayi}</span>}
               </button>
             ))}
@@ -460,6 +450,11 @@ export function UrunKartiSayfasi({ id }: { id: string }) {
               </div>
             )}
 
+            {sekme === 'boyutlar' && <BoyutluMalzeme g={g} set={set} kilitli={kilitli} />}
+            {sekme === 'karma' && <KarmaKoli g={g} set={set} kilitli={kilitli} kart={kart} urunler={yrd?.urunler ?? []} />}
+            {sekme === 'eticaret' && <Eticaret g={g} set={set} kilitli={kilitli} kapak={kapak} />}
+            {sekme === 'dokumanlar' && <Dokumanlar kart={kart} yazabilir={yazabilir} merkez={merkezFirma} resimler={resimler}
+              degisti={(d) => setKart((k) => (k ? { ...k, dokumanlar: d } : k))} />}
             {sekme === 'hareketler' && kart && <Hareketler urunId={kart.id} birim={g.birim} />}
           </section>
 
@@ -479,27 +474,7 @@ export function UrunKartiSayfasi({ id }: { id: string }) {
   );
 }
 
-function BarkodDurumu({ barkod }: { barkod: string }) {
-  if (!/^\d{8}$|^\d{12,14}$/.test(barkod)) return null;
-  return eanGecerli(barkod)
-    ? <small className="arti">EAN kontrol hanesi doğru</small>
-    : <small className="eksi">Kontrol hanesi hatalı, okutulamayabilir</small>;
-}
 
-function Liste<T>(p: { satirlar: T[]; ciz: (x: T, i: number) => ReactNode; ekle: () => void; sil: (i: number) => void; kilitli: boolean; bos: string }) {
-  return (
-    <div className="liste-duzen">
-      {p.satirlar.length === 0 && <p className="bos">{p.bos}</p>}
-      {p.satirlar.map((x, i) => (
-        <div className="liste-satir" key={i}>
-          {p.ciz(x, i)}
-          {!p.kilitli && <button type="button" className="ikon-dugme" aria-label="Satırı sil" title="Satırı sil" onClick={() => p.sil(i)}><Ikon ad="sil" /></button>}
-        </div>
-      ))}
-      {!p.kilitli && <button type="button" onClick={p.ekle}><Ikon ad="arti" />Satır ekle</button>}
-    </div>
-  );
-}
 
 const fiyatYazi = (f: UrunFiyat) =>
   `${f.paraBirimi === 'TRY' ? tl(f.fiyat) : `${f.fiyat.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ${f.paraBirimi}`}${f.kdvDahil ? ' (KDV dahil)' : ''}`;

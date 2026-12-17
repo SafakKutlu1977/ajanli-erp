@@ -56,9 +56,22 @@ export interface UrunKartGirdisi {
   depolar: { depoId: string; asgari: number; azami?: number | null; raf?: string | null }[];
   tedarikciler: { cariId: string; tedarikciUrunKodu?: string | null; tedarikGun: number; fiyat?: number | null; varsayilan: boolean }[];
   alternatifler: string[];
+  boyutlar: { ad: string; degerler: string[] }[];
+  varyantlar: UrunVaryant[];
+  bilesenler: { bilesenId: string; miktar: number }[];
+  eticaret: UrunEticaret;
   guncelleme?: string;
 }
-export interface UrunKarti extends Omit<UrunKartGirdisi, 'depolar' | 'tedarikciler' | 'alternatifler'> {
+export interface UrunVaryant { kod: string; ozellikler: Record<string, string>; barkod?: string | null; fiyatFarki: number; aktif: boolean }
+export interface UrunEticaret {
+  yayinda?: boolean; baslik?: string | null; aciklama?: string | null; url?: string | null; kategoriYolu?: string | null;
+  anahtarKelimeler?: string | null; agirlikKg?: number | null; enCm?: number | null; boyCm?: number | null; yukseklikCm?: number | null;
+}
+export interface UrunDokuman { id: string; ad: string; tur: string; boyut: number; kapak: boolean; ortak: boolean; bizim: boolean; zaman: string }
+export interface DokumanGirdisi { ad: string; tur: string; icerik: string; kapak?: boolean; ortak?: boolean }
+export interface UrunKarti extends Omit<UrunKartGirdisi, 'depolar' | 'tedarikciler' | 'alternatifler' | 'bilesenler'> {
+  bilesenler: { bilesenId: string; kod: string; ad: string; birim: Birim; miktar: number; stok: number }[];
+  dokumanlar: UrunDokuman[];
   id: string; sahipFirmaId: string; duzenlenebilir: boolean; guncelleme: string;
   tavsiyeFiyatlar: UrunFiyat[];
   depolar: { depoId: string; depoAdi: string; ayarli: boolean; asgari: number; azami: number | null; raf: string | null; miktar: number }[];
@@ -160,6 +173,9 @@ export interface Api {
   urun(firmaId: string, id: string): Promise<UrunKarti>;
   urunEkle(firmaId: string, g: Partial<UrunKartGirdisi> & Pick<UrunKartGirdisi, 'kod' | 'ad'>): Promise<UrunKarti>;
   urunGuncelle(firmaId: string, id: string, g: UrunKartGirdisi): Promise<UrunKarti>;
+  dokumanYukle(firmaId: string, urunId: string, g: DokumanGirdisi): Promise<UrunDokuman>;
+  dokumanIndir(firmaId: string, urunId: string, dokId: string): Promise<Blob>;
+  dokumanSil(firmaId: string, urunId: string, dokId: string): Promise<void>;
   depolar(firmaId: string): Promise<Depo[]>;
   depoEkle(firmaId: string, g: DepoGirdisi): Promise<Depo>;
   subeler(firmaId: string): Promise<Sube[]>;

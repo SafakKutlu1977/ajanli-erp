@@ -4,7 +4,7 @@
  * tarayıcıda saklanır; başka kimse görmez.
  */
 import { ETIKETLER, HAZIR_RAPORLAR, faturaNo, ublFaturaXml, satirTutari, siparisNo, siparisToplamlari, teslimSonrasiDurum, SIPARIS_DURUMLARI, SIPARIS_TURLERI, type SiparisTuru, aktarimPlanla, cariSatiriDogrula, raporTanimiDenetle, raporuBellekteCalistir, urunSatiriDogrula, veriSeti, type RaporTanimi } from '@erp/ortak';
-import { ApiHatasi, type FaturaAyarGirdisi, type FaturaDetay, type FaturaSenaryo, type SiparisDetay, type SiparisSatir, type AjanAdimi, type AjanYaniti, type StokUyarisi, type KayitliRapor, type Api, type Ben, type Cari, type CariHareket, type Depo, type FirmaTuru, type StokHareket, type Sube, type Urun, type UrunFiyat, type UrunKartGirdisi, type UrunKarti } from './tipler';
+import { ApiHatasi, type FaturaAyarGirdisi, type FaturaDetay, type FaturaSenaryo, type SiparisDetay, type SiparisSatir, type AjanAdimi, type AjanYaniti, type StokUyarisi, type KayitliRapor, type Api, type Ben, type Cari, type CariHareket, type Depo, type FirmaTuru, type StokHareket, type Sube, type Urun, type UrunDokuman, type UrunFiyat, type UrunKartGirdisi, type UrunKarti } from './tipler';
 import { bosKart } from './urunKarti';
 
 interface Firma { id: string; unvan: string; tur: FirmaTuru; vergiNo: string; ayar?: FaturaAyarGirdisi }
@@ -32,10 +32,11 @@ interface Durum {
   raporlar?: (KayitliRapor & { olusturan: string })[];
   siparisler: (SiparisDetay & { firmaId: string; sira: number })[];
   faturalar: DemoFatura[];
+  dokumanlar?: (UrunDokuman & { firmaId: string; urunId: string; veri: string })[];
 }
 
 export const DEMO_PAROLA = 'demo';
-const ANAHTAR = 'erp.demo.v4';
+const ANAHTAR = 'erp.demo.v5';
 const OTURUM = 'erp.demo.oturum';
 
 const KULLANICILAR: Kullanici[] = [
@@ -106,6 +107,8 @@ function baslangic(): Durum {
       { ...urun('u6', 'YRL-001', 'Ev yapımı limonata', 'LT', 10, 10), ortak: false, sahipFirmaId: 'f-kadikoy' },
       urun('u7', 'MNU-001', 'Klasik burger menü', 'PORSIYON', 10, 0, false, {
         kisaAd: 'Klasik menü', kategori1: 'Menüler', hesapTuru: 'mamul', bakiyeKontrolu: false, posKodu: '101', posaGitsin: true,
+        bilesenler: [{ bilesenId: 'u1', miktar: 1 }, { bilesenId: 'u2', miktar: 1 }, { bilesenId: 'u3', miktar: 2 }, { bilesenId: 'u4', miktar: 0.15 }, { bilesenId: 'u5', miktar: 1 }],
+        eticaret: { yayinda: true, baslik: 'Klasik Burger Menü', url: 'klasik-burger-menu', kategoriYolu: 'Menüler > Burger', aciklama: '120 g dana köfte, brioche ekmek, çift cheddar ve patates.' },
         aciklama: 'Köfte, brioche ekmek, cheddar, patates ve içecekten oluşur.',
         firmaVerisi: { 'f-merkez': { ...bosFirmaVerisi(), fiyatlar: [{ tur: 'satis', liste: 'Restoran', birim: 'PORSIYON', fiyat: 285, paraBirimi: 'TRY', kdvDahil: true, ortak: true }] } },
       }),
@@ -257,6 +260,13 @@ export function demoApi(): Api & { sifirla(): void } {
       }),
       tedarikciler: fv.tedarikciler.map((t) => ({ ...t, cariAdi: d.cariler.find((c) => c.id === t.cariId)?.unvan ?? '' })),
       alternatifler: fv.alternatifler.map((a) => d.urunler.find((x) => x.id === a)).filter((x) => !!x).map((x) => ({ id: x!.id, kod: x!.kod, ad: x!.ad })),
+      bilesenler: u.bilesenler.map((b) => {
+        const x = d.urunler.find((y) => y.id === b.bilesenId)!;
+        return { ...b, kod: x.kod, ad: x.ad, birim: x.birim, stok: d.hareketler.filter((h) => h.urunId === x.id && h.firmaId === firmaId).reduce((t, h) => t + h.yon * h.miktar, 0) };
+      }),
+      dokumanlar: (d.dokumanlar ?? []).filter((x) => x.urunId === u.id && (x.firmaId === firmaId || x.ortak))
+        .sort((a, b) => Number(b.kapak) - Number(a.kapak) || b.zaman.localeCompare(a.zaman))
+        .map(({ firmaId: f, urunId: _u, veri: _v, ...x }) => ({ ...x, bizim: f === firmaId })),
     };
   };
   const urunKisminiYaz = (u: DemoUrun, k: UrunKartGirdisi) => {
@@ -269,6 +279,16 @@ export function demoApi(): Api & { sifirla(): void } {
     const cakisan = d.urunler.find((x) => x.id !== u.id && x.sahipFirmaId === u.sahipFirmaId
       && barkodlar.some((b) => b === x.barkod || x.barkodlar.some((y) => y.barkod === b)));
     if (cakisan) throw hata(409, 'cakisma', `Barkod ${cakisan.kod} kodlu üründe kullanılıyor.`);
+    for (const v of k.varyantlar) {
+      if (k.boyutlar.some((b) => !b.degerler.includes(v.ozellikler[b.ad]))) throw gecersiz(`${v.kod} varyantının özellikleri boyut tanımlarıyla uyuşmuyor.`);
+    }
+    const anahtarlar = k.varyantlar.map((v) => k.boyutlar.map((b) => v.ozellikler[b.ad]).join('|'));
+    if (new Set(anahtarlar).size !== anahtarlar.length) throw gecersiz('İki varyant aynı özelliklere sahip.');
+    const icerir = (kok: string, aranan: string, derinlik = 0): boolean => derinlik < 10
+      && (d.urunler.find((x) => x.id === kok)?.bilesenler ?? []).some((b) => b.bilesenId === aranan || icerir(b.bilesenId, aranan, derinlik + 1));
+    for (const b of k.bilesenler) {
+      if (b.bilesenId === u.id || icerir(b.bilesenId, u.id)) throw gecersiz('Bileşenlerden biri zaten bu ürünü içeriyor (döngü).');
+    }
     const { fiyatlar: _f, depolar: _d, tedarikciler: _t, alternatifler: _a, guncelleme: _g, ortak: _o, ...alanlar } = structuredClone(k);
     Object.assign(u, alanlar, { barkod: k.barkod || null, guncelleme: String(Date.now()) });
   };
@@ -427,6 +447,39 @@ export function demoApi(): Api & { sifirla(): void } {
       firmaKisminiYaz(firmaId, u, k);
       d.urunler.push(u); kaydet();
       return bekle(kartOku(firmaId, u));
+    },
+    async dokumanYukle(firmaId, urunId, g) {
+      izin(firmaId, 'stok.yaz');
+      gorunurUrun(firmaId, urunId);
+      const boyut = Math.floor(g.icerik.length * 3 / 4);
+      if (boyut > 1024 * 1024) throw hata(400, 'gecersiz_girdi', 'Önizlemede dosya en fazla 1 MB olabilir (tarayıcıda saklanıyor).');
+      if (g.ortak && !(merkezMi() && d.firmalar.find((f) => f.id === firmaId)?.tur === 'merkez')) throw hata(403, 'yasak', 'Bu işlem için yetkiniz yok.');
+      d.dokumanlar ??= [];
+      if (g.kapak) for (const x of d.dokumanlar) if (x.urunId === urunId && x.firmaId === firmaId) x.kapak = false;
+      const n = new Date();
+      const x = { id: yeniId(), firmaId, urunId, ad: g.ad, tur: g.tur, boyut, kapak: !!g.kapak, ortak: !!g.ortak, bizim: true,
+        zaman: `${gunOnce(0)}T${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`, veri: g.icerik };
+      d.dokumanlar.push(x);
+      try { localStorage.setItem(ANAHTAR, JSON.stringify(d)); } catch {
+        d.dokumanlar.pop();
+        throw hata(400, 'gecersiz_girdi', 'Tarayıcı depolama alanı doldu; daha küçük bir dosya deneyin.');
+      }
+      const { firmaId: _f, urunId: _u, veri: _v, ...donus } = x;
+      return bekle(donus);
+    },
+    async dokumanIndir(firmaId, urunId, dokId) {
+      izin(firmaId, 'stok.oku');
+      const x = (d.dokumanlar ?? []).find((y) => y.id === dokId && y.urunId === urunId && (y.firmaId === firmaId || y.ortak));
+      if (!x) throw hata(404, 'bulunamadi', 'Döküman bulunamadı.');
+      const ham = atob(x.veri);
+      return new Blob([Uint8Array.from(ham, (c) => c.charCodeAt(0))], { type: x.tur });
+    },
+    async dokumanSil(firmaId, urunId, dokId) {
+      izin(firmaId, 'stok.yaz');
+      const i = (d.dokumanlar ?? []).findIndex((y) => y.id === dokId && y.urunId === urunId && y.firmaId === firmaId);
+      if (i < 0) throw hata(404, 'bulunamadi', 'Döküman bulunamadı.');
+      d.dokumanlar!.splice(i, 1); kaydet();
+      return bekle(undefined);
     },
     async urunGuncelle(firmaId, id, g) {
       izin(firmaId, 'stok.yaz');

@@ -15,6 +15,7 @@ import { Asistan } from './sayfalar/Asistan';
 import { SiparisDetaySayfasi, Siparisler } from './sayfalar/Siparisler';
 import { FaturaDetaySayfasi, Faturalar } from './sayfalar/Faturalar';
 import { Ikon, Logo, type IkonAdi } from './bilesenler/Ikon';
+import { Maskot, TanHoca, useMaskotAyari } from './bilesenler/Maskot';
 
 const MENU: { rota: string; ad: string; izin: string; ikon: IkonAdi }[] = [
   { rota: 'panel', ad: 'Özet', izin: '', ikon: 'ozet' },
@@ -39,6 +40,7 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
   const [hata, setHata] = useState<string>();
   const [firmaId, setFirmaId] = useState<string>();
   const [rota, setRota] = useState(hashOku);
+  const [maskot, maskotAyarla] = useMaskotAyari();
 
   useEffect(() => {
     const dinle = () => setRota(hashOku());
@@ -104,6 +106,11 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
             ))}
           </nav>
           <div className="alt">
+            {maskot.gizli && (
+              <button className="maskot-goster" onClick={() => maskotAyarla({ gizli: false })}>
+                <span className="mini-tan"><TanHoca ifade="mutlu" kirp={false} bak={{ x: 0, y: 0 }} /></span>Tan Hoca'yı göster
+              </button>
+            )}
             <span>{ben!.adSoyad}</span>
             <button onClick={() => { api.cikis(); sakla('erp.firma'); setBen(undefined); setOturum(false); }}><Ikon ad="cikis" boyut={18} />Çıkış</button>
             {demo && sifirla && <button onClick={() => { sifirla(); location.reload(); }}><Ikon ad="yenile" boyut={18} />Örnek veriyi sıfırla</button>}
@@ -111,6 +118,7 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
         </aside>
         <main key={firmaId}>{sayfa}</main>
       </div>
+      <Maskot sayfa={anaRota} asistanaGit={() => { location.hash = 'asistan'; }} />
     </Baglam.Provider>
   );
 }

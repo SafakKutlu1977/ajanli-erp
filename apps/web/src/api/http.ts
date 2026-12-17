@@ -25,6 +25,11 @@ export function httpApi(taban = ''): Api {
     if (!r.ok) throw new ApiHatasi(r.status, 'hata', 'Dosya alınamadı.');
     return r.text();
   }
+  async function ikili(yol: string): Promise<Blob> {
+    const r = await fetch(taban + yol, { headers: token ? { authorization: `Bearer ${token}` } : {} });
+    if (!r.ok) throw new ApiHatasi(r.status, 'hata', 'Dosya alınamadı.');
+    return r.blob();
+  }
   const q = (o: Record<string, string | undefined>) => {
     const p = new URLSearchParams(Object.entries(o).filter((e): e is [string, string] => !!e[1]));
     return p.size ? `?${p}` : '';
@@ -46,6 +51,9 @@ export function httpApi(taban = ''): Api {
     urun: (id, u) => istek('GET', `${f(id)}/urunler/${u}`),
     urunEkle: (id, g) => istek('POST', `${f(id)}/urunler`, g),
     urunGuncelle: (id, u, g) => istek('PUT', `${f(id)}/urunler/${u}`, g),
+    dokumanYukle: (id, u, g) => istek('POST', `${f(id)}/urunler/${u}/dokumanlar`, g),
+    dokumanIndir: (id, u, d) => ikili(`${f(id)}/urunler/${u}/dokumanlar/${d}`),
+    dokumanSil: (id, u, d) => istek('DELETE', `${f(id)}/urunler/${u}/dokumanlar/${d}`),
     depolar: (id) => istek('GET', `${f(id)}/depolar`),
     depoEkle: (id, g) => istek('POST', `${f(id)}/depolar`, g),
     subeler: (id) => istek('GET', `${f(id)}/subeler`),

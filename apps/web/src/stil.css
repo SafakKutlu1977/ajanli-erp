@@ -297,3 +297,60 @@ fieldset.grup legend svg{color:var(--vurgu)}
   .duzen-tablo td input{min-width:0}
   .kart-sekmeler{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}
 }
+/* Asistan karakteri: Tan Hoca */
+.maskot{position:fixed;left:0;top:0;z-index:40;transition:transform 3.2s cubic-bezier(.45,.05,.35,1);touch-action:none}
+.maskot.surukleniyor{transition:none}
+.maskot-karakter{display:block;width:100%;padding:0;border:0;background:none;min-height:0;border-radius:50%;cursor:grab;filter:drop-shadow(0 8px 14px rgb(29 23 41/.22))}
+.maskot-karakter:hover:not(:disabled){border:0}
+.surukleniyor .maskot-karakter{cursor:grabbing}
+.tan{display:block;width:100%;height:auto;overflow:visible}
+.tan-govde{transform-origin:60px 140px;animation:tan-nefes 4s ease-in-out infinite}
+.yuruyor .tan-govde{animation:tan-yuru .45s ease-in-out infinite alternate}
+.yuruyor .tan-golge{animation:tan-golge .45s ease-in-out infinite alternate}
+.tan-kas{transition:transform .25s}
+.tan-goz{transition:transform .18s ease-out}
+.tan-saskin .tan-govde{animation:tan-irkil .5s ease-out}
+.tan-mutlu .tan-govde{animation:tan-zipla .6s ease-out}
+@keyframes tan-nefes{50%{transform:translateY(-1.5px) scale(1.01)}}
+@keyframes tan-yuru{from{transform:translateY(0) rotate(-4deg)}to{transform:translateY(-6px) rotate(4deg)}}
+@keyframes tan-golge{to{transform:scaleX(.8);transform-origin:60px 146px}}
+@keyframes tan-irkil{0%{transform:translateY(0)}30%{transform:translateY(-8px) scale(1.04)}100%{transform:none}}
+@keyframes tan-zipla{30%{transform:translateY(-10px)}60%{transform:translateY(0)}80%{transform:translateY(-3px)}}
+.maskot-balon{position:absolute;bottom:calc(100% + 6px);width:max-content;max-width:min(280px,80vw);background:var(--panel);color:var(--ink);border-radius:16px;padding:12px 30px 12px 14px;font-size:14px;line-height:1.45;box-shadow:0 10px 30px rgb(29 23 41/.2);border:1.5px solid var(--cizgi);animation:balon-gir .25s ease-out}
+.sagda .maskot-balon,.sagda .maskot-menu{right:10%}.solda .maskot-balon,.solda .maskot-menu{left:10%}
+.maskot-balon::after{content:"";position:absolute;top:100%;width:14px;height:14px;background:var(--panel);border:1.5px solid var(--cizgi);border-top:0;border-left:0;transform:translateY(-7px) rotate(45deg)}
+.sagda .maskot-balon::after{right:28px}.solda .maskot-balon::after{left:28px}
+.balon-kapat{position:absolute;top:4px;right:4px;min-height:24px;width:24px;padding:0;border:0;background:none;color:var(--soluk);font-size:18px}
+@keyframes balon-gir{from{opacity:0;transform:translateY(6px) scale(.96)}}
+.maskot-menu{position:absolute;bottom:calc(100% + 6px);width:230px;display:grid;gap:4px;background:var(--panel);border-radius:14px;padding:12px;box-shadow:0 14px 36px rgb(29 23 41/.25);border:1.5px solid var(--cizgi);animation:balon-gir .2s ease-out}
+.maskot-menu b{padding:0 6px 4px}
+.maskot-menu button{justify-content:flex-start;border-color:transparent;min-height:38px;font-weight:500}
+.maskot-menu button:hover:not(:disabled){background:var(--bg);border-color:transparent}
+.maskot-menu label.kutu{padding:6px;font-size:14px}
+.maskot-menu .tehlike{color:var(--vurgu)}
+.maskot-menu small{color:var(--soluk);font-size:12px;padding:0 6px}
+.maskot-goster{justify-content:flex-start}
+.mini-tan{width:26px;display:inline-block}
+@media(prefers-reduced-motion:reduce){.maskot{transition:none}.tan-govde,.yuruyor .tan-govde{animation:none!important}}
+/* Stok kartı ek sekmeleri */
+.kart-kapak{flex:none;width:52px;height:52px;border-radius:14px;object-fit:cover;box-shadow:var(--golge)}
+.cipler{display:flex;flex-wrap:wrap;gap:4px}
+.tek-kutu{width:22px;min-height:22px;accent-color:var(--vurgu)}
+.bilesen-stok{display:grid;align-content:end;padding-bottom:10px}.bilesen-stok small{color:var(--soluk);font-size:13px}
+.magaza-onizleme{display:flex;gap:14px;align-items:center;border:1.5px solid var(--cizgi);border-radius:12px;padding:12px}
+.magaza-onizleme>div:last-child{display:grid;gap:2px;min-width:0}
+.magaza-onizleme small{color:var(--soluk);font-size:13px}
+.mo-resim{flex:none;width:96px;height:96px;border-radius:10px;background:var(--bg);display:grid;place-items:center;color:var(--soluk);overflow:hidden}
+.mo-resim img{width:100%;height:100%;object-fit:cover}
+.mo-fiyat{font-size:20px;font-weight:700;color:var(--vurgu)}
+.magaza-onizleme .etiket{justify-self:start}
+.yukleme-alani{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;justify-content:center;border:2px dashed var(--cizgi);border-radius:12px;padding:22px;color:var(--soluk);text-align:center;transition:border-color .15s,background .15s}
+.yukleme-alani.uzerinde{border-color:var(--vurgu);background:var(--vurgu-acik);color:var(--ink)}
+.dokumanlar{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.dokumanlar li{display:flex;gap:12px;align-items:center;border:1.5px solid var(--cizgi);border-radius:12px;padding:8px}
+.dok-onizleme{flex:none;width:52px;height:52px;border-radius:8px;background:var(--bg);display:grid;place-items:center;overflow:hidden}
+.dok-onizleme img{width:100%;height:100%;object-fit:cover}
+.dok-tur{font-size:12px;font-weight:700;color:var(--vurgu)}
+.dok-bilgi{flex:1;min-width:0;display:grid}.dok-bilgi b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dok-bilgi small{color:var(--soluk);font-size:13px}
+.cipler{flex-wrap:nowrap}
+.duzen-tablo input.genis-girdi{min-width:170px}

@@ -18,16 +18,18 @@ export const bosKart = (ortak = false): UrunKartGirdisi => ({
   posKodu: '', posaGitsin: false, teraziUrunu: false, teraziCarpani: 1,
   aciklama: '', ekAciklama: '', ozelAlanlar: {}, aktif: true, ortak,
   birimler: [], barkodlar: [], fiyatlar: [], depolar: [], tedarikciler: [], alternatifler: [],
+  boyutlar: [], varyantlar: [], bilesenler: [], eticaret: {},
 });
 
 /** Sunucudan gelen kartı düzenlenebilir girdiye çevirir. */
 export function kartGirdisi(k: UrunKarti): UrunKartGirdisi {
-  const { id: _i, sahipFirmaId: _s, duzenlenebilir: _d, tavsiyeFiyatlar: _t, depolar, tedarikciler, alternatifler, ...geri } = k;
+  const { id: _i, sahipFirmaId: _s, duzenlenebilir: _d, tavsiyeFiyatlar: _t, dokumanlar: _k, depolar, tedarikciler, alternatifler, bilesenler, ...geri } = k;
   return {
     ...geri,
     depolar: depolar.filter((d) => d.ayarli).map((d) => ({ depoId: d.depoId, asgari: d.asgari, azami: d.azami, raf: d.raf })),
     tedarikciler: tedarikciler.map(({ cariAdi: _c, ...t }) => t),
     alternatifler: alternatifler.map((a) => a.id),
+    bilesenler: bilesenler.map((b) => ({ bilesenId: b.bilesenId, miktar: b.miktar })),
   };
 }
 
@@ -35,4 +37,15 @@ export function kartGirdisi(k: UrunKarti): UrunKartGirdisi {
 export function temizle(g: UrunKartGirdisi): UrunKartGirdisi {
   const ozel = Object.fromEntries(Object.entries(g.ozelAlanlar).filter(([a, d]) => a.trim() && d.trim()).map(([a, d]) => [a.trim(), d.trim()]));
   return { ...g, ozelAlanlar: ozel, barkodlar: g.barkodlar.filter((b) => b.barkod.trim()) };
+}
+
+/** Boyut değerlerinin tüm birleşimleri (ör. Renk × Beden). */
+export function birlesimler(boyutlar: { ad: string; degerler: string[] }[]): Record<string, string>[] {
+  return boyutlar.reduce<Record<string, string>[]>((acc, b) => acc.flatMap((o) => b.degerler.map((d) => ({ ...o, [b.ad]: d }))), [{}]);
+}
+
+/** Varyant kodu: ana kod + her değerin ilk 3 harfi (Türkçe karakterler sadeleştirilir). */
+export function varyantKodu(kod: string, o: Record<string, string>): string {
+  const sade = (t: string) => t.toLocaleUpperCase('tr').replace(/[ÇĞİÖŞÜ]/g, (h) => ({ Ç: 'C', Ğ: 'G', İ: 'I', Ö: 'O', Ş: 'S', Ü: 'U' })[h]!).replace(/[^A-Z0-9]/g, '');
+  return [kod, ...Object.values(o).map((d) => sade(d).slice(0, 3) || 'X')].join('-');
 }

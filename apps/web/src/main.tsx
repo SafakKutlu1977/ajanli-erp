@@ -3,6 +3,7 @@ import './stil.css';
 import { Uygulama } from './Uygulama';
 import { httpApi } from './api/http';
 import { demoApi } from './api/demo';
+import { olayliApi } from './bilesenler/olaylar';
 
 declare const __DEMO__: boolean;
 
@@ -17,7 +18,8 @@ new MutationObserver(() => {
 }).observe(document, { childList: true, subtree: true });
 
 const demo = __DEMO__;
-const api = demo ? demoApi() : httpApi();
+const ham = demo ? demoApi() : httpApi();
+const api = olayliApi(ham);
 createRoot(document.getElementById('kok')!).render(
-  <Uygulama api={api} demo={demo} sifirla={demo ? (api as ReturnType<typeof demoApi>).sifirla : undefined} />,
+  <Uygulama api={api} demo={demo} sifirla={demo ? (ham as ReturnType<typeof demoApi>).sifirla : undefined} />,
 );

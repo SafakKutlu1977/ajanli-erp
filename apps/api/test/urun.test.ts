@@ -154,4 +154,79 @@ describe('stok kartı', () => {
     expect(r.statusCode, r.body).toBe(200);
     expect(JSON.stringify(r.json())).toContain('İçecek');
   });
+
+  it('boyutlu malzeme: varyantlar boyutlarla uyumlu olmalı', async () => {
+    const temel = { kod: 'TS-1', ad: 'Personel tişörtü', boyutlar: [{ ad: 'Renk', degerler: ['Kırmızı', 'Siyah'] }, { ad: 'Beden', degerler: ['M', 'L'] }] };
+    const iyi = await o.istek(merkez, 'POST', yol(o.veri.merkezId), { ...temel, varyantlar: [
+      { kod: 'TS-1-KRM-M', ozellikler: { Renk: 'Kırmızı', Beden: 'M' }, barkod: '2700000000013', fiyatFarki: 0 },
+      { kod: 'TS-1-SYH-L', ozellikler: { Renk: 'Siyah', Beden: 'L' }, fiyatFarki: 15 },
+    ] });
+    expect(iyi.statusCode).toBe(201);
+    expect(iyi.json().varyantlar).toHaveLength(2);
+    expect(iyi.json().boyutlar[1]).toEqual({ ad: 'Beden', degerler: ['M', 'L'] });
+    // Tanımsız değer
+    let r = await o.istek(merkez, 'POST', yol(o.veri.merkezId), { ...temel, kod: 'TS-2', varyantlar: [{ kod: 'X', ozellikler: { Renk: 'Mor', Beden: 'M' } }] });
+    expect(r.statusCode).toBe(400);
+    // Aynı birleşim iki kez
+    r = await o.istek(merkez, 'POST', yol(o.veri.merkezId), { ...temel, kod: 'TS-3', varyantlar: [
+      { kod: 'A', ozellikler: { Renk: 'Siyah', Beden: 'M' } }, { kod: 'B', ozellikler: { Renk: 'Siyah', Beden: 'M' } }] });
+    expect(r.statusCode).toBe(400);
+    // Varyant barkodu başka kartta kullanılamaz
+    r = await o.istek(merkez, 'POST', yol(o.veri.merkezId), { kod: 'TS-4', ad: 'Başka', barkod: '2700000000013' });
+    expect(r.statusCode).toBe(409);
+  });
+
+  it('karma koli / reçete: bileşenler ve döngü engeli', async () => {
+    const menu = await o.istek(merkez, 'POST', yol(o.veri.merkezId), {
+      kod: 'MNU-9', ad: 'Test menü', birim: 'PORSIYON', bakiyeKontrolu: false,
+      bilesenler: [{ bilesenId: k.kofte, miktar: 1 }, { bilesenId: k.kutu, miktar: 1 }],
+    });
+    expect(menu.statusCode).toBe(201);
+    expect(menu.json().bilesenler.map((b: { kod: string }) => b.kod)).toEqual(['HAM-001', 'AMB-001']);
+    // Köfte, menüyü bileşen olarak alamaz (döngü)
+    const kofte = (await o.istek(merkez, 'GET', yol(o.veri.merkezId, `/${k.kofte}`))).json();
+    const g = { ...kofte, depolar: [], tedarikciler: [], alternatifler: [], fiyatlar: [], bilesenler: [{ bilesenId: menu.json().id, miktar: 1 }] };
+    delete g.tavsiyeFiyatlar; delete g.varyantlar; delete g.dokumanlar;
+    const r = await o.istek(merkez, 'PUT', yol(o.veri.merkezId, `/${k.kofte}`), g);
+    expect(r.statusCode).toBe(400);
+    expect(r.json().mesaj).toContain('döngü');
+  });
+
+  it('e-ticaret bilgileri saklanır, geçersiz URL reddedilir', async () => {
+    const r = await o.istek(merkez, 'POST', yol(o.veri.merkezId), {
+      kod: 'ET-1', ad: 'Hediye kutusu', eticaret: { yayinda: true, baslik: 'Hediye kutusu', url: 'hediye-kutusu', agirlikKg: 1.2, enCm: 30 },
+    });
+    expect(r.statusCode).toBe(201);
+    expect(r.json().eticaret).toMatchObject({ yayinda: true, url: 'hediye-kutusu', agirlikKg: 1.2 });
+    const kotu = await o.istek(merkez, 'POST', yol(o.veri.merkezId), { kod: 'ET-2', ad: 'Kötü', eticaret: { url: 'Büyük Harf' } });
+    expect(kotu.statusCode).toBe(400);
+  });
+
+  it('döküman yüklenir, indirilir, franchise yalnızca ortak olanı görür', async () => {
+    const png = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex').toString('base64');
+    const yolD = (f: string, s = '') => yol(f, `/${kartId}/dokumanlar${s}`);
+    // Tür sahtekârlığı
+    let r = await o.istek(merkez, 'POST', yolD(o.veri.merkezId), { ad: 'x.png', tur: 'image/png', icerik: Buffer.from('%PDF-1.4').toString('base64') });
+    expect(r.statusCode).toBe(400);
+    r = await o.istek(merkez, 'POST', yolD(o.veri.merkezId), { ad: 'urun.png', tur: 'image/png', icerik: png, kapak: true, ortak: true });
+    expect(r.statusCode).toBe(201);
+    const ortakDok = r.json();
+    r = await o.istek(merkez, 'POST', yolD(o.veri.merkezId), { ad: 'fiyat-teklifi.pdf', tur: 'application/pdf', icerik: Buffer.from('%PDF-1.4 x').toString('base64') });
+    expect(r.statusCode).toBe(201);
+    const ozel = r.json();
+
+    const ind = await o.istek(merkez, 'GET', yolD(o.veri.merkezId, `/${ozel.id}`));
+    expect(ind.statusCode).toBe(200);
+    expect(ind.headers['content-type']).toBe('application/pdf');
+    expect(ind.headers['content-disposition']).toContain('attachment');
+    expect(ind.headers['x-content-type-options']).toBe('nosniff');
+
+    const fk = (await o.istek(kadikoy, 'GET', yol(o.veri.kadikoyId, `/${kartId}`))).json();
+    expect(fk.dokumanlar.map((d: { id: string }) => d.id)).toEqual([ortakDok.id]);
+    expect((await o.istek(kadikoy, 'GET', yolD(o.veri.kadikoyId, `/${ozel.id}`))).statusCode).toBe(404);
+    // Franchise merkezin dökümanını silemez, ortak döküman yükleyemez
+    expect((await o.istek(kadikoy, 'DELETE', yolD(o.veri.kadikoyId, `/${ortakDok.id}`))).statusCode).toBe(404);
+    expect((await o.istek(kadikoy, 'POST', yolD(o.veri.kadikoyId), { ad: 'a.png', tur: 'image/png', icerik: png, ortak: true })).statusCode).toBe(403);
+    expect((await o.istek(merkez, 'DELETE', yolD(o.veri.merkezId, `/${ozel.id}`))).statusCode).toBe(204);
+  });
 });

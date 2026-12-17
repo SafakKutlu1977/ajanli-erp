@@ -90,12 +90,55 @@ const kartGirdisi = z.object({
     varsayilan: z.boolean().default(false),
   })).max(50).default([]),
   alternatifler: z.array(z.string().uuid()).max(50).default([]),
+  boyutlar: z.array(z.object({
+    ad: z.string().trim().min(1).max(30),
+    degerler: z.array(z.string().trim().min(1).max(30)).min(1).max(40),
+  })).max(3).default([]),
+  varyantlar: z.array(z.object({
+    kod: z.string().trim().min(1).max(50),
+    ozellikler: z.record(z.string(), z.string()),
+    barkod: metin(50),
+    fiyatFarki: z.coerce.number().default(0),
+    aktif: z.boolean().default(true),
+  })).max(500).default([]),
+  bilesenler: z.array(z.object({ bilesenId: z.string().uuid(), miktar: z.coerce.number().positive() })).max(50).default([]),
+  eticaret: z.object({
+    yayinda: z.boolean().default(false),
+    baslik: metin(200),
+    aciklama: metin(8000),
+    url: z.preprocess(bos, z.string().trim().max(120).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'URL yalnızca küçük harf, rakam ve tire içerebilir').optional()),
+    kategoriYolu: metin(200),
+    anahtarKelimeler: metin(300),
+    agirlikKg: z.preprocess(bos, sayi.optional()),
+    enCm: z.preprocess(bos, sayi.optional()),
+    boyCm: z.preprocess(bos, sayi.optional()),
+    yukseklikCm: z.preprocess(bos, sayi.optional()),
+  }).default({}),
   /** Düzenlemede: kartın okunduğu andaki sürüm; arada başkası kaydettiyse 409. */
   guncelleme: z.string().optional(),
 });
 type Kart = z.infer<typeof kartGirdisi>;
 
 const firmaParam = z.object({ firmaId: z.string().uuid() });
+
+export const DOKUMAN_TURLERI = [
+  'image/png', 'image/jpeg', 'image/webp', 'application/pdf', 'text/plain', 'text/csv',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+] as const;
+
+/** Bildirilen türün dosya imzasıyla uyuştuğunu denetler (uzantı sahtekârlığına karşı). */
+export function imzaUygun(tur: string, v: Buffer): boolean {
+  const bas = (...b: number[]) => b.every((x, i) => v[i] === x);
+  switch (tur) {
+    case 'image/png': return bas(0x89, 0x50, 0x4e, 0x47);
+    case 'image/jpeg': return bas(0xff, 0xd8, 0xff);
+    case 'image/webp': return bas(0x52, 0x49, 0x46, 0x46) && v.subarray(8, 12).toString('latin1') === 'WEBP';
+    case 'application/pdf': return bas(0x25, 0x50, 0x44, 0x46);
+    case 'text/plain': case 'text/csv': return !v.subarray(0, 4096).includes(0);
+    default: return bas(0x50, 0x4b, 0x03, 0x04); // xlsx/docx: zip
+  }
+}
 const kartParam = z.object({ firmaId: z.string().uuid(), id: z.string().uuid() });
 
 const KART_ALANLARI = `u.id, u.kod, u.ad, u.kisa_ad AS "kisaAd", u.diger_ad AS "digerAd", u.barkod, u.birim,
@@ -107,14 +150,14 @@ const KART_ALANLARI = `u.id, u.kod, u.ad, u.kisa_ad AS "kisaAd", u.diger_ad AS "
   u.bakiye_kontrolu AS "bakiyeKontrolu", u.iade_gun AS "iadeGun", u.iade_edilemez AS "iadeEdilemez",
   u.pos_kodu AS "posKodu", u.posa_gitsin AS "posaGitsin", u.terazi_urunu AS "teraziUrunu",
   u.terazi_carpani::float8 AS "teraziCarpani", u.aciklama, u.ek_aciklama AS "ekAciklama",
-  u.ozel_alanlar AS "ozelAlanlar", u.aktif, u.ortak, u.firma_id AS "sahipFirmaId",
+  u.ozel_alanlar AS "ozelAlanlar", u.boyutlar, u.eticaret, u.aktif, u.ortak, u.firma_id AS "sahipFirmaId",
   to_char(u.guncelleme AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS guncelleme`;
 
 /** Kartın tamamını (alt sekmelerle) firma gözünden okur. */
 async function kartOku(tx: TxSql, firmaId: string, id: string, merkezYetkili: boolean) {
   const [u] = await tx<Record<string, unknown>[]>`SELECT ${tx.unsafe(KART_ALANLARI)} FROM erp.urun u WHERE u.id = ${id}`;
   if (!u) throw bulunamadi('Ürün');
-  const [birimler, barkodlar, fiyatlar, tavsiye, depolar, tedarikciler, alternatifler] = await Promise.all([
+  const [birimler, barkodlar, fiyatlar, tavsiye, depolar, tedarikciler, alternatifler, varyantlar, bilesenler, dokumanlar] = await Promise.all([
     tx`SELECT birim, carpan::float8 AS carpan FROM erp.urun_birim WHERE urun_id = ${id} ORDER BY carpan`,
     tx`SELECT barkod, birim FROM erp.urun_barkod WHERE urun_id = ${id} ORDER BY barkod`,
     tx`SELECT tur, liste, birim, fiyat::float8 AS fiyat, para_birimi AS "paraBirimi", kdv_dahil AS "kdvDahil",
@@ -137,9 +180,16 @@ async function kartOku(tx: TxSql, firmaId: string, id: string, merkezYetkili: bo
     tx`SELECT a.alternatif_id AS id, x.kod, x.ad
        FROM erp.urun_alternatif a JOIN erp.urun x ON x.id = a.alternatif_id
        WHERE a.urun_id = ${id} AND a.firma_id = ${firmaId} ORDER BY x.kod`,
+    tx`SELECT kod, ozellikler, barkod, fiyat_farki::float8 AS "fiyatFarki", aktif FROM erp.urun_varyant WHERE urun_id = ${id} ORDER BY kod`,
+    tx`SELECT b.bilesen_id AS "bilesenId", x.kod, x.ad, x.birim, b.miktar::float8 AS miktar,
+              coalesce((SELECT sum(h.yon * h.miktar) FROM erp.stok_hareket h WHERE h.urun_id = x.id AND h.firma_id = ${firmaId}), 0)::float8 AS stok
+       FROM erp.urun_bilesen b JOIN erp.urun x ON x.id = b.bilesen_id WHERE b.urun_id = ${id} ORDER BY b.sira, x.kod`,
+    tx`SELECT id, ad, tur, boyut, kapak, ortak, (firma_id = ${firmaId}) AS "bizim",
+              to_char(olusturma_zamani AT TIME ZONE 'Europe/Istanbul', 'YYYY-MM-DD"T"HH24:MI') AS zaman
+       FROM erp.urun_dokuman WHERE urun_id = ${id} AND (firma_id = ${firmaId} OR ortak) ORDER BY kapak DESC, olusturma_zamani DESC`,
   ]);
   const duzenlenebilir = u.sahipFirmaId === firmaId && (!u.ortak || merkezYetkili);
-  return { ...u, duzenlenebilir, birimler, barkodlar, fiyatlar, tavsiyeFiyatlar: tavsiye, depolar, tedarikciler, alternatifler };
+  return { ...u, duzenlenebilir, birimler, barkodlar, fiyatlar, tavsiyeFiyatlar: tavsiye, depolar, tedarikciler, alternatifler, varyantlar, bilesenler, dokumanlar };
 }
 
 function tutarlilikDenetle(k: Kart) {
@@ -163,19 +213,42 @@ function tutarlilikDenetle(k: Kart) {
   for (const d of k.depolar) {
     if (d.azami !== undefined && d.azami < d.asgari) throw hata('Depo azami stoğu asgari stoktan küçük olamaz.');
   }
+  // Boyutlu malzeme: her varyant her boyuttan tanımlı bir değer taşır, birleşimler tekildir.
+  const boyutAdlari = k.boyutlar.map((b) => b.ad);
+  if (new Set(boyutAdlari).size !== boyutAdlari.length) throw hata('Aynı boyut adı birden fazla kez tanımlanmış.');
+  for (const b of k.boyutlar) if (new Set(b.degerler).size !== b.degerler.length) throw hata(`${b.ad} boyutunda aynı değer tekrar ediyor.`);
+  if (k.varyantlar.length && !k.boyutlar.length) throw hata('Varyant için önce en az bir boyut (ör. Renk) tanımlayın.');
+  const birlesimler = new Set<string>();
+  for (const v of k.varyantlar) {
+    const anahtarlar = Object.keys(v.ozellikler);
+    if (anahtarlar.length !== k.boyutlar.length || k.boyutlar.some((b) => !b.degerler.includes(v.ozellikler[b.ad]))) {
+      throw hata(`${v.kod} varyantının özellikleri boyut tanımlarıyla uyuşmuyor.`);
+    }
+    const anahtar = k.boyutlar.map((b) => v.ozellikler[b.ad]).join('|');
+    if (birlesimler.has(anahtar)) throw hata(`${v.kod} varyantı başka bir varyantla aynı özelliklere sahip.`);
+    birlesimler.add(anahtar);
+    if (v.barkod) {
+      if (barkodSet.has(v.barkod)) throw hata(`${v.barkod} barkodu kartta birden fazla kez geçiyor.`);
+      barkodSet.add(v.barkod);
+    }
+  }
+  if (new Set(k.varyantlar.map((v) => v.kod)).size !== k.varyantlar.length) throw hata('Varyant kodları tekil olmalı.');
+  if (new Set(k.bilesenler.map((b) => b.bilesenId)).size !== k.bilesenler.length) throw hata('Bir bileşen birden fazla kez girilmiş.');
   if (new Set(k.tedarikciler.map((t) => t.cariId)).size !== k.tedarikciler.length) throw hata('Bir tedarikçi birden fazla kez girilmiş.');
   if (k.tedarikciler.filter((t) => t.varsayilan).length > 1) throw hata('Yalnızca bir varsayılan tedarikçi seçilebilir.');
 }
 
 /** Ürüne ait alanları ve alt tabloları yazar (sahip firma). */
 async function urunKisminiYaz(tx: TxSql, id: string, sahipFirmaId: string, k: Kart) {
-  const tumBarkodlar = [...(k.barkod ? [k.barkod] : []), ...k.barkodlar.map((b) => b.barkod)];
+  const tumBarkodlar = [...(k.barkod ? [k.barkod] : []), ...k.barkodlar.map((b) => b.barkod), ...k.varyantlar.flatMap((v) => (v.barkod ? [v.barkod] : []))];
   if (tumBarkodlar.length) {
     const [cakisan] = await tx`
       SELECT x.barkod, u.kod FROM (
         SELECT barkod, id AS urun_id FROM erp.urun WHERE firma_id = ${sahipFirmaId} AND barkod = ANY(${tumBarkodlar})
         UNION ALL
         SELECT barkod, urun_id FROM erp.urun_barkod WHERE firma_id = ${sahipFirmaId} AND barkod = ANY(${tumBarkodlar})
+        UNION ALL
+        SELECT barkod, urun_id FROM erp.urun_varyant WHERE firma_id = ${sahipFirmaId} AND barkod = ANY(${tumBarkodlar})
       ) x JOIN erp.urun u ON u.id = x.urun_id
       WHERE x.urun_id <> ${id} LIMIT 1`;
     if (cakisan) throw new IsHatasi(409, 'cakisma', `${cakisan.barkod} barkodu ${cakisan.kod} kodlu üründe kullanılıyor.`);
@@ -193,6 +266,7 @@ async function urunKisminiYaz(tx: TxSql, id: string, sahipFirmaId: string, k: Ka
       iade_edilemez = ${k.iadeEdilemez}, pos_kodu = ${k.posKodu ?? null}, posa_gitsin = ${k.posaGitsin},
       terazi_urunu = ${k.teraziUrunu}, terazi_carpani = ${k.teraziCarpani}, aciklama = ${k.aciklama ?? null},
       ek_aciklama = ${k.ekAciklama ?? null}, ozel_alanlar = ${tx.json(k.ozelAlanlar)}, aktif = ${k.aktif},
+      boyutlar = ${tx.json(k.boyutlar)}, eticaret = ${tx.json(k.eticaret as never)},
       guncelleme = clock_timestamp()
     WHERE id = ${id}`;
   await tx`DELETE FROM erp.urun_birim WHERE urun_id = ${id}`;
@@ -202,6 +276,30 @@ async function urunKisminiYaz(tx: TxSql, id: string, sahipFirmaId: string, k: Ka
   await tx`DELETE FROM erp.urun_barkod WHERE urun_id = ${id}`;
   if (k.barkodlar.length) {
     await tx`INSERT INTO erp.urun_barkod ${tx(k.barkodlar.map((b) => ({ firma_id: sahipFirmaId, urun_id: id, barkod: b.barkod, birim: b.birim })))}`;
+  }
+  await tx`DELETE FROM erp.urun_varyant WHERE urun_id = ${id}`;
+  if (k.varyantlar.length) {
+    await tx`INSERT INTO erp.urun_varyant ${tx(k.varyantlar.map((v) => ({
+      firma_id: sahipFirmaId, urun_id: id, kod: v.kod, ozellikler: tx.json(v.ozellikler), barkod: v.barkod ?? null,
+      fiyat_farki: v.fiyatFarki, aktif: v.aktif,
+    })) as never)}`;
+  }
+  if (k.bilesenler.length) {
+    const ids = k.bilesenler.map((b) => b.bilesenId);
+    if (ids.includes(id)) throw new IsHatasi(400, 'gecersiz_girdi', 'Ürün kendi bileşeni olamaz.');
+    const [{ n }] = await tx`SELECT count(*)::int AS n FROM erp.urun WHERE id = ANY(${ids}::uuid[]) AND (firma_id = ${sahipFirmaId} OR ortak)`;
+    if (n !== ids.length) throw bulunamadi('Bileşen ürün');
+    // Döngü: bileşenlerden biri (dolaylı da olsa) bu ürünü içeriyorsa reddet.
+    const [dongu] = await tx`
+      WITH RECURSIVE agac(id) AS (
+        SELECT bilesen_id FROM erp.urun_bilesen WHERE urun_id = ANY(${ids}::uuid[])
+        UNION SELECT b.bilesen_id FROM erp.urun_bilesen b JOIN agac a ON b.urun_id = a.id
+      ) SELECT 1 FROM agac WHERE id = ${id} LIMIT 1`;
+    if (dongu) throw new IsHatasi(400, 'gecersiz_girdi', 'Bileşenlerden biri zaten bu ürünü içeriyor (döngü).');
+  }
+  await tx`DELETE FROM erp.urun_bilesen WHERE urun_id = ${id}`;
+  if (k.bilesenler.length) {
+    await tx`INSERT INTO erp.urun_bilesen ${tx(k.bilesenler.map((b, i) => ({ urun_id: id, bilesen_id: b.bilesenId, miktar: b.miktar, sira: i })))}`;
   }
 }
 
@@ -325,5 +423,74 @@ export async function urunRotalari(app: FastifyInstance): Promise<void> {
       });
       return sonraki;
     });
+  });
+
+  // ------------------------------------------------------------ Dökümanlar
+  const dokParam = z.object({ firmaId: z.string().uuid(), id: z.string().uuid(), dokId: z.string().uuid() });
+  const dokGirdisi = z.object({
+    ad: z.string().trim().min(1).max(200),
+    tur: z.enum(DOKUMAN_TURLERI),
+    icerik: z.string().min(1).max(7_100_000), // base64, ~5 MB
+    kapak: z.boolean().default(false),
+    ortak: z.boolean().default(false),
+  });
+
+  app.post('/firmalar/:firmaId/urunler/:id/dokumanlar', { bodyLimit: 8 * 1024 * 1024 }, async (istek, yanit) => {
+    const { firmaId, id } = kartParam.parse(istek.params);
+    const yetki = firmaIzniGerekli(istek.yetki, firmaId, 'stok.yaz');
+    const g = dokGirdisi.parse(istek.body);
+    const veri = Buffer.from(g.icerik, 'base64');
+    if (veri.length === 0 || veri.length > 5 * 1024 * 1024) throw new IsHatasi(400, 'gecersiz_girdi', 'Dosya en fazla 5 MB olabilir.');
+    if (!imzaUygun(g.tur, veri)) throw new IsHatasi(400, 'gecersiz_girdi', 'Dosya içeriği bildirilen türle uyuşmuyor.');
+    if (g.kapak && !g.tur.startsWith('image/')) throw new IsHatasi(400, 'gecersiz_girdi', 'Kapak olarak yalnızca resim seçilebilir.');
+    if (g.ortak && !yetki.merkezYetkili) throw yasak();
+    const dok = await app.baglamla(istek, async (tx) => {
+      const [u] = await tx`SELECT ortak FROM erp.urun WHERE id = ${id} AND (firma_id = ${firmaId} OR ortak)`;
+      if (!u) throw bulunamadi('Ürün');
+      if (g.ortak) {
+        const [f] = await tx`SELECT tur FROM erp.firma WHERE id = ${firmaId}`;
+        if (f?.tur !== 'merkez') throw yasak();
+      }
+      if (g.kapak) await tx`UPDATE erp.urun_dokuman SET kapak = false WHERE urun_id = ${id} AND firma_id = ${firmaId}`;
+      const [d] = await tx`
+        INSERT INTO erp.urun_dokuman (ag_id, firma_id, urun_id, ortak, ad, tur, boyut, kapak, icerik, olusturan)
+        VALUES (${yetki.agId}, ${firmaId}, ${id}, ${g.ortak}, ${g.ad}, ${g.tur}, ${veri.length}, ${g.kapak}, ${veri}, ${yetki.kullaniciId})
+        RETURNING id, ad, tur, boyut, kapak, ortak, true AS "bizim",
+                  to_char(olusturma_zamani AT TIME ZONE 'Europe/Istanbul', 'YYYY-MM-DD"T"HH24:MI') AS zaman`;
+      const { ...kayit } = d;
+      await degisiklikKaydet(tx, yetki, { firmaId, islem: 'ekle', tablo: 'urun_dokuman', kayitId: d.id, sonraki: { ...kayit, urunId: id } });
+      return d;
+    });
+    return yanit.status(201).send(dok);
+  });
+
+  app.get('/firmalar/:firmaId/urunler/:id/dokumanlar/:dokId', async (istek, yanit) => {
+    const { firmaId, id, dokId } = dokParam.parse(istek.params);
+    firmaIzniGerekli(istek.yetki, firmaId, 'stok.oku');
+    const d = await app.baglamla(istek, async (tx) => {
+      const [x] = await tx`SELECT ad, tur, icerik FROM erp.urun_dokuman
+        WHERE id = ${dokId} AND urun_id = ${id} AND (firma_id = ${firmaId} OR ortak)`;
+      if (!x) throw bulunamadi('Döküman');
+      return x;
+    });
+    const resim = (d.tur as string).startsWith('image/');
+    return yanit
+      .header('Content-Type', d.tur)
+      .header('X-Content-Type-Options', 'nosniff')
+      .header('Content-Security-Policy', "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'")
+      .header('Content-Disposition', `${resim ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(d.ad)}`)
+      .send(d.icerik);
+  });
+
+  app.delete('/firmalar/:firmaId/urunler/:id/dokumanlar/:dokId', async (istek, yanit) => {
+    const { firmaId, id, dokId } = dokParam.parse(istek.params);
+    const yetki = firmaIzniGerekli(istek.yetki, firmaId, 'stok.yaz');
+    await app.baglamla(istek, async (tx) => {
+      const [d] = await tx`DELETE FROM erp.urun_dokuman WHERE id = ${dokId} AND urun_id = ${id} AND firma_id = ${firmaId}
+        RETURNING id, ad, tur, boyut, ortak`;
+      if (!d) throw bulunamadi('Döküman');
+      await degisiklikKaydet(tx, yetki, { firmaId, islem: 'sil', tablo: 'urun_dokuman', kayitId: dokId, onceki: { ...d, urunId: id } });
+    });
+    return yanit.status(204).send();
   });
 }
