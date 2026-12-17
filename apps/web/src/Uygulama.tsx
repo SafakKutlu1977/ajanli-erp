@@ -11,12 +11,14 @@ import { Stok } from './sayfalar/Stok';
 import { Aktarim } from './sayfalar/Aktarim';
 import { Raporlar } from './sayfalar/Raporlar';
 import { Asistan } from './sayfalar/Asistan';
+import { SiparisDetaySayfasi, Siparisler } from './sayfalar/Siparisler';
 import { Ikon, Logo, type IkonAdi } from './bilesenler/Ikon';
 
 const MENU: { rota: string; ad: string; izin: string; ikon: IkonAdi }[] = [
   { rota: 'panel', ad: 'Özet', izin: '', ikon: 'ozet' },
   { rota: 'asistan', ad: 'Asistan', izin: 'cari.oku|stok.oku', ikon: 'asistan' },
   { rota: 'cariler', ad: 'Cariler', izin: 'cari.oku', ikon: 'cariler' },
+  { rota: 'siparisler', ad: 'Siparişler', izin: 'siparis.oku', ikon: 'siparisler' },
   { rota: 'urunler', ad: 'Ürünler', izin: 'stok.oku', ikon: 'urunler' },
   { rota: 'depolar', ad: 'Depolar', izin: 'stok.oku', ikon: 'depolar' },
   { rota: 'stok', ad: 'Stok', izin: 'stok.oku', ikon: 'stok' },
@@ -62,11 +64,13 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
   if (!oturum) return <Giris api={api} demo={demo} girildi={() => { setHata(undefined); setOturum(true); }} />;
   if (!baglam) return <main><Durum hata={hata} yukleniyor /></main>;
 
-  const anaRota = rota.startsWith('cari-') ? 'cariler' : rota.startsWith('stok') ? 'stok' : rota;
+  const anaRota = rota.startsWith('siparis-') ? 'siparisler' : rota.startsWith('cari-') ? 'cariler' : rota.startsWith('stok') ? 'stok' : rota;
   let sayfa;
-  if (rota.startsWith('cari-')) sayfa = <CariDetay key={rota} cariId={rota.slice(5)} />;
+  if (rota.startsWith('siparis-')) sayfa = <SiparisDetaySayfasi key={rota} id={rota.slice(8)} />;
+  else if (rota.startsWith('cari-')) sayfa = <CariDetay key={rota} cariId={rota.slice(5)} />;
   else if (rota.startsWith('stok-')) sayfa = <Stok key={rota} depoId={rota.slice(5)} />;
   else if (rota === 'cariler') sayfa = <Cariler />;
+  else if (rota === 'siparisler') sayfa = <Siparisler />;
   else if (rota === 'urunler') sayfa = <Urunler />;
   else if (rota === 'depolar') sayfa = <Depolar />;
   else if (rota === 'stok') sayfa = <Stok key="stok" />;

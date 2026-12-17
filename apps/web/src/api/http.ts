@@ -53,5 +53,11 @@ export function httpApi(taban = ''): Api {
     raporKaydet: (g) => istek('POST', '/raporlar', g),
     raporSil: (id) => istek('DELETE', `/raporlar/${id}`),
     ajanSor: (mesaj, ajan) => istek('POST', '/ajan/sor', { mesaj, ajan }),
+    siparisler: (f, filtre) => istek('GET', `/firmalar/${f}/siparisler${filtre?.tur ? `?tur=${filtre.tur}` : ''}`),
+    siparis: (f, id) => istek('GET', `/firmalar/${f}/siparisler/${id}`),
+    siparisEkle: (f, g) => istek('POST', `/firmalar/${f}/siparisler`, g),
+    siparisOnayla: (f, id) => istek('POST', `/firmalar/${f}/siparisler/${id}/onayla`),
+    siparisIptal: (f, id) => istek('POST', `/firmalar/${f}/siparisler/${id}/iptal`),
+    siparisTeslim: (f, id, g) => istek('POST', `/firmalar/${f}/siparisler/${id}/teslim`, g),
   };
 }

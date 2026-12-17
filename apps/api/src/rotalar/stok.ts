@@ -55,12 +55,12 @@ const URUN_ALANLARI = `u.id, u.kod, u.ad, u.barkod, u.birim, u.kdv_orani AS "kdv
 
 interface UrunSatiri { id: string; kod: string; ad: string; kritik_stok: string }
 
-async function depoKontrol(tx: TxSql, firmaId: string, depoId: string) {
+export async function depoKontrol(tx: TxSql, firmaId: string, depoId: string) {
   const [d] = await tx`SELECT id FROM erp.depo WHERE id = ${depoId} AND firma_id = ${firmaId} AND aktif`;
   if (!d) throw bulunamadi('Depo');
 }
 
-async function urunKontrol(tx: TxSql, urunId: string): Promise<UrunSatiri> {
+export async function urunKontrol(tx: TxSql, urunId: string): Promise<UrunSatiri> {
   // RLS: yalnızca firmanın kendi ürünleri ve merkezin ortak ürünleri görünür.
   const [u] = await tx<UrunSatiri[]>`SELECT id, kod, ad, kritik_stok FROM erp.urun WHERE id = ${urunId} AND aktif`;
   if (!u) throw bulunamadi('Ürün');
@@ -75,10 +75,10 @@ async function kilitleVeBakiye(tx: TxSql, depoId: string, urunId: string): Promi
   return b.m as number;
 }
 
-async function hareketYaz(
+export async function hareketYaz(
   tx: TxSql, yetki: Yetki, firmaId: string,
   h: { depoId: string; urun: UrunSatiri; tur: string; yon: 1 | -1; miktar: number; birimMaliyet?: number;
-       lotNo?: string; skt?: string; belgeNo?: string; aciklama?: string; transferId?: string },
+       lotNo?: string; skt?: string; belgeNo?: string; aciklama?: string; transferId?: string; siparisId?: string },
 ) {
   const once = await kilitleVeBakiye(tx, h.depoId, h.urun.id);
   if (h.yon === -1 && once < h.miktar) {
@@ -87,10 +87,10 @@ async function hareketYaz(
   }
   const [s] = await tx`
     INSERT INTO erp.stok_hareket (firma_id, depo_id, urun_id, tur, yon, miktar, birim_maliyet, lot_no, skt,
-                                  belge_no, aciklama, transfer_id, olusturan)
+                                  belge_no, aciklama, transfer_id, siparis_id, olusturan)
     VALUES (${firmaId}, ${h.depoId}, ${h.urun.id}, ${h.tur}, ${h.yon}, ${h.miktar}, ${h.birimMaliyet ?? null},
             ${h.lotNo ?? null}, ${h.skt ?? null}, ${h.belgeNo ?? null}, ${h.aciklama ?? null},
-            ${h.transferId ?? null}, ${yetki.kullaniciId})
+            ${h.transferId ?? null}, ${h.siparisId ?? null}, ${yetki.kullaniciId})
     RETURNING id, tarih, tur, yon, miktar::float8`;
   const sonra = once + h.yon * h.miktar;
   const veri = { ...s, depoId: h.depoId, urunId: h.urun.id, oncekiMiktar: once, sonrakiMiktar: sonra };

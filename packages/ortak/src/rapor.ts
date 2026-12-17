@@ -5,7 +5,7 @@
  * bellekteki verilere uygular.
  */
 
-export type VeriSetiAdi = 'stok_hareketleri' | 'anlik_stok' | 'cari_hareketleri';
+export type VeriSetiAdi = 'stok_hareketleri' | 'anlik_stok' | 'cari_hareketleri' | 'siparisler';
 export type Toplama = 'toplam' | 'say';
 
 export interface Boyut { ad: string; baslik: string; tarih?: boolean }
@@ -55,6 +55,23 @@ export const VERI_SETLERI: VeriSeti[] = [
       { ad: 'alacak', baslik: 'Alacak', toplama: 'toplam', alan: 'alacak', para: true },
       { ad: 'bakiye', baslik: 'Bakiye (borç − alacak)', toplama: 'toplam', alan: 'bakiye', para: true },
       { ad: 'hareketSayisi', baslik: 'Hareket sayısı', toplama: 'say' },
+    ],
+  },
+  {
+    ad: 'siparisler', baslik: 'Siparişler', izin: 'siparis.oku',
+    aciklama: 'Satış ve satınalma siparişlerinin satırları',
+    boyutlar: [
+      { ad: 'firma', baslik: 'Firma' }, { ad: 'siparisTuru', baslik: 'Sipariş türü' }, { ad: 'siparisNo', baslik: 'Sipariş no' },
+      { ad: 'cari', baslik: 'Cari' }, { ad: 'urun', baslik: 'Ürün' }, { ad: 'urunKodu', baslik: 'Ürün kodu' },
+      { ad: 'durum', baslik: 'Durum' }, { ad: 'gun', baslik: 'Gün', tarih: true }, { ad: 'ay', baslik: 'Ay', tarih: true },
+    ],
+    olculer: [
+      { ad: 'tutar', baslik: 'Tutar (KDV hariç)', toplama: 'toplam', alan: 'tutar', para: true },
+      { ad: 'kdvliTutar', baslik: 'KDV dahil tutar', toplama: 'toplam', alan: 'kdvliTutar', para: true },
+      { ad: 'miktar', baslik: 'Sipariş miktarı', toplama: 'toplam', alan: 'miktar' },
+      { ad: 'teslimMiktar', baslik: 'Teslim edilen', toplama: 'toplam', alan: 'teslimMiktar' },
+      { ad: 'kalanMiktar', baslik: 'Kalan miktar', toplama: 'toplam', alan: 'kalanMiktar' },
+      { ad: 'satirSayisi', baslik: 'Satır sayısı', toplama: 'say' },
     ],
   },
 ];
@@ -192,13 +209,15 @@ export const HAZIR_RAPORLAR: { ad: string; tanim: RaporTanimi }[] = [
   { ad: 'Kritik seviyedeki ürünler', tanim: { veriSeti: 'anlik_stok', satirlar: ['urun', 'depo'], sutunlar: [], degerler: ['miktar'], filtreler: [{ alan: 'durum', degerler: ['Kritik'] }], gorunum: 'tablo' } },
   { ad: 'Ürün bazında fire', tanim: { veriSeti: 'stok_hareketleri', satirlar: ['urun'], sutunlar: [], degerler: ['fire'], filtreler: [{ alan: 'tur', degerler: ['Fire'] }], siralama: { alan: 'fire', yon: 'azalan' }, gorunum: 'cubuk' } },
   { ad: 'Günlük stok çıkışı', tanim: { veriSeti: 'stok_hareketleri', satirlar: ['gun'], sutunlar: [], degerler: ['cikis'], filtreler: [], gorunum: 'cizgi' } },
+  { ad: 'Aylık satış (müşteriye göre)', tanim: { veriSeti: 'siparisler', satirlar: ['cari'], sutunlar: ['ay'], degerler: ['tutar'], filtreler: [{ alan: 'siparisTuru', degerler: ['Satış'] }], gorunum: 'tablo' } },
+  { ad: 'Bekleyen sipariş kalemleri', tanim: { veriSeti: 'siparisler', satirlar: ['siparisNo', 'urun'], sutunlar: [], degerler: ['kalanMiktar', 'tutar'], filtreler: [{ alan: 'durum', degerler: ['Onaylandı', 'Kısmi teslim'] }], gorunum: 'tablo' } },
   { ad: 'Cari bakiyeleri', tanim: { veriSeti: 'cari_hareketleri', satirlar: ['cari'], sutunlar: [], degerler: ['borc', 'alacak', 'bakiye'], filtreler: [], siralama: { alan: 'bakiye', yon: 'azalan' }, gorunum: 'tablo' } },
   { ad: 'Firmalara göre stok (merkez)', tanim: { veriSeti: 'anlik_stok', satirlar: ['urun'], sutunlar: ['firma'], degerler: ['miktar'], filtreler: [], gorunum: 'tablo' } },
 ];
 
 /** Görünen değerler: hareket türü ve cari/belge türleri için Türkçe adlar. */
 export const ETIKETLER: Record<string, Record<string, string>> = {
-  tur: { acilis: 'Açılış', giris: 'Giriş', cikis: 'Çıkış', sayim_fazlasi: 'Sayım fazlası', sayim_eksigi: 'Sayım eksiği', fire: 'Fire', transfer: 'Transfer' },
+  tur: { acilis: 'Açılış', giris: 'Giriş', cikis: 'Çıkış', sayim_fazlasi: 'Sayım fazlası', sayim_eksigi: 'Sayım eksiği', fire: 'Fire', transfer: 'Transfer', sevk: 'Satış sevki', kabul: 'Mal kabul' },
   cariTuru: { musteri: 'Müşteri', tedarikci: 'Tedarikçi', her_ikisi: 'Müşteri ve tedarikçi' },
   belgeTuru: { acilis: 'Açılış', fatura: 'Fatura', tahsilat: 'Tahsilat', odeme: 'Ödeme', iade: 'İade', duzeltme: 'Düzeltme' },
 };

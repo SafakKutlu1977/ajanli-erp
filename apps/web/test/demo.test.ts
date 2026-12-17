@@ -47,4 +47,18 @@ describe('demo API', () => {
     const r = await api.ajanSor('ürün bazında fire raporu');
     expect(r.raporOnerisi!.tanim.veriSeti).toBe('stok_hareketleri');
   });
+
+  it('sipariş akışı: taslak, onay, kısmi sevk stoğu düşer', async () => {
+    await api.giris('kadikoy@ornek.test', 'demo');
+    const once = (await api.stok('f-kadikoy')).find((x) => x.depoId === 'd-kdk' && x.urunId === 'u1')!.miktar;
+    const s = await api.siparisEkle('f-kadikoy', { tur: 'satis', cariId: 'c5', depoId: 'd-kdk', satirlar: [{ urunId: 'u1', miktar: 20, birimFiyat: 30, iskontoOrani: 0 }] });
+    expect(s.no).toMatch(/^SS-\d{4}-00002$/);
+    await expect(api.siparisTeslim('f-kadikoy', s.id, { satirlar: [{ satirId: s.satirlar[0].id, miktar: 5 }] })).rejects.toMatchObject({ durum: 409 });
+    await api.siparisOnayla('f-kadikoy', s.id);
+    const t = await api.siparisTeslim('f-kadikoy', s.id, { satirlar: [{ satirId: s.satirlar[0].id, miktar: 5 }] });
+    expect(t.durum).toBe('kismi');
+    expect((await api.stok('f-kadikoy')).find((x) => x.depoId === 'd-kdk' && x.urunId === 'u1')!.miktar).toBe(once - 5);
+    await expect(api.siparisEkle('f-kadikoy', { tur: 'satinalma', cariId: 'c5', depoId: 'd-kdk', satirlar: [{ urunId: 'u1', miktar: 1, birimFiyat: 1, iskontoOrani: 0 }] }))
+      .rejects.toMatchObject({ durum: 400 });
+  });
 });

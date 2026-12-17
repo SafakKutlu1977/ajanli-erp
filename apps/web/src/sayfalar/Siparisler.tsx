@@ -1,0 +1,240 @@
+import { useState } from 'react';
+import { SIPARIS_DURUMLARI, satirTutari, siparisToplamlari, type SiparisDurumu } from '@erp/ortak';
+import { useBaglam } from '../baglam';
+import { Baslik, Durum, Pencere, bugun, miktar, tarih, tl, useVeri } from '../bilesenler/ortak';
+import { Ikon } from '../bilesenler/Ikon';
+import type { Cari, Depo, SiparisDetay, SiparisTuru, Urun } from '../api/tipler';
+
+const TUR_ADI: Record<SiparisTuru, string> = { satis: 'Satış', satinalma: 'Satınalma' };
+const DURUM_SINIFI: Record<SiparisDurumu, string> = { taslak: '', onaylandi: 'mavi', kismi: 'sari', tamamlandi: 'yesil', iptal: 'soluk' };
+
+export function DurumEtiketi({ durum }: { durum: SiparisDurumu }) {
+  return <span className={`etiket durum ${DURUM_SINIFI[durum]}`}>{SIPARIS_DURUMLARI[durum]}</span>;
+}
+
+interface FormSatiri { urunId: string; miktar: string; birimFiyat: string; iskontoOrani: string }
+const bosSatir = (): FormSatiri => ({ urunId: '', miktar: '1', birimFiyat: '', iskontoOrani: '0' });
+
+export function Siparisler() {
+  const { api, firmaId, izin, git } = useBaglam();
+  const [tur, setTur] = useState<SiparisTuru>(() => (sessionStorage.getItem('erp.siparis.tur') as SiparisTuru) || 'satis');
+  const [acik, setAcik] = useState(false);
+  const [yenile, setYenile] = useState(0);
+  const { veri, hata } = useVeri(() => api.siparisler(firmaId, { tur }), [firmaId, tur, yenile]);
+  const turSec = (t: SiparisTuru) => { setTur(t); try { sessionStorage.setItem('erp.siparis.tur', t); } catch { /* yok say */ } };
+
+  const acikSiparisler = veri?.filter((s) => s.durum === 'onaylandi' || s.durum === 'kismi') ?? [];
+  const taslaklar = veri?.filter((s) => s.durum === 'taslak').length ?? 0;
+  const buAy = bugun().slice(0, 7);
+  const ayToplam = veri?.filter((s) => s.tarih.startsWith(buAy) && s.durum !== 'iptal').reduce((t, s) => t + s.genelToplam, 0) ?? 0;
+
+  return (
+    <>
+      <Baslik ikon="siparisler" baslik="Siparişler" aciklama="Satış siparişlerini sevk edin, satınalma siparişlerinin malını kabul edin; stok kendiliğinden güncellenir.">
+        {izin('siparis.yaz') && <button className="ana" onClick={() => setAcik(true)}><Ikon ad="arti" />Yeni {TUR_ADI[tur].toLocaleLowerCase('tr')} siparişi</button>}
+      </Baslik>
+
+      <div className="secmeli sekme" role="tablist">
+        {(['satis', 'satinalma'] as const).map((t) => (
+          <button key={t} role="tab" aria-selected={tur === t} className={tur === t ? 'secili' : ''} onClick={() => turSec(t)}>
+            <Ikon ad={t === 'satis' ? 'satis' : 'satinalma'} />{TUR_ADI[t]}
+          </button>
+        ))}
+      </div>
+
+      <Durum hata={hata} yukleniyor={!veri} />
+      {veri && (
+        <>
+          <div className="rakamlar">
+            <div><span className="rakam-ikon"><Ikon ad="siparisler" /></span><b>{acikSiparisler.length}</b><span>{tur === 'satis' ? 'Sevk bekleyen' : 'Teslim bekleyen'} sipariş</span></div>
+            <div><span className="rakam-ikon v"><Ikon ad="para" /></span><b>{tl(acikSiparisler.reduce((t, s) => t + s.genelToplam * (1 - (s.teslimOrani ?? 0)), 0))}</b><span>Bekleyen tutar (KDV dahil, yaklaşık)</span></div>
+            <div><span className="rakam-ikon iyi"><Ikon ad={tur === 'satis' ? 'satis' : 'satinalma'} /></span><b>{tl(ayToplam)}</b><span>Bu ayki {TUR_ADI[tur].toLocaleLowerCase('tr')} siparişleri</span></div>
+            <div><span className="rakam-ikon"><Ikon ad="kaydet" /></span><b>{taslaklar}</b><span>Onay bekleyen taslak</span></div>
+          </div>
+          <section className="panel">
+            {veri.length === 0 ? <p className="bos">Henüz {TUR_ADI[tur].toLocaleLowerCase('tr')} siparişi yok.</p> : (
+              <div className="scroll"><table className="stack">
+                <thead><tr><th>No</th><th>Tarih</th><th>{tur === 'satis' ? 'Müşteri' : 'Tedarikçi'}</th><th>Durum</th><th>Teslim</th><th className="s">Tutar</th></tr></thead>
+                <tbody>{veri.map((s) => (
+                  <tr key={s.id} className="tik" onClick={() => git(`siparis-${s.id}`)}>
+                    <td className="kod"><a href={`#siparis-${s.id}`} onClick={(e) => e.stopPropagation()}>{s.no}</a></td>
+                    <td>{tarih(s.tarih)}</td>
+                    <td><b>{s.cariUnvan}</b><div className="kod">{s.depoAdi}</div></td>
+                    <td><DurumEtiketi durum={s.durum} /></td>
+                    <td><div className="cubuk" title={`%${Math.round((s.teslimOrani ?? 0) * 100)}`}><i style={{ width: `${(s.teslimOrani ?? 0) * 100}%` }} /></div></td>
+                    <td className="s"><b>{tl(s.genelToplam)}</b></td>
+                  </tr>))}</tbody>
+              </table></div>
+            )}
+          </section>
+        </>
+      )}
+      <YeniSiparis tur={tur} acik={acik} kapat={() => setAcik(false)} olustu={(s) => { setYenile((x) => x + 1); git(`siparis-${s.id}`); }} />
+    </>
+  );
+}
+
+function YeniSiparis({ tur, acik, kapat, olustu }: { tur: SiparisTuru; acik: boolean; kapat: () => void; olustu: (s: SiparisDetay) => void }) {
+  const { api, firmaId } = useBaglam();
+  const { veri } = useVeri(async () => {
+    if (!acik) return undefined;
+    const [cariler, depolar, urunler] = await Promise.all([api.cariler(firmaId), api.depolar(firmaId), api.urunler(firmaId)]);
+    return { cariler, depolar, urunler };
+  }, [acik, firmaId]);
+  const [cariId, setCariId] = useState('');
+  const [depoId, setDepoId] = useState('');
+  const [teslimTarihi, setTeslimTarihi] = useState('');
+  const [aciklama, setAciklama] = useState('');
+  const [satirlar, setSatirlar] = useState<FormSatiri[]>([bosSatir()]);
+
+  const uygunCariler = (veri?.cariler ?? []).filter((c: Cari) => c.aktif && (tur === 'satis' ? c.tur !== 'tedarikci' : c.tur !== 'musteri'));
+  const depolar = (veri?.depolar ?? []).filter((d: Depo) => d.aktif);
+  const urunler = (veri?.urunler ?? []).filter((u: Urun) => u.aktif);
+  const say = (v: string) => Number(v.replace(',', '.')) || 0;
+  const hesap = satirlar.filter((s) => s.urunId).map((s) => ({
+    miktar: say(s.miktar), birimFiyat: say(s.birimFiyat), iskontoOrani: say(s.iskontoOrani),
+    kdvOrani: urunler.find((u) => u.id === s.urunId)?.kdvOrani ?? 20,
+  }));
+  const t = siparisToplamlari(hesap);
+  const guncelle = (i: number, d: Partial<FormSatiri>) => setSatirlar((x) => x.map((s, j) => (j === i ? { ...s, ...d } : s)));
+
+  return (
+    <Pencere genis baslik={`Yeni ${TUR_ADI[tur].toLocaleLowerCase('tr')} siparişi`} acik={acik} kaydetYazi="Taslak olarak kaydet"
+      kapat={() => { kapat(); setSatirlar([bosSatir()]); setCariId(''); setDepoId(''); setTeslimTarihi(''); setAciklama(''); }}
+      onKaydet={async () => {
+        const s = await api.siparisEkle(firmaId, {
+          tur, cariId, depoId: depoId || depolar[0]?.id, teslimTarihi: teslimTarihi || undefined, aciklama: aciklama || undefined,
+          satirlar: satirlar.filter((x) => x.urunId).map((x) => ({ urunId: x.urunId, miktar: say(x.miktar), birimFiyat: say(x.birimFiyat), iskontoOrani: say(x.iskontoOrani) })),
+        });
+        olustu(s);
+      }}>
+      <div className="izgara">
+        <label>{tur === 'satis' ? 'Müşteri' : 'Tedarikçi'}
+          <select id="sp-cari" required value={cariId} onChange={(e) => setCariId(e.target.value)}>
+            <option value="">Seçin</option>
+            {uygunCariler.map((c) => <option key={c.id} value={c.id}>{c.unvan}</option>)}
+          </select>
+        </label>
+        <label>{tur === 'satis' ? 'Çıkış deposu' : 'Giriş deposu'}
+          <select id="sp-depo" value={depoId || depolar[0]?.id || ''} onChange={(e) => setDepoId(e.target.value)}>
+            {depolar.map((d) => <option key={d.id} value={d.id}>{d.ad}</option>)}
+          </select>
+        </label>
+        <label>Teslim tarihi<input id="sp-teslim" type="date" value={teslimTarihi} onChange={(e) => setTeslimTarihi(e.target.value)} /></label>
+      </div>
+      <div className="siparis-satirlari">
+        <div className="ss-baslik" aria-hidden="true"><span>Ürün</span><span>Miktar</span><span>Birim fiyat</span><span>İsk. %</span><span>Tutar</span><span /></div>
+        {satirlar.map((s, i) => {
+          const u = urunler.find((x) => x.id === s.urunId);
+          return (
+            <div key={i} className="ss-satir">
+              <select aria-label="Ürün" id={`sp-urun-${i}`} required={i === 0} value={s.urunId} onChange={(e) => guncelle(i, { urunId: e.target.value })}>
+                <option value="">Ürün seçin</option>
+                {urunler.map((x) => <option key={x.id} value={x.id}>{x.kod} · {x.ad}</option>)}
+              </select>
+              <input aria-label="Miktar" id={`sp-miktar-${i}`} inputMode="decimal" value={s.miktar} onChange={(e) => guncelle(i, { miktar: e.target.value })} />
+              <input aria-label="Birim fiyat" id={`sp-fiyat-${i}`} inputMode="decimal" placeholder="0,00" required={!!s.urunId} value={s.birimFiyat} onChange={(e) => guncelle(i, { birimFiyat: e.target.value })} />
+              <input aria-label="İskonto yüzdesi" id={`sp-isk-${i}`} inputMode="decimal" value={s.iskontoOrani} onChange={(e) => guncelle(i, { iskontoOrani: e.target.value })} />
+              <span className="ss-tutar">{u ? tl(satirTutari({ miktar: say(s.miktar), birimFiyat: say(s.birimFiyat), iskontoOrani: say(s.iskontoOrani), kdvOrani: 0 })) : ''}{u && <small>{u.birim} · KDV %{u.kdvOrani}</small>}</span>
+              <button type="button" className="sade" aria-label="Satırı sil" disabled={satirlar.length === 1} onClick={() => setSatirlar((x) => x.filter((_, j) => j !== i))}><Ikon ad="kapat" boyut={18} /></button>
+            </div>
+          );
+        })}
+        <button type="button" onClick={() => setSatirlar((x) => [...x, bosSatir()])}><Ikon ad="arti" />Satır ekle</button>
+      </div>
+      <label>Açıklama<input id="sp-aciklama" value={aciklama} maxLength={500} onChange={(e) => setAciklama(e.target.value)} /></label>
+      <div className="toplamlar">
+        <span>Ara toplam <b>{tl(t.araToplam)}</b></span><span>KDV <b>{tl(t.kdvToplam)}</b></span><span className="genel">Genel toplam <b>{tl(t.genelToplam)}</b></span>
+      </div>
+    </Pencere>
+  );
+}
+
+export function SiparisDetaySayfasi({ id }: { id: string }) {
+  const { api, firmaId, izin, git } = useBaglam();
+  const [yenile, setYenile] = useState(0);
+  const [teslimAcik, setTeslimAcik] = useState(false);
+  const [islemHata, setIslemHata] = useState<string>();
+  const { veri, hata } = useVeri(() => api.siparis(firmaId, id), [firmaId, id, yenile]);
+  const [teslim, setTeslim] = useState<Record<string, string>>({});
+
+  const islem = async (fn: () => Promise<unknown>) => {
+    setIslemHata(undefined);
+    try { await fn(); setYenile((x) => x + 1); } catch (e) { setIslemHata(e instanceof Error ? e.message : 'İşlem başarısız.'); }
+  };
+  const satis = veri?.tur === 'satis';
+  const yazabilir = izin('siparis.yaz');
+
+  return (
+    <>
+      <button className="sade geri" onClick={() => git('siparisler')}>← Siparişler</button>
+      <Durum hata={hata} yukleniyor={!veri} />
+      {veri && (
+        <>
+          <Baslik ikon={satis ? 'satis' : 'satinalma'} baslik={veri.no}
+            aciklama={<>{TUR_ADI[veri.tur]} siparişi · {veri.cariUnvan} · {tarih(veri.tarih)}{veri.teslimTarihi && ` · teslim ${tarih(veri.teslimTarihi)}`}</>}>
+            {yazabilir && veri.durum === 'taslak' && <button className="ana" onClick={() => islem(() => api.siparisOnayla(firmaId, id))}><Ikon ad="onay" />Onayla</button>}
+            {yazabilir && izin('stok.yaz') && (veri.durum === 'onaylandi' || veri.durum === 'kismi') && (
+              <button className="ana" onClick={() => {
+                setTeslim(Object.fromEntries(veri.satirlar.map((s) => [s.id, String(s.miktar - s.teslimMiktar)])));
+                setTeslimAcik(true);
+              }}><Ikon ad={satis ? 'satis' : 'satinalma'} />{satis ? 'Sevk et' : 'Mal kabul'}</button>
+            )}
+            {yazabilir && (veri.durum === 'taslak' || veri.durum === 'onaylandi') && (
+              <button onClick={() => { if (confirm(`${veri.no} iptal edilsin mi?`)) islem(() => api.siparisIptal(firmaId, id)); }}><Ikon ad="kapat" />İptal et</button>
+            )}
+          </Baslik>
+          {islemHata && <div className="hata" role="alert">{islemHata}</div>}
+          <AkisCizgisi durum={veri.durum} satis={satis} />
+          <section className="panel">
+            <div className="scroll"><table className="stack">
+              <thead><tr><th>Ürün</th><th className="s">Miktar</th><th className="s">Birim fiyat</th><th className="s">İsk.</th><th className="s">KDV</th><th className="s">Tutar</th><th>Teslim</th></tr></thead>
+              <tbody>{veri.satirlar.map((s) => (
+                <tr key={s.id}>
+                  <td><b>{s.urunAdi}</b> <span className="kod">{s.urunKodu}</span></td>
+                  <td className="s">{miktar(s.miktar)} {s.birim}</td>
+                  <td className="s">{tl(s.birimFiyat)}</td>
+                  <td className="s">{s.iskontoOrani ? `%${s.iskontoOrani}` : '–'}</td>
+                  <td className="s">%{s.kdvOrani}</td>
+                  <td className="s"><b>{tl(s.tutar)}</b></td>
+                  <td><div className="teslim"><div className="cubuk"><i style={{ width: `${(s.teslimMiktar / s.miktar) * 100}%` }} /></div><small>{miktar(s.teslimMiktar)} / {miktar(s.miktar)}</small></div></td>
+                </tr>))}</tbody>
+            </table></div>
+            <div className="toplamlar">
+              <span>Ara toplam <b>{tl(veri.araToplam)}</b></span><span>KDV <b>{tl(veri.kdvToplam)}</b></span><span className="genel">Genel toplam <b>{tl(veri.genelToplam)}</b></span>
+            </div>
+            {veri.aciklama && <p className="not">{veri.aciklama}</p>}
+          </section>
+          <Pencere genis baslik={satis ? `${veri.no} sevkiyatı` : `${veri.no} mal kabulü`} kaydetYazi={satis ? 'Sevk et ve stoktan düş' : 'Kabul et ve stoğa ekle'}
+            acik={teslimAcik} kapat={() => setTeslimAcik(false)}
+            onKaydet={async () => {
+              await api.siparisTeslim(firmaId, id, { satirlar: Object.entries(teslim).map(([satirId, m]) => ({ satirId, miktar: Number(m.replace(',', '.')) || 0 })) });
+              setYenile((x) => x + 1);
+            }}>
+            <p className="not">{veri.depoAdi} deposu {satis ? 'çıkış' : 'giriş'} olarak işlenir. Kısmi teslim için miktarı azaltın.</p>
+            <div className="scroll"><table>
+              <thead><tr><th>Ürün</th><th className="s">Kalan</th><th>Bu teslimat</th></tr></thead>
+              <tbody>{veri.satirlar.filter((s) => s.teslimMiktar < s.miktar).map((s) => (
+                <tr key={s.id}>
+                  <td>{s.urunAdi}</td><td className="s">{miktar(s.miktar - s.teslimMiktar)} {s.birim}</td>
+                  <td><input aria-label={`${s.urunAdi} teslim miktarı`} id={`teslim-${s.id}`} inputMode="decimal" value={teslim[s.id] ?? ''}
+                    onChange={(e) => setTeslim((x) => ({ ...x, [s.id]: e.target.value }))} /></td>
+                </tr>))}</tbody>
+            </table></div>
+          </Pencere>
+        </>
+      )}
+    </>
+  );
+}
+
+function AkisCizgisi({ durum, satis }: { durum: SiparisDurumu; satis: boolean }) {
+  if (durum === 'iptal') return <div className="hata">Bu sipariş iptal edildi.</div>;
+  const adimlar = ['Taslak', 'Onaylandı', satis ? 'Sevk ediliyor' : 'Teslim alınıyor', 'Tamamlandı'];
+  const aktif = { taslak: 0, onaylandi: 1, kismi: 2, tamamlandi: 3 }[durum];
+  return (
+    <ol className="akis" aria-label="Sipariş durumu">
+      {adimlar.map((a, i) => <li key={a} className={i < aktif ? 'gecti' : i === aktif ? 'simdi' : ''}><span>{i < aktif ? <Ikon ad="onay" boyut={16} /> : i + 1}</span>{a}</li>)}
+    </ol>
+  );
+}

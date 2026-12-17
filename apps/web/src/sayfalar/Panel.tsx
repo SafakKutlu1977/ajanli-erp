@@ -6,7 +6,7 @@ import { HAREKET_ADLARI } from './Stok';
 const KISAYOLLAR: { rota: string; ad: string; ikon: IkonAdi; izin?: string }[] = [
   { rota: 'asistan', ad: 'Asistana sor', ikon: 'asistan' },
   { rota: 'stok', ad: 'Stok hareketi', ikon: 'hareket', izin: 'stok.yaz' },
-  { rota: 'cariler', ad: 'Cari hesaplar', ikon: 'cariler', izin: 'cari.oku' },
+  { rota: 'siparisler', ad: 'Siparişler', ikon: 'siparisler', izin: 'siparis.oku' },
   { rota: 'raporlar', ad: 'Rapor oluştur', ikon: 'raporlar' },
 ];
 

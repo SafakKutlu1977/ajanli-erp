@@ -11,6 +11,7 @@ import { stokRotalari } from './rotalar/stok.js';
 import { aktarimRotalari } from './rotalar/aktarim.js';
 import { raporRotalari } from './rotalar/rapor.js';
 import { ajanRotalari } from './rotalar/ajan.js';
+import { siparisRotalari } from './rotalar/siparis.js';
 import { claudeIstemcisi, type MesajOlustur } from './ajan/cekirdek.js';
 
 export interface UygulamaAyarlari {
@@ -123,6 +124,7 @@ export function uygulamaOlustur(ayar: UygulamaAyarlari): FastifyInstance {
   app.register(stokRotalari);
   app.register(aktarimRotalari);
   app.register(raporRotalari);
+  app.register(siparisRotalari);
   app.register(ajanRotalari({ sql: ayar.sql, model: ayar.ajanModeli ?? claudeIstemcisi() }));
   return app;
 }

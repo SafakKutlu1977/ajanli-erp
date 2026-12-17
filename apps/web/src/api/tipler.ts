@@ -1,7 +1,7 @@
 export type FirmaTuru = 'merkez' | 'franchise' | 'bagimsiz';
 export type CariTuru = 'musteri' | 'tedarikci' | 'her_ikisi';
 export type BelgeTuru = 'acilis' | 'fatura' | 'tahsilat' | 'odeme' | 'iade' | 'duzeltme';
-export type StokHareketTuru = 'acilis' | 'giris' | 'cikis' | 'sayim_fazlasi' | 'sayim_eksigi' | 'fire' | 'transfer';
+export type StokHareketTuru = 'acilis' | 'giris' | 'cikis' | 'sayim_fazlasi' | 'sayim_eksigi' | 'fire' | 'transfer' | 'sevk' | 'kabul';
 export type Birim = 'ADET' | 'KG' | 'GR' | 'LT' | 'ML' | 'PAKET' | 'KOLI' | 'PORSIYON';
 
 export interface Ben {
@@ -53,7 +53,7 @@ export interface UrunGirdisi {
 }
 export interface DepoGirdisi { kod: string; ad: string; subeId?: string }
 export interface StokHareketGirdisi {
-  depoId: string; urunId: string; tur: Exclude<StokHareketTuru, 'transfer'>; miktar: number;
+  depoId: string; urunId: string; tur: Exclude<StokHareketTuru, 'transfer' | 'sevk' | 'kabul'>; miktar: number;
   birimMaliyet?: number; lotNo?: string; skt?: string; belgeNo?: string; aciklama?: string;
 }
 export interface TransferGirdisi { kaynakDepoId: string; hedefDepoId: string; urunId: string; miktar: number; aciklama?: string }
@@ -61,6 +61,23 @@ export interface TransferGirdisi { kaynakDepoId: string; hedefDepoId: string; ur
 import type { AktarimSonucu, AktarimTuru, HamSatir, RaporSonucu, RaporTanimi } from '@erp/ortak';
 export type { AktarimSonucu, AktarimTuru, HamSatir, RaporSonucu, RaporTanimi };
 export interface KayitliRapor { id: string; ad: string; tanim: RaporTanimi; paylasim: 'kisisel' | 'ag'; benim: boolean; olusturanAdi?: string }
+export type { SiparisDurumu, SiparisTuru } from '@erp/ortak';
+import type { SiparisDurumu, SiparisTuru } from '@erp/ortak';
+export interface SiparisSatir {
+  id: string; sira: number; urunId: string; urunKodu: string; urunAdi: string; birim: Birim;
+  miktar: number; birimFiyat: number; iskontoOrani: number; kdvOrani: number; tutar: number; teslimMiktar: number;
+}
+export interface Siparis {
+  id: string; tur: SiparisTuru; no: string; tarih: string; teslimTarihi: string | null; durum: SiparisDurumu; aciklama: string | null;
+  cariId: string; cariUnvan: string; depoId: string; depoAdi: string; araToplam: number; kdvToplam: number; genelToplam: number;
+  teslimOrani?: number;
+}
+export type SiparisDetay = Siparis & { satirlar: SiparisSatir[] };
+export interface SiparisGirdisi {
+  tur: SiparisTuru; cariId: string; depoId: string; tarih?: string; teslimTarihi?: string; aciklama?: string;
+  satirlar: { urunId: string; miktar: number; birimFiyat: number; iskontoOrani: number; kdvOrani?: number }[];
+}
+export interface TeslimGirdisi { satirlar: { satirId: string; miktar: number }[]; belgeNo?: string }
 export type AjanAdi = 'orkestrator' | 'raporlama' | 'stok';
 export interface AjanAdimi { ajan: string; tur: 'arac' | 'alt_ajan' | 'yanit'; ad?: string; ozet: string; hata?: boolean }
 export interface StokUyarisi { firma: string; depo: string; urunKodu: string; urun: string; birim: string; miktar: number; kritikStok: number }
@@ -102,6 +119,12 @@ export interface Api {
   raporKaydet(g: { ad: string; tanim: RaporTanimi; paylasim: 'kisisel' | 'ag' }): Promise<KayitliRapor>;
   raporSil(id: string): Promise<void>;
   ajanSor(mesaj: string, ajan?: AjanAdi): Promise<AjanYaniti>;
+  siparisler(firmaId: string, f?: { tur?: SiparisTuru }): Promise<Siparis[]>;
+  siparis(firmaId: string, id: string): Promise<SiparisDetay>;
+  siparisEkle(firmaId: string, g: SiparisGirdisi): Promise<SiparisDetay>;
+  siparisOnayla(firmaId: string, id: string): Promise<SiparisDetay>;
+  siparisIptal(firmaId: string, id: string): Promise<SiparisDetay>;
+  siparisTeslim(firmaId: string, id: string, g: TeslimGirdisi): Promise<SiparisDetay>;
 }
 
 export class ApiHatasi extends Error {

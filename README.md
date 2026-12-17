@@ -27,6 +27,15 @@ Mimari taslak: proje dokümanı "Ajanlı ERP mimari taslağı" (proje sonradan D
 
 Faz 1'de kalanlar: raf/lokasyon.
 
+**Faz 2 (devam ediyor)** — tamamlananlar:
+
+- Satış ve satınalma siparişleri: taslak → onay → kısmi/tam teslim → tamamlandı, iptal
+- Satış sevkiyatı stoktan düşer (`sevk`), satınalma mal kabulü stoğa ekler (`kabul`, iskontolu maliyetle); eksi stok engeli geçerlidir
+- Firma ve tür başına sıralı belge numarası (SS-2026-00001, SA-2026-00001)
+- Rapor tasarımcısında "Siparişler" veri seti
+
+Faz 2'de kalanlar: e-Fatura ve e-İrsaliye (EDM, İzibiz), siparişten faturaya geçiş ve cari hareket, ajanlara onaylı yazma (ör. stok ajanının satınalma taslağı hazırlaması).
+
 ## Ajanlar
 
 Asistan ekranındaki istek önce **orkestratöre** gelir; o işi uzman ajana devreder:

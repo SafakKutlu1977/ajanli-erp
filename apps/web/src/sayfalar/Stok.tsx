@@ -6,7 +6,7 @@ import { Baslik, Durum, Pencere, bugun, miktar, tarih, useForm, useVeri } from '
 
 export const HAREKET_ADLARI: Record<StokHareketTuru, string> = {
   acilis: 'Açılış', giris: 'Giriş', cikis: 'Çıkış', sayim_fazlasi: 'Sayım fazlası',
-  sayim_eksigi: 'Sayım eksiği', fire: 'Fire', transfer: 'Transfer',
+  sayim_eksigi: 'Sayım eksiği', fire: 'Fire', transfer: 'Transfer', sevk: 'Satış sevki', kabul: 'Mal kabul',
 };
 
 export function Stok({ depoId: ilkDepo }: { depoId?: string }) {

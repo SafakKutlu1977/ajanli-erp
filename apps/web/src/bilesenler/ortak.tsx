@@ -34,7 +34,7 @@ export function useVeri<T>(yukle: () => Promise<T>, bagimlilik: unknown[]) {
 }
 
 /** Form içeren modal pencere. onKaydet hata fırlatırsa mesaj pencerede gösterilir. */
-export function Pencere(p: { baslik: string; acik: boolean; kapat: () => void; onKaydet: () => Promise<void>; kaydetYazi?: string; children: ReactNode }) {
+export function Pencere(p: { baslik: string; acik: boolean; kapat: () => void; onKaydet: () => Promise<void>; kaydetYazi?: string; genis?: boolean; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [hata, setHata] = useState<string>();
   const [mesgul, setMesgul] = useState(false);
@@ -45,7 +45,7 @@ export function Pencere(p: { baslik: string; acik: boolean; kapat: () => void; o
     if (!p.acik && d.open) d.close();
   }, [p.acik]);
   return (
-    <dialog ref={ref} onClose={p.kapat}>
+    <dialog ref={ref} onClose={p.kapat} className={p.genis ? 'genis' : undefined}>
       <form onSubmit={async (e) => {
         e.preventDefault();
         setMesgul(true); setHata(undefined);
