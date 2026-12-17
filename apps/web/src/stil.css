@@ -823,3 +823,42 @@ small.soluk,.soluk small{color:var(--soluk);font-weight:400}
 .irsaliye-liste td.kod{white-space:nowrap}
 .irsaliye-liste .etiket{white-space:nowrap}
 .irs-baglar{display:flex;flex-wrap:wrap;gap:4px 10px}
+
+/* Stok listesi: sütun seçici ve çok değerli süzgeç */
+.izgara-ust{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 10px;border-bottom:1.5px solid var(--cizgi)}
+.sutun-dugme{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:4px 12px;font-size:13.5px;font-weight:600}
+.sutun-dugme small{color:var(--soluk);font-weight:500}
+.suzgec-cip{display:inline-flex;align-items:center;gap:4px;min-height:30px;padding:2px 4px 2px 10px;border-radius:99px;font-size:13px;
+  background:var(--vurgu-acik);color:var(--vurgu);max-width:100%}
+.suzgec-cip b{font-weight:600}
+.suzgec-cip button{border:0;background:none;color:inherit;min-height:0;width:24px;height:24px;padding:0;border-radius:50%;font-size:17px;line-height:1}
+.suzgec-cip button:hover{background:rgb(0 0 0/.08)}
+.suzgec-hucre{display:flex;gap:3px;align-items:center}
+.suzgec-hucre input{flex:1}
+.huni{position:relative;flex:none;display:grid;place-items:center;width:26px;height:30px;min-height:0;padding:0;border-radius:7px;
+  border:1.5px solid transparent;background:none;color:var(--soluk)}
+.huni:hover{border-color:var(--cizgi);color:var(--ink)}
+.huni.aktif{color:var(--vurgu);background:var(--vurgu-acik)}
+.huni-sayi{position:absolute;top:-5px;right:-5px;min-width:15px;height:15px;padding:0 3px;border-radius:99px;background:var(--vurgu);color:#fff;font-size:10px;line-height:15px;font-weight:700}
+.acilir{position:fixed;z-index:60;display:grid;gap:8px;padding:12px;border-radius:12px;background:var(--panel);border:1.5px solid var(--cizgi);
+  box-shadow:0 16px 40px rgb(29 23 41/.2);font-size:14px;font-weight:400;text-align:start;color:var(--ink)}
+.acilir-baslik{font-weight:700;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--soluk)}
+.acilir-not{margin:0;font-size:12.5px;color:var(--soluk)}
+.acilir-ara{min-height:36px;padding:5px 10px;font-size:14px}
+.acilir-liste{display:grid;max-height:240px;overflow:auto;border-top:1px solid var(--cizgi);padding-top:4px}
+.acilir-liste.uzun{max-height:340px}
+.acilir-liste .bos{padding:10px 0;margin:0}
+.acilir-secenek{display:flex;align-items:center;gap:8px;min-height:32px;padding:2px 4px;border-radius:6px;cursor:pointer;font-weight:400}
+.acilir-secenek:hover{background:var(--bg)}
+.acilir-secenek input{width:17px;height:17px;min-height:0;flex:none;margin:0;accent-color:var(--vurgu)}
+.acilir-secenek span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acilir-secenek small{color:var(--soluk);font-variant-numeric:tabular-nums}
+.acilir-secenek.tumu{font-weight:600}
+.acilir-secenek .soluk{color:var(--soluk);font-style:italic}
+.sutun-satir label{display:flex;align-items:center;gap:8px;flex:1;min-width:0;cursor:pointer}
+.sutun-satir .sirala{display:flex;gap:2px}
+.sutun-satir .sirala button{min-height:0;width:26px;height:26px;padding:0;font-size:14px;border-radius:6px}
+.acilir-dugmeler{display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--cizgi);padding-top:8px}
+.acilir-dugmeler button{min-height:34px;padding:4px 14px;font-size:14px}
+@media print{.izgara-ust,.huni{display:none!important}}
+.acilir{z-index:120}

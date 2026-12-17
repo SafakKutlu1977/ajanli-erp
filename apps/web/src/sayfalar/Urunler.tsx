@@ -5,11 +5,21 @@ import { Baslik, Durum, hataMesaji, miktar, tl, useVeri } from '../bilesenler/or
 import { HESAP_TURLERI } from '../api/urunKarti';
 import { StokSekmeleri } from '../bilesenler/StokSekmeleri';
 import { olayYay } from '../bilesenler/olaylar';
+import { BOS_DEGER, DegerSuzgeci, SutunSecici, useSutunAyari, type SutunAyari } from '../bilesenler/IzgaraAraclari';
 import type { Urun } from '../api/tipler';
 
 export { BIRIMLER } from '../api/urunKarti';
 
-type Sutun = { ad: string; baslik: string; s?: boolean; deger: (u: Urun) => string | number | null | undefined; goster?: (u: Urun) => React.ReactNode };
+type Sutun = { ad: string; baslik: string; s?: boolean; deger: (u: Urun) => string | number | null | undefined; goster?: (u: Urun) => React.ReactNode;
+  /** Değer süzgecinde görünen metin; verilmezse değerin kendisi. */
+  metin?: (u: Urun) => string };
+
+const GIZLI_SUTUNLAR = ['barkod', 'kategori2', 'rafReyon', 'kritikStok'];
+const sutunMetni = (s: Sutun, u: Urun) => {
+  if (s.metin) return s.metin(u) || BOS_DEGER;
+  const v = s.deger(u);
+  return v == null || v === '' ? BOS_DEGER : String(v);
+};
 
 /**
  * Stok listesi ana ekranı: soldaki işlemler, sütun başlıklarının altında süzme satırı,
@@ -23,6 +33,7 @@ export function Urunler() {
     return { urunler, stok, depolar };
   }, [firmaId, yenile]);
   const [filtre, setFiltre] = useState<Record<string, string>>({});
+  const [secimler, setSecimler] = useState<Record<string, string[] | undefined>>({});
   const [pasif, setPasif] = useState(false);
   const [secili, setSecili] = useState<string>();
   const [mesaj, setMesaj] = useState<{ tur: 'hata' | 'basari'; metin: string }>();
@@ -32,27 +43,50 @@ export function Urunler() {
 
   const sutunlar: Sutun[] = [
     { ad: 'kod', baslik: 'Kod', deger: (u) => u.kod, goster: (u) => <span className="kod">{u.kod}</span> },
+    { ad: 'barkod', baslik: 'Barkod', deger: (u) => u.barkod, goster: (u) => <span className="kod">{u.barkod ?? ''}</span> },
     { ad: 'ad', baslik: 'Adı', deger: (u) => u.ad, goster: (u) => <b>{u.ad}</b> },
     { ad: 'hesapTuru', baslik: 'Hesap türü', deger: (u) => (u.hesapTuru ? HESAP_TURLERI[u.hesapTuru] : '') },
     { ad: 'kategori1', baslik: 'Kategori', deger: (u) => u.kategori1 },
+    { ad: 'kategori2', baslik: 'Alt kategori', deger: (u) => u.kategori2 },
     { ad: 'marka', baslik: 'Marka', deger: (u) => u.marka },
     { ad: 'miktar', baslik: 'Miktar', s: true, deger: (u) => u.toplamStok,
+      metin: (u) => miktar(u.toplamStok),
       goster: (u) => <span className={u.kritikStok > 0 && u.toplamStok <= u.kritikStok ? 'eksi' : u.toplamStok < 0 ? 'eksi' : ''}>{miktar(u.toplamStok)}</span> },
+    { ad: 'kritikStok', baslik: 'Kritik stok', s: true, deger: (u) => u.kritikStok, metin: (u) => miktar(u.kritikStok), goster: (u) => (u.kritikStok ? miktar(u.kritikStok) : '') },
     { ad: 'birim', baslik: 'Birim', deger: (u) => u.birim },
-    { ad: 'alisKdv', baslik: 'Alış KDV', s: true, deger: (u) => u.alisKdv ?? u.kdvOrani, goster: (u) => `%${u.alisKdv ?? u.kdvOrani}` },
-    { ad: 'alisFiyati', baslik: 'Alış fiyatı', s: true, deger: (u) => u.alisFiyati, goster: (u) => (u.alisFiyati == null ? '' : tl(u.alisFiyati)) },
-    { ad: 'kdvOrani', baslik: 'Satış KDV', s: true, deger: (u) => u.kdvOrani, goster: (u) => `%${u.kdvOrani}` },
-    { ad: 'satisFiyati', baslik: 'Satış fiyatı', s: true, deger: (u) => u.satisFiyati, goster: (u) => (u.satisFiyati == null ? '' : tl(u.satisFiyati)) },
+    { ad: 'rafReyon', baslik: 'Raf / reyon', deger: (u) => u.rafReyon, goster: (u) => <span className="kod">{u.rafReyon ?? ''}</span> },
+    { ad: 'alisKdv', baslik: 'Alış KDV', s: true, deger: (u) => u.alisKdv ?? u.kdvOrani, metin: (u) => `%${u.alisKdv ?? u.kdvOrani}`, goster: (u) => `%${u.alisKdv ?? u.kdvOrani}` },
+    { ad: 'alisFiyati', baslik: 'Alış fiyatı', s: true, deger: (u) => u.alisFiyati, metin: (u) => (u.alisFiyati == null ? '' : tl(u.alisFiyati)), goster: (u) => (u.alisFiyati == null ? '' : tl(u.alisFiyati)) },
+    { ad: 'kdvOrani', baslik: 'Satış KDV', s: true, deger: (u) => u.kdvOrani, metin: (u) => `%${u.kdvOrani}`, goster: (u) => `%${u.kdvOrani}` },
+    { ad: 'satisFiyati', baslik: 'Satış fiyatı', s: true, deger: (u) => u.satisFiyati, metin: (u) => (u.satisFiyati == null ? '' : tl(u.satisFiyati)), goster: (u) => (u.satisFiyati == null ? '' : tl(u.satisFiyati)) },
     { ad: 'kaynak', baslik: 'Kaynak', deger: (u) => (u.ortak ? 'Merkez' : 'Yerel'), goster: (u) => (u.ortak ? <span className="etiket v">Merkez</span> : <span className="etiket">Yerel</span>) },
   ];
 
-  const liste = useMemo(() => (veri?.urunler ?? []).filter((u) => (pasif || u.aktif) && sutunlar.every((s) => {
+  const varsayilanSutunlar: SutunAyari[] = sutunlar.map((s) => ({ ad: s.ad, gorunur: !GIZLI_SUTUNLAR.includes(s.ad) }));
+  const [sutunAyari, setSutunAyari] = useSutunAyari('erp.stokliste.sutunlar', varsayilanSutunlar);
+  const gorunurSutunlar = sutunAyari.filter((a) => a.gorunur).map((a) => sutunlar.find((s) => s.ad === a.ad)!).filter(Boolean);
+
+  // Bir satırın, verilen sütun dışındaki tüm süzgeçlerden geçip geçmediği (değer listesi diğer süzgeçlere göre daralır).
+  const gecer = (u: Urun, haric?: string) => (pasif || u.aktif) && sutunlar.every((s) => {
+    if (s.ad === haric) return true;
+    const sec = secimler[s.ad];
+    if (sec?.length && !sec.includes(sutunMetni(s, u))) return false;
     const f = filtre[s.ad]?.trim();
     if (!f) return true;
-    const v = s.deger(u);
     if (s.ad === 'kod' && u.barkod === f) return true;
-    return String(v ?? '').toLocaleLowerCase('tr').includes(f.toLocaleLowerCase('tr'));
-  })), [veri, filtre, pasif]); // eslint-disable-line react-hooks/exhaustive-deps
+    return String(s.deger(u) ?? '').toLocaleLowerCase('tr').includes(f.toLocaleLowerCase('tr'))
+      || (!!s.metin && s.metin(u).toLocaleLowerCase('tr').includes(f.toLocaleLowerCase('tr')));
+  });
+  const liste = useMemo(() => (veri?.urunler ?? []).filter((u) => gecer(u)), [veri, filtre, secimler, pasif]); // eslint-disable-line react-hooks/exhaustive-deps
+  const degerler = (s: Sutun) => {
+    const say = new Map<string, number>();
+    for (const u of veri?.urunler ?? []) if (gecer(u, s.ad)) { const m = sutunMetni(s, u); say.set(m, (say.get(m) ?? 0) + 1); }
+    const sayisal = (x: string) => Number(x.replace(/[^\d,-]/g, '').replace(',', '.'));
+    return [...say].map(([deger, adet]) => ({ deger, adet })).sort((a, b) => (a.deger === BOS_DEGER ? 1 : b.deger === BOS_DEGER ? -1
+      : s.s ? sayisal(a.deger) - sayisal(b.deger) : a.deger.localeCompare(b.deger, 'tr')));
+  };
+  const aktifSecimler = sutunlar.filter((s) => secimler[s.ad]?.length);
+  const suzguVar = Object.values(filtre).some((x) => x.trim()) || aktifSecimler.length > 0;
 
   const sec = liste.find((u) => u.id === secili) ?? liste[0];
   const depoSatirlari = sec ? (veri?.stok ?? []).filter((s) => s.urunId === sec.id) : [];
@@ -97,7 +131,7 @@ export function Urunler() {
   return (
     <>
       <Baslik ikon="stok" baslik="Stok" aciklama={merkezFirma
-        ? 'Stok listesi. Satırı seçin, çift tıklayarak kartı açın. Sütun başlıklarının altındaki kutularla süzebilirsiniz.'
+        ? 'Stok listesi. Satırı seçin, çift tıklayarak kartı açın. Sütun altındaki kutuya yazarak ya da huniden birden çok değer seçerek süzün; Sütunlar düğmesiyle sütun ekleyip çıkarın.'
         : 'Merkezin ortak stok kartlarında kendi fiyat, depo ve tedarikçinizi tanımlayabilir, size özel kart açabilirsiniz.'}>
         {yazabilir && <button className="ana" onClick={() => git('urun-yeni')}><Ikon ad="arti" />Yeni stok kartı</button>}
       </Baslik>
@@ -126,15 +160,30 @@ export function Urunler() {
           <section className="panel izgara-panel">
             <Durum hata={hata} yukleniyor={!veri} />
             {veri && (
+              <>
+              <div className="izgara-ust">
+                <SutunSecici sutunlar={sutunlar} ayar={sutunAyari} degistir={setSutunAyari} varsayilan={varsayilanSutunlar} />
+                {aktifSecimler.map((s) => (
+                  <span key={s.ad} className="suzgec-cip">
+                    <b>{s.baslik}:</b> {secimler[s.ad]!.length > 2 ? `${secimler[s.ad]!.slice(0, 2).join(', ')} +${secimler[s.ad]!.length - 2}` : secimler[s.ad]!.join(', ')}
+                    {!gorunurSutunlar.includes(s) && <small> (gizli sütun)</small>}
+                    <button type="button" aria-label={`${s.baslik} süzgecini kaldır`} onClick={() => setSecimler((m) => ({ ...m, [s.ad]: undefined }))}>×</button>
+                  </span>
+                ))}
+              </div>
               <div className="scroll izgara-kaydir" ref={tabloRef}>
                 <table className="veri-izgara">
                   <thead>
-                    <tr><th className="no">#</th><th className="orta">Aktif</th>{sutunlar.map((s) => <th key={s.ad} className={s.s ? 's' : ''}>{s.baslik}</th>)}</tr>
+                    <tr><th className="no">#</th><th className="orta">Aktif</th>{gorunurSutunlar.map((s) => <th key={s.ad} className={s.s ? 's' : ''}>{s.baslik}</th>)}</tr>
                     <tr className="suzgec">
                       <th className="no"><Ikon ad="ara" boyut={14} /></th>
                       <th><input type="checkbox" aria-label="Pasifleri de göster" title="Pasifleri de göster" checked={pasif} onChange={(e) => setPasif(e.target.checked)} /></th>
-                      {sutunlar.map((s) => (
-                        <th key={s.ad}><input aria-label={`${s.baslik} süz`} id={`suz-${s.ad}`} value={filtre[s.ad] ?? ''} onChange={(e) => setFiltre({ ...filtre, [s.ad]: e.target.value })} /></th>
+                      {gorunurSutunlar.map((s) => (
+                        <th key={s.ad}><div className="suzgec-hucre">
+                          <input aria-label={`${s.baslik} süz`} id={`suz-${s.ad}`} value={filtre[s.ad] ?? ''} onChange={(e) => setFiltre({ ...filtre, [s.ad]: e.target.value })} />
+                          <DegerSuzgeci baslik={s.baslik} secim={secimler[s.ad]} degerleriGetir={() => degerler(s)}
+                            degistir={(x) => setSecimler((m) => ({ ...m, [s.ad]: x }))} />
+                        </div></th>
                       ))}
                     </tr>
                   </thead>
@@ -144,17 +193,18 @@ export function Urunler() {
                         onClick={() => setSecili(u.id)} onDoubleClick={() => git(`urun-${u.id}`)}>
                         <td className="no">{i + 1}</td>
                         <td className="orta">{u.aktif ? <Ikon ad="onay" boyut={16} /> : ''}</td>
-                        {sutunlar.map((s) => <td key={s.ad} className={s.s ? 's' : ''}>{s.goster ? s.goster(u) : s.deger(u) ?? ''}</td>)}
+                        {gorunurSutunlar.map((s) => <td key={s.ad} className={s.s ? 's' : ''}>{s.goster ? s.goster(u) : s.deger(u) ?? ''}</td>)}
                       </tr>
                     ))}
-                    {liste.length === 0 && <tr><td colSpan={sutunlar.length + 2} className="bos">Kayıt bulunamadı.</td></tr>}
+                    {liste.length === 0 && <tr><td colSpan={gorunurSutunlar.length + 2} className="bos">Kayıt bulunamadı.</td></tr>}
                   </tbody>
                 </table>
               </div>
+              </>
             )}
             <div className="izgara-alt">
               <span>{liste.length} / {veri?.urunler.length ?? 0} kayıt</span>
-              {Object.values(filtre).some((x) => x.trim()) && <button className="sade" onClick={() => setFiltre({})}>Süzgeçleri temizle</button>}
+              {suzguVar && <button className="sade" onClick={() => { setFiltre({}); setSecimler({}); }}>Süzgeçleri temizle</button>}
             </div>
           </section>
 
