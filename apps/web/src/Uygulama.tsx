@@ -16,6 +16,7 @@ import { SiparisDetaySayfasi, Siparisler } from './sayfalar/Siparisler';
 import { FaturaDetaySayfasi, Faturalar } from './sayfalar/Faturalar';
 import { Ikon, Logo, type IkonAdi } from './bilesenler/Ikon';
 import { Maskot, TanHoca, useMaskotAyari } from './bilesenler/Maskot';
+import { ekranAnahtari } from './bilesenler/ekranBilgileri';
 
 const MENU: { rota: string; ad: string; izin: string; ikon: IkonAdi; hedef?: string }[] = [
   { rota: 'panel', ad: 'Özet', izin: '', ikon: 'ozet' },
@@ -117,7 +118,7 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
         </aside>
         <main key={firmaId}>{sayfa}</main>
       </div>
-      <Maskot sayfa={anaRota} asistanaGit={() => { location.hash = 'asistan'; }} />
+      <Maskot sayfa={anaRota} ekran={ekranAnahtari(rota)} asistanaGit={() => { location.hash = 'asistan'; }} />
     </Baglam.Provider>
   );
 }

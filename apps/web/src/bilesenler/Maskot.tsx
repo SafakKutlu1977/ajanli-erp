@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { olayDinle } from './olaylar';
+import { EKRANLAR } from './ekranBilgileri';
 
 /**
  * Tan Hoca: ekranda dolaşan, ipucu veren asistan karakteri.
@@ -8,9 +9,12 @@ import { olayDinle } from './olaylar';
  */
 
 export type Ifade = 'normal' | 'saskin' | 'mutlu' | 'dusunuyor';
-export interface MaskotAyari { gizli: boolean; dolas: boolean; sessiz: boolean }
+export interface MaskotAyari { gizli: boolean; dolas: boolean; sessiz: boolean; tanitim: boolean }
 const ANAHTAR = 'erp.maskot';
-const VARSAYILAN: MaskotAyari = { gizli: false, dolas: true, sessiz: false };
+const VARSAYILAN: MaskotAyari = { gizli: false, dolas: true, sessiz: false, tanitim: true };
+const GORULEN = 'erp.maskot.gorulen';
+const gorulenler = (): string[] => { try { return JSON.parse(localStorage.getItem(GORULEN) ?? '[]'); } catch { return []; } };
+const gorulduYap = (e: string) => { try { localStorage.setItem(GORULEN, JSON.stringify([...new Set([...gorulenler(), e])])); } catch { /* yok say */ } };
 
 export function maskotAyari(): MaskotAyari {
   try { return { ...VARSAYILAN, ...JSON.parse(localStorage.getItem(ANAHTAR) ?? '{}') }; } catch { return VARSAYILAN; }
@@ -142,7 +146,7 @@ const BOYUT = () => (dar() ? 84 : 120);
 // Sağ alt köşe; kaydet çubuğu gibi yapışkan düğmelerin üstünde durur.
 const evKonumu = () => ({ x: innerWidth - BOYUT() - (dar() ? 10 : 24), y: innerHeight - BOYUT() * 1.25 - (dar() ? 84 : 96) });
 
-export function Maskot({ sayfa, asistanaGit }: { sayfa: string; asistanaGit: () => void }) {
+export function Maskot({ sayfa, ekran, asistanaGit }: { sayfa: string; ekran: string; asistanaGit: () => void }) {
   const [ayar, ayarla] = useMaskotAyari();
   const [ifade, setIfade] = useState<Ifade>('normal');
   const [kirp, setKirp] = useState(false);
@@ -152,6 +156,9 @@ export function Maskot({ sayfa, asistanaGit }: { sayfa: string; asistanaGit: () 
   const [konum, setKonum] = useState(evKonumu);
   const [yuruyor, setYuruyor] = useState(false);
   const [surukle, setSurukle] = useState(false);
+  const [tur, setTur] = useState<{ ekran: string; adim: number } | null>(null);
+  const turAcik = useRef(false);
+  turAcik.current = !!tur;
   const ev = useRef<{ x: number; y: number } | null>(null); // kullanıcının taşıdığı yer
   const kok = useRef<HTMLDivElement>(null);
   const ifadeZaman = useRef<number>();
@@ -204,7 +211,7 @@ export function Maskot({ sayfa, asistanaGit }: { sayfa: string; asistanaGit: () 
   // Hata, başarı ve eksik form alanlarına tepki
   useEffect(() => {
     const kapat = olayDinle((o) => {
-      if (o.tur === 'hata') { yuzYap('saskin', 3200); soyle(`Hımm, bir terslik var: ${o.mesaj}`, 7000, true); }
+      if (o.tur === 'hata') { setTur(null); yuzYap('saskin', 3200); soyle(`Hımm, bir terslik var: ${o.mesaj}`, 7000, true); }
       else { yuzYap('mutlu', 2200); if (Math.random() < 0.5) soyle(rastgele(['Harika, kaydettim!', 'Tamamdır, işlendi.', 'Güzel iş!']), 2500); }
     });
     const eksik = (e: Event) => {
@@ -217,19 +224,41 @@ export function Maskot({ sayfa, asistanaGit }: { sayfa: string; asistanaGit: () 
     return () => { kapat(); document.removeEventListener('invalid', eksik, true); };
   }, [soyle, yuzYap]);
 
+  // Ekran tanıtımı: ilk ziyarette kendiliğinden, menüden istendiğinde yeniden.
+  const turuBitir = useCallback(() => {
+    setTur((t) => { if (t) gorulduYap(t.ekran); return null; });
+  }, []);
+  useEffect(() => {
+    setTur(null);
+    if (!maskotAyari().tanitim || maskotAyari().gizli || !EKRANLAR[ekran] || gorulenler().includes(ekran)) return;
+    const t = setTimeout(() => { setBalon(undefined); setTur({ ekran, adim: 0 }); yuzYap('mutlu', 1200); }, 1100);
+    return () => clearTimeout(t);
+  }, [ekran, yuzYap]);
+  // Adımın hedef öğesini vurgula
+  useEffect(() => {
+    if (!tur) return;
+    const hedef = EKRANLAR[tur.ekran]?.adimlar[tur.adim]?.hedef;
+    const el = hedef ? document.querySelector<HTMLElement>(hedef) : null;
+    if (!el) return;
+    el.classList.add('tan-vurgu');
+    el.scrollIntoView({ block: 'nearest', behavior: azHareket() ? 'auto' : 'smooth' });
+    return () => el.classList.remove('tan-vurgu');
+  }, [tur]);
+
   // Sayfa değişince ara sıra ipucu
   const ilk = useRef(true);
   useEffect(() => {
     if (ilk.current) {
       ilk.current = false;
+      if (maskotAyari().tanitim && EKRANLAR[ekran] && !gorulenler().includes(ekran)) return;
       const t = setTimeout(() => soyle('Merhaba, ben Tan Hoca! Takıldığınız yerde ipucu veririm. Üzerime tıklayarak ayarlarımı açabilirsiniz.', 8000), 900);
       return () => clearTimeout(t);
     }
-    if (Math.random() < 0.35 && IPUCLARI[sayfa]) {
+    if (Math.random() < 0.35 && IPUCLARI[sayfa] && (gorulenler().includes(ekran) || !maskotAyari().tanitim)) {
       const t = setTimeout(() => { yuzYap('dusunuyor', 1200); soyle(rastgele(IPUCLARI[sayfa])); }, 1500);
       return () => clearTimeout(t);
     }
-  }, [sayfa, soyle, yuzYap]);
+  }, [sayfa, soyle, yuzYap]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Ekranda dolaşma
   useEffect(() => {
@@ -237,7 +266,7 @@ export function Maskot({ sayfa, asistanaGit }: { sayfa: string; asistanaGit: () 
     let t: number, donus: number;
     const planla = () => {
       t = window.setTimeout(() => {
-        if (menu || surukle || document.querySelector('dialog[open]')) return planla();
+        if (menu || surukle || turAcik.current || document.querySelector('dialog[open]')) return planla();
         const b = BOYUT();
         const hedef = { x: 20 + Math.random() * (innerWidth - b - 60), y: innerHeight * 0.35 + Math.random() * (innerHeight * 0.65 - b * 1.3 - 20) };
         setYuruyor(true); setKonum(hedef);
@@ -295,13 +324,36 @@ export function Maskot({ sayfa, asistanaGit }: { sayfa: string; asistanaGit: () 
     return () => { removeEventListener('pointerdown', d); removeEventListener('keydown', k, true); };
   }, [menu]);
 
+  // Esc tanıtımı kapatır
+  useEffect(() => {
+    if (!tur) return;
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); turuBitir(); } };
+    addEventListener('keydown', k, true);
+    return () => removeEventListener('keydown', k, true);
+  }, [tur, turuBitir]);
+
   if (ayar.gizli) return null;
   const sagda = konum.x > innerWidth / 2;
   const s = BOYUT();
   return (
     <div ref={kok} className={`maskot ${yuruyor ? 'yuruyor' : ''} ${surukle ? 'surukleniyor' : ''} ${sagda ? 'sagda' : 'solda'}`}
       style={{ transform: `translate(${konum.x}px, ${konum.y}px)`, width: s }}>
-      {balon && !menu && (
+      {tur && !menu && (() => {
+        const b = EKRANLAR[tur.ekran];
+        const son = tur.adim === b.adimlar.length - 1;
+        return (
+          <div className="maskot-balon tanitim" role="dialog" aria-label={`${b.baslik} ekranı tanıtımı`}>
+            <div className="tanitim-ust"><b>{b.baslik}</b><span>{tur.adim + 1} / {b.adimlar.length}</span></div>
+            <p>{b.adimlar[tur.adim].metin}</p>
+            <div className="tanitim-dugmeler">
+              <button className="sade" onClick={turuBitir}>Geç</button>
+              {tur.adim > 0 && <button onClick={() => setTur({ ...tur, adim: tur.adim - 1 })}>Geri</button>}
+              <button className="ana" autoFocus onClick={() => (son ? (turuBitir(), yuzYap('mutlu', 1500)) : setTur({ ...tur, adim: tur.adim + 1 }))}>{son ? 'Anladım' : 'İleri'}</button>
+            </div>
+          </div>
+        );
+      })()}
+      {balon && !menu && !tur && (
         <div className="maskot-balon" role="status" aria-live="polite">
           {balon}
           <button className="balon-kapat" aria-label="Kapat" onClick={() => setBalon(undefined)}>×</button>
@@ -311,9 +363,11 @@ export function Maskot({ sayfa, asistanaGit }: { sayfa: string; asistanaGit: () 
         <div className="maskot-menu" role="menu" aria-label="Tan Hoca">
           <b>Tan Hoca</b>
           <button role="menuitem" onClick={() => { setMenu(false); yuzYap('dusunuyor', 1200); soyle(rastgele([...(IPUCLARI[sayfa] ?? []), ...GENEL]), 7000, true); }}>💡 Bir ipucu ver</button>
+          {EKRANLAR[ekran] && <button role="menuitem" onClick={() => { setMenu(false); setBalon(undefined); setTur({ ekran, adim: 0 }); }}>📖 Bu ekranı anlat</button>}
           <button role="menuitem" onClick={() => { setMenu(false); asistanaGit(); }}>✨ Asistana soru sor</button>
           <label className="kutu"><input type="checkbox" checked={ayar.dolas} onChange={(e) => { ayarla({ dolas: e.target.checked }); if (!e.target.checked) setKonum(ev.current ?? evKonumu()); }} /> Ekranda dolaşsın</label>
           <label className="kutu"><input type="checkbox" checked={!ayar.sessiz} onChange={(e) => ayarla({ sessiz: !e.target.checked })} /> İpucu balonları</label>
+          <label className="kutu"><input type="checkbox" checked={ayar.tanitim} onChange={(e) => ayarla({ tanitim: e.target.checked })} /> Yeni ekranları tanıtsın</label>
           <button role="menuitem" className="tehlike" onClick={() => { setMenu(false); ayarla({ gizli: true }); }}>Asistanı kaldır</button>
           <small>Geri getirmek için sol menüdeki "Tan Hoca'yı göster"e tıklayın.</small>
         </div>
