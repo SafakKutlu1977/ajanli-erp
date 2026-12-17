@@ -283,7 +283,7 @@ export function SevkiyatDetaySayfasi({ id }: { id: string }) {
             <div className="fatura-taraflar">
               <div><small>Alıcı</small><b>{s.cariUnvan}</b><span>{s.teslimAdresi ?? 'Adres yok'}{s.il && `, ${[s.ilce, s.il].filter(Boolean).join(' / ')}`}</span></div>
               <div><small>Araç</small><b>{s.plaka ? <span className="plaka">{s.plaka}</span> : 'Atanmadı'}</b><span>{s.soforAd ?? ''}</span></div>
-              <div><small>İrsaliye</small><b>{s.irsaliyeNo ?? 'Yola çıkışta kesilir'}</b>
+              <div><small>İrsaliye</small><b>{s.irsaliyeId ? <a href={`#irsaliye-${s.irsaliyeId}`}>{s.irsaliyeBelgeNo}</a> : s.irsaliyeNo ?? 'Yola çıkışta kesilir'}</b>
                 <span>{s.sevkZamani ? `Çıkış ${saatGoster(s.sevkZamani)}` : s.eIrsaliye ? 'e-İrsaliye' : 'Kâğıt irsaliye'}</span></div>
               {s.teslimZamani && <div><small>Teslim</small><b>{s.teslimAlan}</b><span>{saatGoster(s.teslimZamani)}</span></div>}
             </div>
@@ -442,7 +442,7 @@ export function SiparisSevkiyatlari({ siparisId, yenile }: { siparisId: string; 
             <td data-l="No" className="kod"><a href={`#sevk-${s.id}`} onClick={(e) => e.stopPropagation()}>{s.no}</a></td>
             <td data-l="Tarih">{tarih(s.planTarihi)}</td>
             <td data-l="Araç">{s.plaka ?? '—'}</td>
-            <td data-l="İrsaliye" className="kod">{s.irsaliyeNo ?? '—'}</td>
+            <td data-l="İrsaliye" className="kod">{s.irsaliyeBelgeNo ?? s.irsaliyeNo ?? '—'}</td>
             <td data-l="Durum"><SevkiyatDurumEtiketi durum={s.durum} /></td>
           </tr>))}</tbody>
       </table></div>

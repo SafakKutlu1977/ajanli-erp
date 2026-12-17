@@ -7,6 +7,7 @@ import {
 import { IsHatasi, bulunamadi } from '../hata.js';
 import { firmaIzniGerekli, izinVarMi, type Yetki } from '../yetki.js';
 import { degisiklikKaydet } from '../kayit.js';
+import { irsaliyeNumarasi } from './irsaliye.js';
 import { hareketYaz } from './stok.js';
 import { entegratorGetir, type EntegratorFabrikasi } from './fatura.js';
 import { entegratorOlustur, type GonderimSonucu } from '../efatura/entegrator.js';
@@ -46,6 +47,8 @@ const BASLIK = `sv.id, sv.no, sv.irsaliye_no AS "irsaliyeNo", sv.ettn, sv.durum,
   sv.sevk_zamani AS "sevkZamani", sv.teslim_zamani AS "teslimZamani", sv.teslim_alan AS "teslimAlan",
   sv.e_durum AS "eDurum", sv.entegrator, sv.entegrator_mesaj AS "entegratorMesaj", sv.olusturma_zamani AS "olusturmaZamani",
   (c.eirsaliye_etiket IS NOT NULL) AS "eIrsaliye",
+  (SELECT i.id FROM erp.irsaliye i WHERE i.sevkiyat_id = sv.id) AS "irsaliyeId",
+  (SELECT i.no FROM erp.irsaliye i WHERE i.sevkiyat_id = sv.id) AS "irsaliyeBelgeNo",
   (SELECT count(*)::int FROM erp.sevkiyat_satir x WHERE x.sevkiyat_id = sv.id) AS "satirSayisi",
   (SELECT coalesce(sum(x.miktar), 0)::float8 FROM erp.sevkiyat_satir x WHERE x.sevkiyat_id = sv.id) AS "toplamMiktar"`;
 
@@ -275,20 +278,27 @@ export function sevkiyatRotalari(fabrika: EntegratorFabrikasi = entegratorOlustu
         const sevk = satirlar.map((x) => ({ ...x, adet: x.toplanan ?? x.miktar })).filter((x) => x.adet > 0);
         if (!sevk.length) throw new IsHatasi(400, 'gecersiz_girdi', 'Sevk edilecek toplanmış ürün yok.');
 
-        let no: string | null = null;
-        let irSira: number | null = null;
-        if (firma.irsaliye_on_eki) {
-          await tx`SELECT pg_advisory_xact_lock(hashtextextended(${firmaId + ':irsaliye'}, 0))`;
-          const tarih = bugunIst();
-          [{ sira: irSira }] = await tx`SELECT coalesce(max(irsaliye_sira), 0) + 1 AS sira FROM erp.sevkiyat WHERE firma_id = ${firmaId}
-            AND irsaliye_no LIKE ${firma.irsaliye_on_eki + tarih.slice(0, 4) + '%'}`;
-          no = irsaliyeNo(firma.irsaliye_on_eki, Number(tarih.slice(0, 4)), irSira!);
+        // Her yola çıkış bir satış irsaliyesi olur; e-İrsaliye ön eki varsa GİB numarası alır.
+        const irTarih = bugunIst();
+        const ir = await irsaliyeNumarasi(tx, firmaId, 'satis', irTarih);
+        const no: string | null = ir.gib ? ir.no : null;
+        const irSira: number | null = ir.gib ? ir.sira : null;
+        const [irs] = await tx`
+          INSERT INTO erp.irsaliye (firma_id, yon, sira, no, tarih, cari_id, siparis_id, depo_id, sevkiyat_id, plaka, sofor_ad, sofor_tckn,
+                                    teslim_adresi, olusturan)
+          SELECT ${firmaId}, 'satis', ${ir.sira}, ${ir.no}, ${irTarih}, ${sv.cari_id}, ${s.id}, ${sv.depo_id}, ${id}, ${arac.plaka},
+                 ${arac.soforAd}, ${arac.soforTckn}, sv.teslim_adresi, ${yetki.kullaniciId}
+          FROM erp.sevkiyat sv WHERE sv.id = ${id}
+          RETURNING id`;
+        for (const [i, x] of sevk.entries()) {
+          await tx`INSERT INTO erp.irsaliye_satir (irsaliye_id, firma_id, sira, siparis_satir_id, urun_id, miktar)
+            VALUES (${irs.id}, ${firmaId}, ${i + 1}, ${x.siparis_satir_id}, ${x.urun_id}, ${x.adet})`;
         }
 
         for (const x of sevk) {
           await hareketYaz(tx, yetki, firmaId, {
             depoId: sv.depo_id, urun: { id: x.urun_id, kod: x.kod, ad: x.ad, kritik_stok: x.kritik_stok, bakiye_kontrolu: x.bakiye_kontrolu },
-            tur: 'sevk', yon: -1, miktar: x.adet, belgeNo: no ?? sv.no, aciklama: `${s.no} sevkiyat ${sv.no}`, siparisId: s.id, sevkiyatId: id,
+            tur: 'sevk', yon: -1, miktar: x.adet, belgeNo: ir.no, aciklama: `${s.no} sevkiyat ${sv.no}`, siparisId: s.id, sevkiyatId: id, irsaliyeId: irs.id,
           });
           const [ss] = await tx`UPDATE erp.siparis_satir SET teslim_miktar = teslim_miktar + ${x.adet}
             WHERE id = ${x.siparis_satir_id} AND teslim_miktar + ${x.adet} <= miktar RETURNING id`;
@@ -312,6 +322,7 @@ export function sevkiyatRotalari(fabrika: EntegratorFabrikasi = entegratorOlustu
         await tx`UPDATE erp.sevkiyat SET durum = 'yolda', sevk_zamani = now(), arac_id = ${arac.id}, plaka = ${arac.plaka},
           sofor_ad = ${arac.soforAd}, sofor_tckn = ${arac.soforTckn}, irsaliye_no = ${no}, irsaliye_sira = ${irSira},
           xml = ${xml}, e_durum = ${eIrsaliye ? 'hazir' : null} WHERE id = ${id}`;
+        if (xml) await tx`UPDATE erp.irsaliye SET xml = ${xml}, ettn = ${ust.ettn} WHERE id = ${irs.id}`;
         await degisiklikKaydet(tx, yetki, { firmaId, islem: 'guncelle', tablo: 'sevkiyat', kayitId: id,
           onceki: { durum: sv.durum }, sonraki: { durum: 'yolda', irsaliyeNo: no, plaka: arac.plaka }, olay: 'SevkiyatYolaCikti' });
         return detay(tx, firmaId, id);

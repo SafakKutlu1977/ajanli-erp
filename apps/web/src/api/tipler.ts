@@ -192,7 +192,28 @@ export interface Siparis {
   cariId: string; cariUnvan: string; depoId: string; depoAdi: string; araToplam: number; kdvToplam: number; genelToplam: number;
   teslimOrani?: number;
 }
-export type SiparisDetay = Siparis & { satirlar: SiparisSatir[] };
+export type SiparisDetay = Siparis & { satirlar: SiparisSatir[]; irsaliyeler?: Irsaliye[] };
+export type IrsaliyeDurumu = 'acik' | 'kismi' | 'faturalandi' | 'iptal';
+export interface Irsaliye {
+  id: string; yon: 'satis' | 'alis'; no: string; tarih: string; ettn: string | null; cariId: string; cariUnvan: string; cariKodu: string;
+  siparisId: string; siparisNo: string; depoId: string; depoAdi: string; sevkiyatId: string | null; sevkiyatNo: string | null;
+  belgeNo: string | null; aciklama: string | null; plaka: string | null; soforAd: string | null; teslimAdresi: string | null;
+  xmlVar: boolean; iptal: boolean; satirSayisi: number; toplamMiktar: number; tutar: number; durum: IrsaliyeDurumu;
+}
+export interface IrsaliyeSatir {
+  id: string; sira: number; siparisSatirId: string; urunId: string; urunKodu: string; urunAdi: string; birim: Birim;
+  miktar: number; faturaMiktar: number; birimFiyat: number; iskontoOrani: number; kdvOrani: number; tutar: number;
+}
+export type IrsaliyeDetay = Irsaliye & {
+  satirlar: IrsaliyeSatir[]; faturalar: { id: string; no: string; tarih: string; genelToplam: number; durum: string }[];
+};
+export interface IrsaliyeFiltresi {
+  yon?: 'satis' | 'alis'; durum?: IrsaliyeDurumu | 'faturalanmamis'; cariId?: string; siparisId?: string; baslangic?: string; bitis?: string; ara?: string;
+}
+export interface IrsaliyeGirdisi {
+  satirlar: { satirId: string; miktar: number }[]; tarih?: string; belgeNo?: string; aciklama?: string;
+  plaka?: string; soforAd?: string; soforTckn?: string; teslimAdresi?: string;
+}
 export interface SiparisGirdisi {
   tur: SiparisTuru; cariId: string; depoId: string; tarih?: string; teslimTarihi?: string; aciklama?: string;
   /** Birim fiyat boşsa sunucu carinin fiyat grubundan bulur. */
@@ -208,7 +229,7 @@ export interface Fatura {
   entegrator: string | null; entegratorMesaj: string | null; gonderimZamani: string | null;
 }
 export interface FaturaSatir { id: string; sira: number; urunId: string; urunKodu: string; urunAdi: string; birim: string; miktar: number; birimFiyat: number; iskontoOrani: number; kdvOrani: number; tutar: number }
-export type FaturaDetay = Fatura & { satirlar: FaturaSatir[] };
+export type FaturaDetay = Fatura & { satirlar: FaturaSatir[]; irsaliyeler?: { id: string; no: string; tarih: string }[] };
 export interface FaturaAyarlari {
   firma: { unvan: string; vergiNo: string; vergiDairesi: string | null; adres: string | null; il: string | null; ilce: string | null; faturaOnEki: string | null; irsaliyeOnEki?: string | null };
   entegrator: { saglayici: 'test' | 'edm' | 'izibiz'; kullanici: string | null; testOrtami: boolean; gondericiEtiket: string | null; parolaKayitli: boolean } | null;
@@ -228,6 +249,7 @@ export interface Arac {
 export interface AracGirdisi { plaka: string; ad?: string; soforAd?: string; soforTckn?: string; kapasiteKg?: number; aktif?: boolean }
 export interface Sevkiyat {
   id: string; no: string; irsaliyeNo: string | null; ettn: string; durum: SevkiyatDurumu; planTarihi: string;
+  irsaliyeId?: string | null; irsaliyeBelgeNo?: string | null;
   siparisId: string; siparisNo: string; cariId: string; cariUnvan: string; depoId: string; depoAdi: string;
   aracId: string | null; plaka: string | null; soforAd: string | null; soforTckn: string | null;
   teslimAdresi: string | null; il: string | null; ilce: string | null; aciklama: string | null;
@@ -298,6 +320,12 @@ export interface Api {
   siparisIptal(firmaId: string, id: string): Promise<SiparisDetay>;
   siparisTeslim(firmaId: string, id: string, g: TeslimGirdisi): Promise<SiparisDetay>;
   siparisFaturala(firmaId: string, id: string, g: { tarih?: string; aciklama?: string; belgeNo?: string }): Promise<FaturaDetay>;
+  irsaliyeler(firmaId: string, f?: IrsaliyeFiltresi): Promise<Irsaliye[]>;
+  irsaliye(firmaId: string, id: string): Promise<IrsaliyeDetay>;
+  siparistenIrsaliye(firmaId: string, siparisId: string, g: IrsaliyeGirdisi): Promise<IrsaliyeDetay>;
+  irsaliyeIptal(firmaId: string, id: string): Promise<IrsaliyeDetay>;
+  irsaliyeBelgeXml(firmaId: string, id: string): Promise<string>;
+  irsaliyelerdenFatura(firmaId: string, g: { irsaliyeIdler: string[]; tarih?: string; aciklama?: string; belgeNo?: string }): Promise<FaturaDetay>;
   faturalar(firmaId: string, f?: { yon?: 'satis' | 'alis' }): Promise<Fatura[]>;
   araclar(firmaId: string): Promise<Arac[]>;
   aracKaydet(firmaId: string, g: AracGirdisi, id?: string): Promise<Arac>;

@@ -33,7 +33,9 @@ async function faturaDetay(tx: TxSql, firmaId: string, id: string) {
            fs.miktar::float8 AS miktar, fs.birim_fiyat::float8 AS "birimFiyat", fs.iskonto_orani::float8 AS "iskontoOrani",
            fs.kdv_orani AS "kdvOrani", fs.tutar::float8 AS tutar
     FROM erp.fatura_satir fs JOIN erp.urun u ON u.id = fs.urun_id WHERE fs.fatura_id = ${id} ORDER BY fs.sira`;
-  return { ...f, satirlar };
+  const irsaliyeler = await tx`SELECT i.id, i.no, i.tarih::text AS tarih FROM erp.irsaliye_fatura x JOIN erp.irsaliye i ON i.id = x.irsaliye_id
+    WHERE x.fatura_id = ${id} ORDER BY i.tarih, i.no`;
+  return { ...f, satirlar, irsaliyeler };
 }
 
 /** Firmanın entegratör ayarı; parola burada çözülür ve yalnızca bellekte kalır. */
@@ -123,6 +125,19 @@ export function faturaRotalari(fabrika: EntegratorFabrikasi = entegratorOlustur)
       return yanit.status(201).send(sonuc);
     });
 
+    app.post('/firmalar/:firmaId/faturalar/irsaliyelerden', async (istek, yanit) => {
+      const { firmaId } = firmaParam.parse(istek.params);
+      const yetki = firmaIzniGerekli(istek.yetki, firmaId, 'fatura.yaz');
+      const g = z.object({
+        irsaliyeIdler: z.array(z.string().uuid()).min(1, 'En az bir irsaliye seçin').max(100),
+        tarih: z.preprocess(bosuNullYap, z.string().date().optional()),
+        aciklama: z.preprocess(bosuNullYap, z.string().trim().max(500).optional()),
+        belgeNo: z.preprocess(bosuNullYap, z.string().trim().max(30).optional()),
+      }).parse(istek.body);
+      const sonuc = await app.baglamla(istek, (tx) => irsaliyelerdenFatura(tx, yetki, firmaId, g.irsaliyeIdler, g));
+      return yanit.status(201).send(sonuc);
+    });
+
     app.get('/firmalar/:firmaId/faturalar', async (istek) => {
       const { firmaId } = firmaParam.parse(istek.params);
       const f = z.object({ yon: z.enum(['satis', 'alis']).optional() }).parse(istek.query);
@@ -202,31 +217,85 @@ export function faturaRotalari(fabrika: EntegratorFabrikasi = entegratorOlustur)
   };
 }
 
-interface SatirKaydi {
-  id: string; urun_id: string; urun_kodu: string; urun_adi: string; birim: string; miktar: number;
-  teslim_miktar: number; fatura_miktar: number; birim_fiyat: number; iskonto_orani: number; kdv_orani: number;
+interface Kalem {
+  urunId: string; kod: string; ad: string; birim: string; miktar: number; birimFiyat: number; iskonto: number; kdv: number;
+  siparisId: string; siparisSatirId: string; irsaliyeId?: string; irsaliyeSatirId?: string;
 }
+const r3 = (n: number) => Math.round(n * 1000) / 1000;
 
-/** Siparişin teslim edilip henüz faturalanmamış miktarlarını faturalar. */
+/** Siparişin teslim edilip henüz faturalanmamış miktarlarını faturalar; açık irsaliye satırları sırayla kapanır. */
 async function siparistenFatura(tx: TxSql, yetki: Yetki, firmaId: string, siparisId: string,
   g: { tarih?: string; aciklama?: string; belgeNo?: string }) {
   const [s] = await tx`SELECT id, tur, no, tarih::text AS tarih, cari_id, durum FROM erp.siparis
     WHERE id = ${siparisId} AND firma_id = ${firmaId} FOR UPDATE`;
   if (!s) throw bulunamadi('Sipariş');
   if (s.durum === 'iptal' || s.durum === 'taslak') throw new IsHatasi(409, 'gecersiz_durum', 'Önce sipariş onaylanıp teslim edilmeli.');
-  const satirlar = (await tx<SatirKaydi[]>`
-    SELECT ss.id, ss.urun_id, u.kod AS urun_kodu, u.ad AS urun_adi, u.birim, ss.miktar::float8 AS miktar,
-           ss.teslim_miktar::float8 AS teslim_miktar, ss.fatura_miktar::float8 AS fatura_miktar,
+  const satirlar = await tx`
+    SELECT ss.id, ss.urun_id, u.kod, u.ad, u.birim, (ss.teslim_miktar - ss.fatura_miktar)::float8 AS acik,
            ss.birim_fiyat::float8 AS birim_fiyat, ss.iskonto_orani::float8 AS iskonto_orani, ss.kdv_orani
-    FROM erp.siparis_satir ss JOIN erp.urun u ON u.id = ss.urun_id WHERE ss.siparis_id = ${siparisId} ORDER BY ss.sira`)
-    .map((x) => ({ ...x, faturalanacak: Math.round((x.teslim_miktar - x.fatura_miktar) * 1000) / 1000 }))
-    .filter((x) => x.faturalanacak > 0);
-  if (!satirlar.length) throw new IsHatasi(409, 'gecersiz_durum', 'Faturalanacak teslimat yok. Önce sevk ya da mal kabul yapın.');
+    FROM erp.siparis_satir ss JOIN erp.urun u ON u.id = ss.urun_id WHERE ss.siparis_id = ${siparisId} ORDER BY ss.sira`;
+  const irSatirlari = await tx`
+    SELECT x.id, x.siparis_satir_id, x.irsaliye_id, (x.miktar - x.fatura_miktar)::float8 AS acik
+    FROM erp.irsaliye_satir x JOIN erp.irsaliye i ON i.id = x.irsaliye_id
+    WHERE i.siparis_id = ${siparisId} AND NOT i.iptal AND x.miktar > x.fatura_miktar
+    ORDER BY i.tarih, i.olusturma_zamani, x.sira FOR UPDATE OF x`;
+  const kalemler: Kalem[] = [];
+  for (const x of satirlar) {
+    let kalan = r3(x.acik);
+    if (kalan <= 0) continue;
+    const temel = { urunId: x.urun_id, kod: x.kod, ad: x.ad, birim: x.birim, birimFiyat: x.birim_fiyat, iskonto: x.iskonto_orani, kdv: x.kdv_orani,
+      siparisId, siparisSatirId: x.id };
+    for (const ir of irSatirlari.filter((y) => y.siparis_satir_id === x.id)) {
+      if (kalan <= 0) break;
+      const pay = r3(Math.min(kalan, ir.acik));
+      if (pay <= 0) continue;
+      kalemler.push({ ...temel, miktar: pay, irsaliyeId: ir.irsaliye_id, irsaliyeSatirId: ir.id });
+      kalan = r3(kalan - pay);
+    }
+    if (kalan > 0) kalemler.push({ ...temel, miktar: kalan });
+  }
+  if (!kalemler.length) throw new IsHatasi(409, 'gecersiz_durum', 'Faturalanacak teslimat yok. Önce irsaliye oluşturun.');
+  return faturaKes(tx, yetki, firmaId, { yon: s.tur === 'satis' ? 'satis' : 'alis', cariId: s.cari_id, siparis: { id: s.id, no: s.no, tarih: s.tarih }, kalemler, g });
+}
 
-  const satis = s.tur === 'satis';
+/** Bir ya da birden çok irsaliyenin faturalanmamış satırlarını tek faturada toplar (aynı cari, aynı yön). */
+export async function irsaliyelerdenFatura(tx: TxSql, yetki: Yetki, firmaId: string, irsaliyeIdler: string[],
+  g: { tarih?: string; aciklama?: string; belgeNo?: string }) {
+  const irsaliyeler = await tx`SELECT id, no, yon, cari_id, siparis_id, iptal FROM erp.irsaliye
+    WHERE id = ANY(${irsaliyeIdler}) AND firma_id = ${firmaId} ORDER BY tarih, olusturma_zamani FOR UPDATE`;
+  if (irsaliyeler.length !== new Set(irsaliyeIdler).size) throw bulunamadi('İrsaliye');
+  if (irsaliyeler.some((x) => x.iptal)) throw new IsHatasi(409, 'gecersiz_durum', 'İptal edilmiş irsaliye faturalanamaz.');
+  if (new Set(irsaliyeler.map((x) => x.cari_id)).size > 1) throw new IsHatasi(400, 'gecersiz_girdi', 'Tek faturada yalnızca aynı carinin irsaliyeleri birleştirilebilir.');
+  if (new Set(irsaliyeler.map((x) => x.yon)).size > 1) throw new IsHatasi(400, 'gecersiz_girdi', 'Satış ve alış irsaliyeleri aynı faturada olamaz.');
+  const siparisIdler = [...new Set(irsaliyeler.map((x) => x.siparis_id as string))];
+  await tx`SELECT id FROM erp.siparis WHERE id = ANY(${siparisIdler}) ORDER BY id FOR UPDATE`;
+  const satirlar = await tx`
+    SELECT x.id, x.irsaliye_id, x.siparis_satir_id, ss.siparis_id, x.urun_id, u.kod, u.ad, u.birim,
+           (x.miktar - x.fatura_miktar)::float8 AS acik, ss.birim_fiyat::float8 AS birim_fiyat,
+           ss.iskonto_orani::float8 AS iskonto_orani, ss.kdv_orani
+    FROM erp.irsaliye_satir x JOIN erp.siparis_satir ss ON ss.id = x.siparis_satir_id JOIN erp.urun u ON u.id = x.urun_id
+    JOIN erp.irsaliye i ON i.id = x.irsaliye_id
+    WHERE x.irsaliye_id = ANY(${irsaliyeIdler}) AND x.miktar > x.fatura_miktar
+    ORDER BY i.tarih, i.olusturma_zamani, x.sira`;
+  const kalemler: Kalem[] = satirlar.map((x) => ({ urunId: x.urun_id, kod: x.kod, ad: x.ad, birim: x.birim, miktar: r3(x.acik),
+    birimFiyat: x.birim_fiyat, iskonto: x.iskonto_orani, kdv: x.kdv_orani, siparisId: x.siparis_id, siparisSatirId: x.siparis_satir_id,
+    irsaliyeId: x.irsaliye_id, irsaliyeSatirId: x.id }));
+  if (!kalemler.length) throw new IsHatasi(409, 'gecersiz_durum', 'Seçilen irsaliyelerin faturalanmamış satırı yok.');
+  const siparis = siparisIdler.length === 1
+    ? (await tx`SELECT id, no, tarih::text AS tarih FROM erp.siparis WHERE id = ${siparisIdler[0]}`)[0] as { id: string; no: string; tarih: string }
+    : null;
+  return faturaKes(tx, yetki, firmaId, { yon: irsaliyeler[0].yon, cariId: irsaliyeler[0].cari_id, siparis, kalemler, g });
+}
+
+async function faturaKes(tx: TxSql, yetki: Yetki, firmaId: string, k: {
+  yon: 'satis' | 'alis'; cariId: string; siparis: { id: string; no: string; tarih: string } | null; kalemler: Kalem[];
+  g: { tarih?: string; aciklama?: string; belgeNo?: string };
+}) {
+  const { g, kalemler } = k;
+  const satis = k.yon === 'satis';
   const [firma] = await tx`SELECT unvan, vergi_no, vergi_dairesi, adres, il, ilce, fatura_on_eki FROM erp.firma WHERE id = ${firmaId}`;
   const [cari] = await tx`SELECT unvan, vergi_no, vergi_dairesi, adres, il, ilce, eposta, telefon, efatura_mukellefi, efatura_etiket
-    FROM erp.cari WHERE id = ${s.cari_id}`;
+    FROM erp.cari WHERE id = ${k.cariId}`;
   if (satis) {
     if (!firma.fatura_on_eki || !firma.adres || !firma.vergi_dairesi) {
       throw new IsHatasi(409, 'fatura_ayari_yok', 'Önce Fatura ayarlarından adres, vergi dairesi ve fatura ön ekini girin.');
@@ -235,47 +304,59 @@ async function siparistenFatura(tx: TxSql, yetki: Yetki, firmaId: string, sipari
   } else if (!g.belgeNo) {
     throw new IsHatasi(400, 'gecersiz_girdi', 'Alış faturası için tedarikçinin fatura numarasını girin.');
   }
+  const irsaliyeIdler = [...new Set(kalemler.map((x) => x.irsaliyeId).filter((x): x is string => !!x))];
+  const irsaliyeNolari = irsaliyeIdler.length
+    ? (await tx`SELECT no FROM erp.irsaliye WHERE id = ANY(${irsaliyeIdler}) ORDER BY tarih, no`).map((x) => x.no as string) : [];
 
-  const hesap = satirlar.map((x) => ({ miktar: x.faturalanacak, birimFiyat: x.birim_fiyat, iskontoOrani: x.iskonto_orani, kdvOrani: x.kdv_orani }));
+  const hesap = kalemler.map((x) => ({ miktar: x.miktar, birimFiyat: x.birimFiyat, iskontoOrani: x.iskonto, kdvOrani: x.kdv }));
   const t = siparisToplamlari(hesap);
-  const yon = satis ? 'satis' : 'alis';
   const senaryo = cari.efatura_mukellefi ? 'TICARIFATURA' : satis ? 'EARSIVFATURA' : 'KAGIT';
   const tarih = g.tarih ?? bugunIst();
   const saat = new Date().toLocaleTimeString('sv-SE', { timeZone: 'Europe/Istanbul' });
 
   // Satış faturası numarası seri içinde boşluksuz ilerler.
-  await tx`SELECT pg_advisory_xact_lock(hashtextextended(${firmaId + ':fatura:' + yon}, 0))`;
-  const [{ sira }] = await tx`SELECT coalesce(max(sira), 0) + 1 AS sira FROM erp.fatura WHERE firma_id = ${firmaId} AND yon = ${yon}`;
+  await tx`SELECT pg_advisory_xact_lock(hashtextextended(${firmaId + ':fatura:' + k.yon}, 0))`;
+  const [{ sira }] = await tx`SELECT coalesce(max(sira), 0) + 1 AS sira FROM erp.fatura WHERE firma_id = ${firmaId} AND yon = ${k.yon}`;
   const no = satis ? faturaNo(firma.fatura_on_eki, Number(tarih.slice(0, 4)), sira) : g.belgeNo!;
   const [fa] = await tx`
     INSERT INTO erp.fatura (firma_id, yon, senaryo, sira, no, cari_id, siparis_id, tarih, saat, ara_toplam, kdv_toplam, genel_toplam, aciklama, olusturan)
-    VALUES (${firmaId}, ${yon}, ${senaryo}, ${sira}, ${no}, ${s.cari_id}, ${siparisId}, ${tarih}, ${saat},
+    VALUES (${firmaId}, ${k.yon}, ${senaryo}, ${sira}, ${no}, ${k.cariId}, ${k.siparis?.id ?? null}, ${tarih}, ${saat},
             ${t.araToplam}, ${t.kdvToplam}, ${t.genelToplam}, ${g.aciklama ?? null}, ${yetki.kullaniciId})
     RETURNING id, ettn`;
-  const faturaSatirlari = satirlar.map((x, i) => ({
-    fatura_id: fa.id, firma_id: firmaId, sira: i + 1, urun_id: x.urun_id, siparis_satir_id: x.id, miktar: x.faturalanacak,
-    birim: x.birim, birim_fiyat: x.birim_fiyat, iskonto_orani: x.iskonto_orani, kdv_orani: x.kdv_orani,
-    tutar: satirTutari({ miktar: x.faturalanacak, birimFiyat: x.birim_fiyat, iskontoOrani: x.iskonto_orani, kdvOrani: x.kdv_orani }),
+  const faturaSatirlari = kalemler.map((x, i) => ({
+    fatura_id: fa.id, firma_id: firmaId, sira: i + 1, urun_id: x.urunId, siparis_satir_id: x.siparisSatirId,
+    irsaliye_satir_id: x.irsaliyeSatirId ?? null, miktar: x.miktar,
+    birim: x.birim, birim_fiyat: x.birimFiyat, iskonto_orani: x.iskonto, kdv_orani: x.kdv,
+    tutar: satirTutari({ miktar: x.miktar, birimFiyat: x.birimFiyat, iskontoOrani: x.iskonto, kdvOrani: x.kdv }),
   }));
   await tx`INSERT INTO erp.fatura_satir ${tx(faturaSatirlari)}`;
-  for (const x of satirlar) await tx`UPDATE erp.siparis_satir SET fatura_miktar = fatura_miktar + ${x.faturalanacak} WHERE id = ${x.id}`;
+  for (const x of kalemler) {
+    const [ok] = await tx`UPDATE erp.siparis_satir SET fatura_miktar = fatura_miktar + ${x.miktar}
+      WHERE id = ${x.siparisSatirId} AND fatura_miktar + ${x.miktar} <= teslim_miktar + 0.0005 RETURNING id`;
+    if (!ok) throw new IsHatasi(409, 'cakisma', `${x.ad} için teslim edilenden fazlası faturalanamaz.`);
+    if (x.irsaliyeSatirId) await tx`UPDATE erp.irsaliye_satir SET fatura_miktar = fatura_miktar + ${x.miktar} WHERE id = ${x.irsaliyeSatirId}`;
+  }
+  for (const id of irsaliyeIdler) await tx`INSERT INTO erp.irsaliye_fatura (irsaliye_id, fatura_id, firma_id) VALUES (${id}, ${fa.id}, ${firmaId})`;
 
+  const notlar = [g.aciklama, k.siparis ? `Sipariş: ${k.siparis.no}` : null, irsaliyeNolari.length ? `İrsaliye: ${irsaliyeNolari.join(', ')}` : null]
+    .filter(Boolean) as string[];
   if (satis) {
     const xml = ublFaturaXml({
       senaryo: senaryo as 'TICARIFATURA' | 'EARSIVFATURA', tip: 'SATIS', no, ettn: fa.ettn, tarih, saat, paraBirimi: 'TRY',
-      notlar: [g.aciklama, `Sipariş: ${s.no}`].filter(Boolean) as string[], siparis: { no: s.no, tarih: s.tarih },
+      notlar, siparis: k.siparis ? { no: k.siparis.no, tarih: k.siparis.tarih } : undefined,
       satici: { vknTckn: firma.vergi_no, unvan: firma.unvan, vergiDairesi: firma.vergi_dairesi, adres: firma.adres, il: firma.il, ilce: firma.ilce },
       alici: { vknTckn: cari.vergi_no, unvan: cari.unvan, vergiDairesi: cari.vergi_dairesi, adres: cari.adres, il: cari.il, ilce: cari.ilce,
         eposta: cari.eposta, telefon: cari.telefon },
-      satirlar: satirlar.map((x, i) => ({ sira: i + 1, urunKodu: x.urun_kodu, urunAdi: x.urun_adi, miktar: x.faturalanacak, birim: x.birim,
-        birimFiyat: x.birim_fiyat, iskontoOrani: x.iskonto_orani, kdvOrani: x.kdv_orani, tutar: faturaSatirlari[i].tutar })),
-    });
+      satirlar: kalemler.map((x, i) => ({ sira: i + 1, urunKodu: x.kod, urunAdi: x.ad, miktar: x.miktar, birim: x.birim,
+        birimFiyat: x.birimFiyat, iskontoOrani: x.iskonto, kdvOrani: x.kdv, tutar: faturaSatirlari[i].tutar })),
+    } as never);
     await tx`UPDATE erp.fatura SET xml = ${xml} WHERE id = ${fa.id}`;
   }
 
   // Cari hesaba işle: satışta müşteri borçlanır, alışta tedarikçi alacaklanır.
+  const aciklama = k.siparis ? `${k.siparis.no} siparişinin faturası` : `${irsaliyeNolari.join(', ')} irsaliyelerinin faturası`;
   await tx`INSERT INTO erp.cari_hareket (firma_id, cari_id, tarih, belge_turu, belge_no, aciklama, borc, alacak, olusturan, fatura_id)
-    VALUES (${firmaId}, ${s.cari_id}, ${tarih}, 'fatura', ${no}, ${`${s.no} siparişinin faturası`},
+    VALUES (${firmaId}, ${k.cariId}, ${tarih}, 'fatura', ${no}, ${aciklama},
             ${satis ? t.genelToplam : 0}, ${satis ? 0 : t.genelToplam}, ${yetki.kullaniciId}, ${fa.id})`;
   const d = await faturaDetay(tx, firmaId, fa.id);
   await degisiklikKaydet(tx, yetki, { firmaId, islem: 'ekle', tablo: 'fatura', kayitId: fa.id, sonraki: { ...d, satirlar: undefined }, olay: 'FaturaKesildi' });

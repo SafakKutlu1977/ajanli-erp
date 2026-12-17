@@ -5,6 +5,7 @@ import { Baslik, Durum, Pencere, bugun, miktar, tarih, tl, useVeri } from '../bi
 import { Ikon } from '../bilesenler/Ikon';
 import { SevkiyatPlanPenceresi, SiparisSevkiyatlari } from './Sevkiyat';
 import { FaturalaPenceresi } from './Faturalar';
+import { SiparisIrsaliyeleri } from './Irsaliyeler';
 import type { Cari, Depo, SiparisDetay, SiparisTuru, Urun } from '../api/tipler';
 
 const TUR_ADI: Record<SiparisTuru, string> = { satis: 'Satış', satinalma: 'Satınalma' };
@@ -185,6 +186,8 @@ export function SiparisDetaySayfasi({ id }: { id: string }) {
   const [islemHata, setIslemHata] = useState<string>();
   const { veri, hata } = useVeri(() => api.siparis(firmaId, id), [firmaId, id, yenile]);
   const [teslim, setTeslim] = useState<Record<string, string>>({});
+  const [irs, setIrs] = useState({ tarih: bugun(), belgeNo: '', plaka: '', soforAd: '', aciklama: '' });
+  const irsAlan = (ad: keyof typeof irs) => ({ id: `irs-${ad}`, value: irs[ad], onChange: (e: { target: { value: string } }) => setIrs((x) => ({ ...x, [ad]: e.target.value })) });
 
   const islem = async (fn: () => Promise<unknown>) => {
     setIslemHata(undefined);
@@ -206,10 +209,11 @@ export function SiparisDetaySayfasi({ id }: { id: string }) {
               <button className="ana" onClick={() => setPlanAcik(true)}><Ikon ad="kamyon" />Sevkiyat planla</button>
             )}
             {yazabilir && izin('stok.yaz') && (veri.durum === 'onaylandi' || veri.durum === 'kismi') && (
-              <button className={satis ? '' : 'ana'} title={satis ? 'Toplama ve araç adımı olmadan doğrudan stoktan düşer' : undefined} onClick={() => {
+              <button className={satis ? '' : 'ana'} title={satis ? 'Toplama ve araç adımı olmadan irsaliye keser, stoktan düşer' : 'Gelen malı irsaliyeyle stoğa alır'} onClick={() => {
                 setTeslim(Object.fromEntries(veri.satirlar.map((s) => [s.id, String(s.miktar - s.teslimMiktar)])));
+                setIrs({ tarih: bugun(), belgeNo: '', plaka: '', soforAd: '', aciklama: '' });
                 setTeslimAcik(true);
-              }}><Ikon ad={satis ? 'satis' : 'satinalma'} />{satis ? 'Hızlı sevk' : 'Mal kabul'}</button>
+              }}><Ikon ad="irsaliye" />{satis ? 'İrsaliye oluştur' : 'Mal kabul irsaliyesi'}</button>
             )}
             {izin('fatura.yaz') && veri.satirlar.some((s) => s.teslimMiktar > (s.faturaMiktar ?? 0)) && (
               <button onClick={() => setFaturaAcik(true)}><Ikon ad="fatura" />Faturala</button>
@@ -239,16 +243,31 @@ export function SiparisDetaySayfasi({ id }: { id: string }) {
             </div>
             {veri.aciklama && <p className="not">{veri.aciklama}</p>}
           </section>
+          <SiparisIrsaliyeleri sp={veri} />
           {satis && <SiparisSevkiyatlari siparisId={id} yenile={yenile} />}
           <FaturalaPenceresi siparisId={id} tur={veri.tur} acik={faturaAcik} kapat={() => setFaturaAcik(false)} />
           {satis && <SevkiyatPlanPenceresi sp={veri} acik={planAcik} kapat={() => setPlanAcik(false)} />}
-          <Pencere genis baslik={satis ? `${veri.no} sevkiyatı` : `${veri.no} mal kabulü`} kaydetYazi={satis ? 'Sevk et ve stoktan düş' : 'Kabul et ve stoğa ekle'}
+          <Pencere genis baslik={satis ? `${veri.no} için sevk irsaliyesi` : `${veri.no} için mal kabul irsaliyesi`} kaydetYazi={satis ? 'İrsaliyeyi kes ve stoktan düş' : 'İrsaliyeyi kaydet ve stoğa ekle'}
             acik={teslimAcik} kapat={() => setTeslimAcik(false)}
             onKaydet={async () => {
-              await api.siparisTeslim(firmaId, id, { satirlar: Object.entries(teslim).map(([satirId, m]) => ({ satirId, miktar: Number(m.replace(',', '.')) || 0 })) });
+              const ir = await api.siparistenIrsaliye(firmaId, id, {
+                satirlar: Object.entries(teslim).map(([satirId, m]) => ({ satirId, miktar: Number(m.replace(',', '.')) || 0 })),
+                tarih: irs.tarih || undefined, belgeNo: irs.belgeNo.trim() || undefined, aciklama: irs.aciklama.trim() || undefined,
+                plaka: satis ? irs.plaka.trim() || undefined : undefined, soforAd: satis ? irs.soforAd.trim() || undefined : undefined,
+              });
               setYenile((x) => x + 1);
+              git(`irsaliye-${ir.id}`);
             }}>
-            <p className="not">{veri.depoAdi} deposu {satis ? 'çıkış' : 'giriş'} olarak işlenir. Kısmi teslim için miktarı azaltın.</p>
+            <p className="not">{veri.depoAdi} deposu {satis ? 'çıkış' : 'giriş'} olarak işlenir. Kısmi teslim için miktarı azaltın; kalan miktar için sonra yeni irsaliye kesebilirsiniz.</p>
+            <div className="izgara">
+              <label>İrsaliye tarihi<input type="date" required {...irsAlan('tarih')} /></label>
+              {satis ? (
+                <>
+                  <label>Plaka<input placeholder="34 ABC 123" maxLength={12} {...irsAlan('plaka')} /></label>
+                  <label>Şoför<input maxLength={100} {...irsAlan('soforAd')} /></label>
+                </>
+              ) : <label>Tedarikçinin irsaliye no<input required maxLength={30} {...irsAlan('belgeNo')} /></label>}
+            </div>
             <div className="scroll"><table>
               <thead><tr><th>Ürün</th><th className="s">Kalan</th><th>Bu teslimat</th></tr></thead>
               <tbody>{veri.satirlar.filter((s) => s.teslimMiktar < s.miktar).map((s) => (
@@ -258,6 +277,7 @@ export function SiparisDetaySayfasi({ id }: { id: string }) {
                     onChange={(e) => setTeslim((x) => ({ ...x, [s.id]: e.target.value }))} /></td>
                 </tr>))}</tbody>
             </table></div>
+            <label>Açıklama<input maxLength={500} {...irsAlan('aciklama')} /></label>
           </Pencere>
         </>
       )}

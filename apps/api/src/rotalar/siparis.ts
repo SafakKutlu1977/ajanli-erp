@@ -5,7 +5,8 @@ import { satirTutari, siparisNo, siparisToplamlari, teslimSonrasiDurum, type Sip
 import { IsHatasi, bulunamadi } from '../hata.js';
 import { firmaIzniGerekli, izinVarMi, type Yetki } from '../yetki.js';
 import { degisiklikKaydet } from '../kayit.js';
-import { depoKontrol, hareketYaz } from './stok.js';
+import { depoKontrol } from './stok.js';
+import { irsaliyeGirdisi, siparisIrsaliyeleri, siparistenIrsaliye } from './irsaliye.js';
 import { fiyatBul } from './fiyat.js';
 
 const firmaParam = z.object({ firmaId: z.string().uuid() });
@@ -60,7 +61,8 @@ async function detay(tx: TxSql, firmaId: string, id: string) {
            ss.fatura_miktar::float8 AS "faturaMiktar"
     FROM erp.siparis_satir ss JOIN erp.urun u ON u.id = ss.urun_id
     WHERE ss.siparis_id = ${id} ORDER BY ss.sira`;
-  return { ...s, satirlar };
+  const irsaliyeler = await siparisIrsaliyeleri(tx, firmaId, id);
+  return { ...s, satirlar, irsaliyeler };
 }
 
 function durumGerekli(s: { durum: string }, izinli: string[], islem: string) {
@@ -172,6 +174,7 @@ export async function siparisRotalari(app: FastifyInstance): Promise<void> {
   });
 
   /** Satışta sevkiyat, satınalmada mal kabul. Kısmi teslim desteklenir. */
+  /** Hızlı teslim: siparişten irsaliye oluşturur ve siparişin güncel halini döner. */
   app.post('/firmalar/:firmaId/siparisler/:id/teslim', async (istek) => {
     const { firmaId, id } = siparisParam.parse(istek.params);
     const yetki: Yetki = firmaIzniGerekli(istek.yetki, firmaId, 'siparis.yaz');
@@ -180,40 +183,9 @@ export async function siparisRotalari(app: FastifyInstance): Promise<void> {
     return app.baglamla(istek, async (tx) => {
       const s = await siparisGetir(tx, firmaId, id, true);
       durumGerekli(s, ['onaylandi', 'kismi'], 'teslimat');
-      const satirlar = await tx<SatirKaydi[]>`
-        SELECT ss.id, ss.urun_id, ss.miktar::float8 AS miktar, ss.teslim_miktar::float8 AS teslim_miktar,
-               ss.birim_fiyat::float8 AS birim_fiyat, ss.iskonto_orani::float8 AS iskonto_orani,
-               u.ad AS urun_ad, u.kritik_stok, u.kod, u.bakiye_kontrolu,
-               coalesce((SELECT sum(x.miktar) FROM erp.sevkiyat_satir x JOIN erp.sevkiyat sv ON sv.id = x.sevkiyat_id
-                         WHERE x.siparis_satir_id = ss.id AND sv.durum IN ('planlandi', 'toplandi')), 0)::float8 AS planli
-        FROM erp.siparis_satir ss JOIN erp.urun u ON u.id = ss.urun_id WHERE ss.siparis_id = ${id}`;
-      let teslimVar = false;
-      for (const t of g.satirlar.filter((x) => x.miktar > 0)) {
-        const satir = satirlar.find((x) => x.id === t.satirId);
-        if (!satir) throw bulunamadi('Sipariş satırı');
-        // Açık sevkiyatlara ayrılmış miktar doğrudan teslim edilemez.
-        const kalan = Math.round((satir.miktar - satir.teslim_miktar - satir.planli) * 1000) / 1000;
-        if (t.miktar > kalan + 1e-9) {
-          throw new IsHatasi(400, 'gecersiz_girdi', satir.planli > 0
-            ? `${satir.urun_ad} için ${satir.planli} açık sevkiyatta; en fazla ${kalan} teslim edilebilir.`
-            : `${satir.urun_ad} için en fazla ${kalan} teslim edilebilir.`);
-        }
-        const satis = s.tur === 'satis';
-        await hareketYaz(tx, yetki, firmaId, {
-          depoId: s.depo_id, urun: { id: satir.urun_id, kod: satir.kod, ad: satir.urun_ad, kritik_stok: satir.kritik_stok, bakiye_kontrolu: satir.bakiye_kontrolu },
-          tur: satis ? 'sevk' : 'kabul', yon: satis ? -1 : 1, miktar: t.miktar,
-          birimMaliyet: satis ? undefined : satir.birim_fiyat * (1 - satir.iskonto_orani / 100),
-          belgeNo: g.belgeNo ?? s.no, aciklama: `${s.no} ${satis ? 'sevkiyat' : 'mal kabul'}`, siparisId: id,
-        });
-        satir.teslim_miktar += t.miktar;
-        await tx`UPDATE erp.siparis_satir SET teslim_miktar = ${satir.teslim_miktar} WHERE id = ${satir.id}`;
-        teslimVar = true;
-      }
-      if (!teslimVar) throw new IsHatasi(400, 'gecersiz_girdi', 'Teslim edilecek miktar girilmedi.');
-      const durum = teslimSonrasiDurum(satirlar.map((x) => ({ miktar: x.miktar, teslimMiktar: x.teslim_miktar })));
-      await tx`UPDATE erp.siparis SET durum = ${durum} WHERE id = ${id}`;
-      await degisiklikKaydet(tx, yetki, { firmaId, islem: 'guncelle', tablo: 'siparis', kayitId: id,
-        onceki: { durum: s.durum }, sonraki: { durum, teslim: g.satirlar }, olay: 'SiparisTeslimEdildi' });
+      if (!g.satirlar.some((x) => x.miktar > 0)) throw new IsHatasi(400, 'gecersiz_girdi', 'Teslim edilecek miktar girilmedi.');
+      // Alışta tedarikçi irsaliye numarası girilmediyse sipariş numarası yazılır.
+      await siparistenIrsaliye(tx, yetki, firmaId, id, irsaliyeGirdisi.parse({ ...g, belgeNo: g.belgeNo ?? (s.tur === 'satis' ? undefined : s.no) }));
       return detay(tx, firmaId, id);
     });
   });

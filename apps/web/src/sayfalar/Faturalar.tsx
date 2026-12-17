@@ -174,6 +174,7 @@ export function FaturaDetaySayfasi({ id }: { id: string }) {
             <div className="fatura-taraflar">
               <div><small>{f.yon === 'satis' ? 'Alıcı' : 'Satıcı'}</small><b>{f.cariUnvan}</b>{f.cariVergiNo && <span className="kod">VKN/TCKN {f.cariVergiNo}</span>}</div>
               {f.siparisNo && <div><small>Sipariş</small><a href={`#siparis-${f.siparisId}`}>{f.siparisNo}</a></div>}
+              {!!f.irsaliyeler?.length && <div><small>İrsaliye</small><span className="irs-baglar">{f.irsaliyeler.map((i) => <a key={i.id} href={`#irsaliye-${i.id}`}>{i.no}</a>)}</span></div>}
               <div><small>Tarih</small><b>{tarih(f.tarih)} {f.saat.slice(0, 5)}</b></div>
             </div>
             <div className="scroll"><table className="stack">

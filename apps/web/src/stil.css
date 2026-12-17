@@ -770,3 +770,56 @@ button.is-kutu:hover:not(:disabled){border-color:var(--vurgu)}
   .karlilik-secim select{width:100%}
   .kar-cubuk{grid-template-columns:minmax(0,1fr) auto auto}.kar-cubuk .cubuk{display:none}
 }
+
+/* İrsaliyeler */
+.irs-filtre{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:end;margin-bottom:12px}
+.irs-filtre .cipler{flex:1 1 100%}
+.cip.secim{cursor:pointer;min-height:38px}
+.cip.secim .sayi{display:inline-block;min-width:20px;padding:0 6px;margin-left:4px;border-radius:99px;background:var(--cizgi);font-size:12px;text-align:center}
+.cip.secim.secili{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.cip.secim.secili .sayi{background:rgb(255 255 255/.22);color:inherit}
+.ara-kutu{flex:1 1 260px;display:flex;align-items:center;gap:8px;border:1.5px solid var(--cizgi);border-radius:10px;padding:0 10px;background:var(--panel);color:var(--soluk)}
+.ara-kutu input{border:0;min-height:42px;padding:0;background:none;outline:none}
+.ara-kutu:focus-within{border-color:var(--vurgu)}
+.tarih-kutu{flex:0 1 170px;display:grid;gap:4px;font-size:13px;color:var(--soluk)}
+.tarih-kutu input{min-height:44px}
+.irsaliye-liste td{vertical-align:middle}
+.secim-sutun{width:42px;text-align:center}
+.secim-sutun input{width:20px;height:20px;min-height:0;accent-color:var(--vurgu);cursor:pointer}
+.secim-sutun input:disabled{cursor:not-allowed;opacity:.35}
+tr.secili-satir td{background:var(--vurgu-acik)}
+.irs-kaynak{display:inline-flex;align-items:center;gap:4px;margin-top:2px;font-size:12px;color:var(--soluk)}
+small.soluk,.soluk small{color:var(--soluk);font-weight:400}
+.secim-cubugu{position:sticky;bottom:14px;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-top:14px;padding:12px 16px;
+  border-radius:var(--r);background:var(--ink);color:var(--bg);box-shadow:0 10px 30px rgb(29 23 41/.25)}
+.secim-cubugu .tutar{margin-left:auto;font-weight:700;font-variant-numeric:tabular-nums}
+.secim-cubugu .tutar small{font-weight:400;opacity:.7}
+.secim-cubugu button.sade{color:inherit;opacity:.8}
+.irs-ozet{list-style:none;margin:0;padding:0;display:grid;gap:4px;border:1.5px solid var(--cizgi);border-radius:10px;max-height:200px;overflow:auto}
+.irs-ozet li{display:grid;grid-template-columns:auto auto 1fr auto;gap:12px;padding:8px 12px;align-items:center;font-size:14px}
+.irs-ozet li+li{border-top:1px solid var(--cizgi)}
+.irs-ozet li b{font-variant-numeric:tabular-nums}
+.irs-taraflar{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.irs-taraflar .genis{grid-column:1/-1}
+.irs-taraflar a b{color:inherit}
+.yazdir-goster{display:none}
+.irsaliye-kagit .imza{grid-template-columns:1fr 1fr;gap:40px;margin-top:40px}
+.irsaliye-kagit .imza div{border-top:1px solid #999;padding-top:6px;font-size:12px;text-align:center}
+@media(max-width:600px){
+  .tarih-kutu{flex:1 1 140px}
+  .secim-cubugu{bottom:8px}
+  .secim-cubugu .tutar{margin-left:0}
+  .irsaliye-liste .secim-sutun{width:auto;text-align:start}
+  .irs-ozet li{grid-template-columns:1fr auto}
+}
+@media print{
+  .irs-filtre,.secim-cubugu,.secim-sutun{display:none!important}
+  .irsaliye-kagit .yazdir-goster{display:flex}
+  .irsaliye-kagit .imza.yazdir-goster{display:grid}
+  .irsaliye-kagit .kagit-ust{justify-content:space-between;align-items:baseline;border-bottom:2px solid #000;padding-bottom:8px;margin-bottom:12px;font-size:18px}
+  .irsaliye-kagit .teslim .cubuk{display:none}
+}
+.irs-kaynak{display:flex;width:max-content}
+.irsaliye-liste td.kod{white-space:nowrap}
+.irsaliye-liste .etiket{white-space:nowrap}
+.irs-baglar{display:flex;flex-wrap:wrap;gap:4px 10px}

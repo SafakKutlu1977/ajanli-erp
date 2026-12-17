@@ -49,8 +49,9 @@ export const EKRANLAR: Record<string, EkranBilgisi> = {
     baslik: 'Sipariş detayı',
     adimlar: [
       { metin: 'Siparişin hangi aşamada olduğunu bu çizgi gösterir: taslak, onaylandı, kısmi teslim, tamamlandı.', hedef: '.akis' },
-      { metin: 'Önce Onayla. Satışta Sevkiyat planla ile depoya toplama işi açılır; Hızlı sevk ise toplama ve araç adımı olmadan doğrudan stoktan düşer. Satınalmada Mal kabul ile stoğa girer.', hedef: '.baslik .dugmeler' },
-      { metin: 'Teslim edilen ama faturalanmamış miktarlar için Faturala düğmesi çıkar. Fatura cari hesaba kendiliğinden işlenir.' },
+      { metin: 'Önce Onayla. Satışta Sevkiyat planla ile depoya toplama işi açılır; İrsaliye oluştur ise toplama ve araç adımı olmadan irsaliye keser ve stoktan düşer. Satınalmada Mal kabul irsaliyesi ile stoğa girer.', hedef: '.baslik .dugmeler' },
+      { metin: 'Siparişi parça parça teslim edebilirsiniz; her teslimat ayrı bir irsaliye olur ve aşağıdaki İrsaliyeler listesinde görünür.' },
+      { metin: 'İrsaliyesi kesilmiş ama faturalanmamış miktarlar için Faturala düğmesi çıkar. Fatura açık irsaliyeleri kapatır ve cari hesaba kendiliğinden işlenir.' },
     ],
   },
   sevkiyat: {
@@ -86,10 +87,29 @@ export const EKRANLAR: Record<string, EkranBilgisi> = {
       { metin: 'Alıcı e-İrsaliye kullanıyorsa irsaliyeyi buradan entegratöre (EDM ya da İzibiz) gönderirsiniz. Teslimde teslim alan kişiyi yazıp sevkiyatı kapatın.' },
     ],
   },
+  irsaliyeler: {
+    baslik: 'İrsaliyeler',
+    adimlar: [
+      { metin: 'İrsaliyeler ekranında siparişlerden kesilen sevk ve mal kabul irsaliyelerinin hepsini görürsünüz. Sevkiyat yola çıkınca da buraya düşer.' },
+      { metin: 'Satış ve alış irsaliyeleri ayrı sekmelerde durur.', hedef: '.secmeli.sekme' },
+      { metin: 'Bu kutular faturalanmayı bekleyen irsaliye sayısını ve tutarını gösterir. Ay sonunda boş kalmasına dikkat edin.', hedef: '.rakamlar' },
+      { metin: 'Fatura durumuna göre süzün, numara, cari, sipariş ya da plaka ile arayın, tarih aralığı verin.', hedef: '.irs-filtre' },
+      { metin: 'Aynı carinin birden çok irsaliyesini işaretleyip Seçilenleri faturala ile tek faturada birleştirebilirsiniz. Başka carinin irsaliyesi o an seçilemez.', hedef: '.baslik .dugmeler' },
+    ],
+  },
+  irsaliyeDetay: {
+    baslik: 'İrsaliye',
+    adimlar: [
+      { metin: 'Bu bant irsaliyenin fatura durumunu gösterir: faturalanmadı, kısmen faturalandı ya da faturalandı.', hedef: '.durum-bandi' },
+      { metin: 'Faturala ile irsaliyeyi faturaya çevirin. Yazdır kâğıt irsaliye çıkarır, XML e-İrsaliye dosyasını indirir.', hedef: '.baslik .dugmeler' },
+      { metin: 'Faturalanmamış ve sevkiyattan gelmeyen irsaliyeyi iptal edebilirsiniz; stok hareketleri geri alınır, sipariş yeniden teslim bekler.' },
+      { metin: 'Aşağıda sipariş, depo, araç bilgileri, satırlar ve bu irsaliyeden kesilen faturalar yer alır.', hedef: '.irs-taraflar' },
+    ],
+  },
   faturalar: {
     baslik: 'Faturalar',
     adimlar: [
-      { metin: 'Faturalar ekranında siparişlerden kesilen satış ve alış faturalarını görürsünüz.' },
+      { metin: 'Faturalar ekranında siparişlerden ve irsaliyelerden kesilen satış ve alış faturalarını görürsünüz.' },
       { metin: 'Bu kutular bu ayın fatura toplamını, KDV\'sini ve bekleyen gönderimleri gösterir.', hedef: '.rakamlar' },
       { metin: 'Fatura ayarlarına EDM ya da İzibiz bilgilerinizi ve fatura ön ekinizi girin. Parolanız şifreli saklanır.', hedef: '.baslik .dugmeler' },
       { metin: 'Bir faturaya tıklayıp entegratöre gönderebilir, durumunu sorgulayabilir ve XML\'ini indirebilirsiniz.' },
@@ -232,6 +252,7 @@ export function ekranAnahtari(rota: string): string {
   if (rota.startsWith('urun-')) return 'urunKarti';
   if (rota.startsWith('siparis-')) return 'siparisDetay';
   if (rota.startsWith('fatura-')) return 'faturaDetay';
+  if (rota.startsWith('irsaliye-')) return 'irsaliyeDetay';
   if (rota.startsWith('cari-')) return 'cariDetay';
   if (rota.startsWith('sevk-')) return 'sevkiyatDetay';
   if (rota === 'sevkiyat-toplama') return 'sevkiyatToplama';

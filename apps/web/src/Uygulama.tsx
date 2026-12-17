@@ -19,6 +19,7 @@ import { Raporlar } from './sayfalar/Raporlar';
 import { Asistan } from './sayfalar/Asistan';
 import { SiparisDetaySayfasi, Siparisler } from './sayfalar/Siparisler';
 import { FaturaDetaySayfasi, Faturalar } from './sayfalar/Faturalar';
+import { IrsaliyeDetaySayfasi, Irsaliyeler } from './sayfalar/Irsaliyeler';
 import { SevkiyatDetaySayfasi, Sevkiyatlar } from './sayfalar/Sevkiyat';
 import { Ikon, Logo, type IkonAdi } from './bilesenler/Ikon';
 import { Maskot, TanHoca, useMaskotAyari } from './bilesenler/Maskot';
@@ -30,6 +31,7 @@ const MENU: { rota: string; ad: string; izin: string; ikon: IkonAdi; hedef?: str
   { rota: 'cariler', ad: 'Cariler', izin: 'cari.oku', ikon: 'cariler' },
   { rota: 'siparisler', ad: 'Siparişler', izin: 'siparis.oku', ikon: 'siparisler' },
   { rota: 'sevkiyat', ad: 'Sevkiyat', izin: 'siparis.oku', ikon: 'kamyon' },
+  { rota: 'irsaliyeler', ad: 'İrsaliyeler', izin: 'siparis.oku', ikon: 'irsaliye' },
   { rota: 'faturalar', ad: 'Faturalar', izin: 'fatura.oku', ikon: 'fatura' },
   { rota: 'depolar', ad: 'Depolar', izin: 'stok.oku', ikon: 'depolar' },
   { rota: 'stok', ad: 'Stok', izin: 'stok.oku', ikon: 'stok', hedef: 'stokkartlari' },
@@ -78,7 +80,7 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
   if (!baglam) return <main><Durum hata={hata} yukleniyor /></main>;
 
   const anaRota = rota.startsWith('urun') || rota.startsWith('evrak') || rota.startsWith('stok') || rota === 'fiyatgruplari' ? 'stok'
-    : rota.startsWith('rapor') ? 'raporlar' : rota.startsWith('fatura-') ? 'faturalar' : rota.startsWith('siparis-') ? 'siparisler'
+    : rota.startsWith('rapor') ? 'raporlar' : rota.startsWith('fatura-') ? 'faturalar' : rota.startsWith('irsaliye-') ? 'irsaliyeler' : rota.startsWith('siparis-') ? 'siparisler'
     : rota.startsWith('cari') ? 'cariler' : rota.startsWith('sevk') ? 'sevkiyat' : rota;
   const ek = (onEk: string) => (rota.startsWith(`${onEk}-`) ? rota.slice(onEk.length + 1) : undefined);
   let sayfa;
@@ -98,6 +100,8 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
   else if (rota === 'cariler') sayfa = <Cariler />;
   else if (rota === 'siparisler') sayfa = <Siparisler />;
   else if (rota === 'faturalar') sayfa = <Faturalar />;
+  else if (rota === 'irsaliyeler') sayfa = <Irsaliyeler />;
+  else if (rota.startsWith('irsaliye-')) sayfa = <IrsaliyeDetaySayfasi key={rota} id={rota.slice(9)} />;
   else if (rota.startsWith('sevk-')) sayfa = <SevkiyatDetaySayfasi key={rota} id={rota.slice(5)} />;
   else if (rota === 'sevkiyat' || rota === 'sevkiyat-toplama' || rota === 'sevkiyat-araclar') {
     sayfa = <Sevkiyatlar sekme={rota === 'sevkiyat' ? 'pano' : rota === 'sevkiyat-toplama' ? 'toplama' : 'araclar'} />;

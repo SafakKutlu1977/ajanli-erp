@@ -37,7 +37,9 @@ Faz 1'de kalanlar: raf/lokasyon bazında stok (şu an raf bilgisi kartta tutuluy
 - Satış sevkiyatı stoktan düşer (`sevk`), satınalma mal kabulü stoğa ekler (`kabul`, iskontolu maliyetle); eksi stok engeli geçerlidir
 - Firma ve tür başına sıralı belge numarası (SS-2026-00001, SA-2026-00001)
 - Rapor tasarımcısında "Siparişler" ve "Faturalar" veri setleri, hazır "Aylık KDV özeti" raporu
-- Siparişten fatura: teslim edilmiş ama faturalanmamış miktarlardan satış/alış faturası, cari hesaba borç/alacak kaydı
+- Siparişten irsaliye: satış siparişinden sevk irsaliyesi (tarih, plaka, şoför), satınalma siparişinden mal kabul irsaliyesi (tedarikçinin irsaliye no'su ile). Her kısmi teslim ayrı irsaliyedir; stok ve sipariş teslim durumu birlikte güncellenir. Sevkiyat yola çıkınca da irsaliye kendiliğinden oluşur. Faturalanmamış ve sevkiyattan gelmeyen irsaliye iptal edilebilir (stok geri alınır). Numara: e-İrsaliye ön eki varsa GİB serisi, yoksa IRS-/AIR-YYYY-NNNNN.
+- İrsaliyeler ekranı: satış/alış sekmeleri, fatura durumu (faturalanmadı, kısmen, faturalandı, iptal), arama ve tarih süzgeci; aynı carinin birden çok irsaliyesi seçilip tek faturada birleştirilir. İrsaliye detayında satırlar, faturalanan miktar, bağlı sipariş/sevkiyat/faturalar, yazdırma ve XML.
+- Siparişten ya da irsaliyeden fatura: irsaliyesi kesilmiş ama faturalanmamış miktarlardan satış/alış faturası; fatura açık irsaliye satırlarını tarih sırasıyla kapatır, notuna irsaliye numaralarını yazar, cari hesaba borç/alacak kaydeder
 - e-Fatura / e-Arşiv: alıcı e-Fatura mükellefiyse TICARIFATURA, değilse e-Arşiv; GİB formatında fatura numarası (ön ek + yıl + 9 hane), UBL-TR 1.2 XML
 - Entegratör katmanı: EDM ve İzibiz bağdaştırıcıları, deneme amaçlı test entegratörü; gönderim ve durum sorgulama
 
