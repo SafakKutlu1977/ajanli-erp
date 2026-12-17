@@ -25,6 +25,9 @@ import { SevkiyatDetaySayfasi, Sevkiyatlar } from './sayfalar/Sevkiyat';
 import { Ikon, Logo, type IkonAdi } from './bilesenler/Ikon';
 import { Maskot, TanHoca, useMaskotAyari } from './bilesenler/Maskot';
 import { OnayKutusu } from './bilesenler/Onay';
+import { StokMenusu } from './bilesenler/StokSekmeleri';
+import { BirimTanimlari, FiyatListesi, HizliStok, PartiListesi, StokEslestirmeSayfasi, StokHareketListesi, TanimListesi, TopluGuncelleme } from './sayfalar/StokTanimlari';
+import { stokTanimTuruMu, type StokTanimTuru } from '@erp/ortak';
 import { ekranAnahtari } from './bilesenler/ekranBilgileri';
 
 const MENU: { rota: string; ad: string; izin: string; ikon: IkonAdi; hedef?: string }[] = [
@@ -82,7 +85,7 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
   if (!oturum) return <Giris api={api} demo={demo} girildi={() => { setHata(undefined); setOturum(true); }} />;
   if (!baglam) return <main><Durum hata={hata} yukleniyor /></main>;
 
-  const anaRota = rota.startsWith('urun') || rota.startsWith('evrak') || rota.startsWith('stok') || rota === 'fiyatgruplari' ? 'stok'
+  const anaRota = rota.startsWith('urun') || rota.startsWith('evrak') || rota.startsWith('stok') || rota === 'fiyatgruplari' || rota.startsWith('fiyatlistesi') || rota === 'birimtanimlari' ? 'stok'
     : rota.startsWith('rapor') ? 'raporlar' : rota.startsWith('fatura-') ? 'faturalar' : rota.startsWith('irsaliye-') ? 'irsaliyeler' : rota.startsWith('siparis-') ? 'siparisler' : rota.startsWith('teklif-') ? 'teklifler'
     : rota.startsWith('cari') ? 'cariler' : rota.startsWith('sevk') ? 'sevkiyat' : rota;
   const ek = (onEk: string) => (rota.startsWith(`${onEk}-`) ? rota.slice(onEk.length + 1) : undefined);
@@ -91,6 +94,15 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
   else if (rota.startsWith('fatura-')) sayfa = <FaturaDetaySayfasi key={rota} id={rota.slice(7)} />;
   else if (rota.startsWith('siparis-')) sayfa = <SiparisDetaySayfasi key={rota} id={rota.slice(8)} />;
   else if (rota.startsWith('cari-')) sayfa = <CariDetay key={rota} cariId={rota.slice(5)} />;
+  else if (rota.startsWith('stoktanim-') && stokTanimTuruMu(rota.slice(10))) sayfa = <TanimListesi key={rota} tur={rota.slice(10) as StokTanimTuru} />;
+  else if (rota === 'stokpartiler' || rota === 'stokpartiler-liste' || rota === 'stokpartiler-toplu') sayfa = <PartiListesi key={rota} mod={rota === 'stokpartiler' ? 'takip' : rota === 'stokpartiler-liste' ? 'liste' : 'toplu'} />;
+  else if (rota === 'stokhareketleri' || rota === 'stokhareketleri-parti') sayfa = <StokHareketListesi key={rota} parti={rota.endsWith('-parti')} />;
+  else if (rota === 'fiyatlistesi-satis' || rota === 'fiyatlistesi-alis') sayfa = <FiyatListesi key={rota} tur={rota.endsWith('alis') ? 'alis' : 'satis'} />;
+  else if (rota === 'stokeslestirme' || rota === 'stokeslestirme-analiz') sayfa = <StokEslestirmeSayfasi key={rota} analiz={rota.endsWith('analiz')} />;
+  else if (rota === 'birimtanimlari') sayfa = <BirimTanimlari />;
+  else if (rota === 'stoktoplu') sayfa = <TopluGuncelleme />;
+  else if (rota === 'stokhizli') sayfa = <HizliStok />;
+  else if (rota === 'stokkartlari-hizmet' || rota === 'stokkartlari-serili') sayfa = <Urunler key={rota} gorunum={rota.endsWith('hizmet') ? 'hizmet' : 'serili'} />;
   else if (rota.startsWith('stok-')) sayfa = <Stok key={rota} depoId={rota.slice(5)} />;
   else if (rota.startsWith('evrak-')) sayfa = <EvrakSayfasi key={rota} id={rota.slice(6)} />;
   else if (rota === 'stokevraklari') sayfa = <StokEvraklari />;
@@ -150,7 +162,7 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
             {demo && sifirla && <button onClick={() => { sifirla(); location.reload(); }}><Ikon ad="yenile" boyut={18} />Örnek veriyi sıfırla</button>}
           </div>
         </aside>
-        <main key={firmaId}>{sayfa}</main>
+        <main key={firmaId}>{anaRota === 'stok' && <StokMenusu rota={rota} />}{sayfa}</main>
       </div>
       <OnayKutusu />
       <Maskot sayfa={anaRota} ekran={ekranAnahtari(rota)} asistanaGit={() => { location.hash = 'asistan'; }} />

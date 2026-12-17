@@ -111,8 +111,19 @@ export function EvrakSayfasi({ id }: { id: string }) {
   const yazabilir = izin('stok.yaz');
   const [evrak, setEvrak] = useState<StokEvrak>();
   const [yukHata, setYukHata] = useState<string>();
-  const [b, setB] = useState({ tur: (EVRAK_TURLERI as string[]).includes(ilkTur) ? ilkTur as EvrakTuru : 'giris' as EvrakTuru, tarih: bugun(), depoId: '', hedefDepoId: '', belgeNo: '', aciklama: '' });
-  const [satirlar, setSatirlar] = useState<FormSatiri[]>(() => [bosSatir(ilkUrun)]);
+  // Parti toplu işlem gibi ekranlar yeni evrak için satır taslağı bırakabilir (tek kullanımlık).
+  const [taslak] = useState(() => {
+    if (!yeni) return undefined;
+    try {
+      const t = JSON.parse(sessionStorage.getItem('erp.evrak.taslak') ?? 'null') as { tur: string; depoId: string; aciklama?: string; satirlar: { urunId: string; miktar: number; lotNo?: string; skt?: string }[] } | null;
+      sessionStorage.removeItem('erp.evrak.taslak');
+      return t && t.tur === ilkTur ? t : undefined;
+    } catch { return undefined; }
+  });
+  const [b, setB] = useState({ tur: (EVRAK_TURLERI as string[]).includes(ilkTur) ? ilkTur as EvrakTuru : 'giris' as EvrakTuru, tarih: bugun(), depoId: taslak?.depoId ?? '', hedefDepoId: '', belgeNo: '', aciklama: taslak?.aciklama ?? '' });
+  const [satirlar, setSatirlar] = useState<FormSatiri[]>(() => (taslak?.satirlar.length
+    ? taslak.satirlar.map((x) => ({ ...bosSatir(x.urunId), miktar: x.miktar, lotNo: x.lotNo ?? '', skt: x.skt ?? '' }))
+    : [bosSatir(ilkUrun)]));
   const [hata, setHata] = useState<string>();
   const [bilgi, setBilgi] = useState<string>();
   const [mesgul, setMesgul] = useState(false);

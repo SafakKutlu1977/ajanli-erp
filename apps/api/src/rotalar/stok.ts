@@ -39,7 +39,7 @@ const transferGirdisi = z.object({
 }).refine((t) => t.kaynakDepoId !== t.hedefDepoId, 'Kaynak ve hedef depo aynı olamaz');
 
 export const URUN_ALANLARI = `u.id, u.kod, u.ad, u.barkod, u.birim, u.kdv_orani AS "kdvOrani",
-  u.marka, u.kategori1, u.hesap_turu AS "hesapTuru",
+  u.marka, u.kategori1, u.hesap_turu AS "hesapTuru", u.seri_takibi AS "seriTakibi", u.kategori3,
   u.kritik_stok::float8 AS "kritikStok", u.lot_takibi AS "lotTakibi", u.skt_takibi AS "sktTakibi",
   u.ortak, u.aktif, u.firma_id AS "sahipFirmaId"`;
 
@@ -169,19 +169,26 @@ export async function stokRotalari(app: FastifyInstance): Promise<void> {
   app.get('/firmalar/:firmaId/stok/hareketler', async (istek) => {
     const { firmaId } = firmaParam.parse(istek.params);
     firmaIzniGerekli(istek.yetki, firmaId, 'stok.oku');
-    const q = z.object({ depoId: z.string().uuid().optional(), urunId: z.string().uuid().optional() }).parse(istek.query);
+    const q = z.object({
+      depoId: z.string().uuid().optional(), urunId: z.string().uuid().optional(),
+      baslangic: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), bitis: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+      lotlu: z.enum(['0', '1']).optional(), limit: z.coerce.number().int().min(1).max(5000).default(200),
+    }).parse(istek.query);
     return app.baglamla(istek, (tx) => tx`
       SELECT h.id, h.tarih, h.tur, h.yon, h.miktar::float8 AS miktar, h.birim_maliyet::float8 AS "birimMaliyet",
              h.lot_no AS "lotNo", h.skt::text, h.belge_no AS "belgeNo", h.aciklama,
-             h.depo_id AS "depoId", d.ad AS "depoAdi", h.urun_id AS "urunId", u.ad AS "urunAdi", u.birim
+             h.depo_id AS "depoId", d.ad AS "depoAdi", h.urun_id AS "urunId", u.kod AS "urunKodu", u.ad AS "urunAdi", u.birim
       FROM erp.stok_hareket h
       JOIN erp.depo d ON d.id = h.depo_id
       JOIN erp.urun u ON u.id = h.urun_id
       WHERE h.firma_id = ${firmaId}
         ${q.depoId ? tx`AND h.depo_id = ${q.depoId}` : tx``}
         ${q.urunId ? tx`AND h.urun_id = ${q.urunId}` : tx``}
+        ${q.baslangic ? tx`AND h.tarih >= (${q.baslangic}::date AT TIME ZONE 'Europe/Istanbul')` : tx``}
+        ${q.bitis ? tx`AND h.tarih < ((${q.bitis}::date + 1) AT TIME ZONE 'Europe/Istanbul')` : tx``}
+        ${q.lotlu === '1' ? tx`AND h.lot_no IS NOT NULL` : tx``}
       ORDER BY h.tarih DESC, h.olusturma_zamani DESC
-      LIMIT 200`);
+      LIMIT ${q.limit}`);
   });
 
   app.post('/firmalar/:firmaId/stok/hareketler', async (istek, yanit) => {

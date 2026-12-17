@@ -27,7 +27,7 @@ const sutunMetni = (s: Sutun, u: Urun) => {
  * Stok listesi ana ekranı: soldaki işlemler, sütun başlıklarının altında süzme satırı,
  * seçili stoğun depo miktarları alt panelde. Çift tıklama ya da Enter kartı açar.
  */
-export function Urunler() {
+export function Urunler({ gorunum }: { gorunum?: 'hizmet' | 'serili' } = {}) {
   const { api, firmaId, ben, izin, git } = useBaglam();
   const [yenile, setYenile] = useState(0);
   const { veri, hata } = useVeri(async () => {
@@ -72,7 +72,8 @@ export function Urunler() {
   const gorunurSutunlar = sutunAyari.filter((a) => a.gorunur).map((a) => sutunlar.find((s) => s.ad === a.ad)!).filter(Boolean);
 
   // Bir satırın, verilen sütun dışındaki tüm süzgeçlerden geçip geçmediği (değer listesi diğer süzgeçlere göre daralır).
-  const gecer = (u: Urun, haric?: string) => (pasif || u.aktif) && sutunlar.every((s) => {
+  const gorunumde = (u: Urun) => (gorunum === 'hizmet' ? u.hesapTuru === 'hizmet' : gorunum === 'serili' ? !!u.seriTakibi : true);
+  const gecer = (u: Urun, haric?: string) => gorunumde(u) && (pasif || u.aktif) && sutunlar.every((s) => {
     if (s.ad === haric) return true;
     const sec = secimler[s.ad];
     if (sec?.length && !sec.includes(sutunMetni(s, u))) return false;
@@ -160,7 +161,7 @@ export function Urunler() {
   return (
     <>
       <div className="sayfa-serit">
-        <h1><Ikon ad="stok" />Stok listesi <small>{liste.length} kayıt</small></h1>
+        <h1><Ikon ad="stok" />{gorunum === 'hizmet' ? 'Hizmet hesapları' : gorunum === 'serili' ? 'Serili malzeme hesapları' : 'Stok listesi'} <small>{liste.length} kayıt</small></h1>
         <StokSekmeleri aktif="kartlar" />
       </div>
       <div className="stok-liste-duzen">

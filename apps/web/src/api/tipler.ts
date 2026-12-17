@@ -33,6 +33,7 @@ export interface Urun {
   marka?: string | null; kategori1?: string | null; hesapTuru?: HesapTuru;
   alisKdv?: number; kategori2?: string | null; rafReyon?: string | null;
   satisFiyati?: number | null; alisFiyati?: number | null;
+  seriTakibi?: boolean; kategori3?: string | null;
   /** Firmada stok hareketi var mı? Hareketi olmayan kart silinebilir. */
   hareketVar?: boolean;
 }
@@ -115,7 +116,30 @@ export interface StokBakiye {
 export interface StokHareket {
   id: string; tarih: string; tur: StokHareketTuru; yon: 1 | -1; miktar: number;
   birimMaliyet: number | null; lotNo: string | null; skt: string | null; belgeNo: string | null;
-  aciklama: string | null; depoId: string; depoAdi: string; urunId: string; urunAdi: string; birim: Birim;
+  aciklama: string | null; depoId: string; depoAdi: string; urunId: string; urunAdi: string; birim: Birim; urunKodu?: string;
+}
+export interface StokHareketSorgusu { depoId?: string; urunId?: string; baslangic?: string; bitis?: string; lotlu?: '1'; limit?: string }
+
+import type { StokTanimTuru } from '@erp/ortak';
+export interface StokTanim { id: string; tur: StokTanimTuru; kod: string; ad: string; aciklama: string | null; ek: Record<string, string | number>; aktif: boolean; kullanim: number | null }
+export interface StokTanimGirdisi { tur: StokTanimTuru; kod: string; ad: string; aciklama?: string; ek?: Record<string, string | number | null>; aktif: boolean }
+export interface StokTanimListesi { kayitlar: StokTanim[]; tanimsiz: { ad: string; sayi: number }[] }
+export interface StokParti {
+  urunId: string; urunKodu: string; urunAdi: string; birim: Birim; depoId: string; depoAdi: string; lotNo: string; skt: string | null;
+  miktar: number; ilkTarih: string; sonTarih: string; hareketSayisi: number; kalanGun: number | null;
+}
+export interface FiyatListesiSatiri {
+  urunId: string; urunKodu: string; urunAdi: string; birim: Birim; aktif: boolean; kdvOrani: number; kategori1: string | null; marka: string | null;
+  fiyat: number | null; paraBirimi: ParaBirimi; kdvDahil: boolean; iskonto: number;
+  grupFiyatlari: { grup: string; birim: string; minMiktar: number; fiyat: number; paraBirimi: ParaBirimi; baslangic: string | null; bitis: string | null }[];
+}
+export interface StokEslestirme {
+  eslesmeler: { id: string; urunId: string; urunKodu: string; urunAdi: string; cariId: string; cariKodu: string; cariUnvan: string; tedarikciKodu: string | null; fiyat: number | null; tedarikGun: number; varsayilan: boolean }[];
+  eksikler: { urunId: string; urunKodu: string; urunAdi: string; cariId: string; cariUnvan: string; siparisSayisi: number }[];
+}
+export interface TopluGuncellemeAlanlari {
+  marka?: string | null; kategori1?: string | null; kategori2?: string | null; kategori3?: string | null; rafReyon?: string | null;
+  hesapTuru?: HesapTuru; kdvOrani?: 0 | 1 | 10 | 20; alisKdv?: 0 | 1 | 10 | 20; kritikStok?: number; aktif?: boolean;
 }
 
 export interface CariGirdisi {
@@ -328,7 +352,15 @@ export interface Api {
   depoEkle(firmaId: string, g: DepoGirdisi): Promise<Depo>;
   subeler(firmaId: string): Promise<Sube[]>;
   stok(firmaId: string, depoId?: string): Promise<StokBakiye[]>;
-  stokHareketleri(firmaId: string, f?: { depoId?: string; urunId?: string }): Promise<StokHareket[]>;
+  stokHareketleri(firmaId: string, f?: StokHareketSorgusu): Promise<StokHareket[]>;
+  stokTanimlari(firmaId: string, tur: StokTanimTuru): Promise<StokTanimListesi>;
+  stokTanimKaydet(firmaId: string, g: StokTanimGirdisi, id?: string): Promise<StokTanim>;
+  stokTanimSil(firmaId: string, id: string): Promise<void>;
+  stokTanimAktar(firmaId: string, tur: StokTanimTuru): Promise<{ eklenen: number }>;
+  partiler(firmaId: string, f?: { depoId?: string; urunId?: string; bitenler?: '1' }): Promise<StokParti[]>;
+  fiyatListesi(firmaId: string, tur: 'satis' | 'alis'): Promise<FiyatListesiSatiri[]>;
+  stokEslestirme(firmaId: string): Promise<StokEslestirme>;
+  urunTopluGuncelle(firmaId: string, urunIdler: string[], alanlar: TopluGuncellemeAlanlari): Promise<{ guncellenen: number; atlanan: number }>;
   stokHareketEkle(firmaId: string, g: StokHareketGirdisi): Promise<unknown>;
   transfer(firmaId: string, g: TransferGirdisi): Promise<unknown>;
   aktar(firmaId: string, tur: AktarimTuru, g: AktarimIstegi): Promise<AktarimSonucu>;

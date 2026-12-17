@@ -21,6 +21,7 @@ import { yonetimRotalari } from './rotalar/yonetim.js';
 import { irsaliyeRotalari } from './rotalar/irsaliye.js';
 import { faturaRotalari, type EntegratorFabrikasi } from './rotalar/fatura.js';
 import { teklifRotalari } from './rotalar/teklif.js';
+import { stokTanimRotalari } from './rotalar/stokTanim.js';
 import { smtpGondericisi, type EpostaGonderici } from './eposta.js';
 import { claudeIstemcisi, type MesajOlustur } from './ajan/cekirdek.js';
 
@@ -146,6 +147,7 @@ export function uygulamaOlustur(ayar: UygulamaAyarlari): FastifyInstance {
   app.register(faturaRotalari(ayar.entegratorFabrikasi));
   app.register(sevkiyatRotalari(ayar.entegratorFabrikasi));
   app.register(fiyatRotalari);
+  app.register(stokTanimRotalari);
   app.register(evrakRotalari);
   app.register(envanterRotalari);
   app.register(yonetimRotalari);

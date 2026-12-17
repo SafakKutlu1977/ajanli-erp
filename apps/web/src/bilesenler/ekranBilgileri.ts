@@ -265,6 +265,28 @@ export const EKRANLAR: Record<string, EkranBilgisi> = {
       { metin: 'Kaydetmeden önce hangi satırların ekleneceğini ve hangilerinin hatalı olduğunu gösteririm. Eşleştirmeyi şablon olarak saklayabilirsiniz.' },
     ],
   },
+  stokTanim: {
+    baslik: 'Stok tanım listeleri',
+    adimlar: [
+      { metin: 'Üstteki şerit Desen\'deki Stok menüsüdür: Tanımlar, Hesaplar ve Evrak listesi grupları. Sağdaki okla küçültebilirsiniz.', hedef: '.serit-menu' },
+      { metin: 'Marka, sezon, kategori, ÖTV ve indirim grupları, boyut, asorti, sevkiyat rutları gibi listeler hep bu düzendedir: Yeni Ins, Düzenle F4, Pasife al Shift+A, Sil Ctrl+Del.', hedef: '.islemler' },
+      { metin: 'Marka ve kategorilerde Kart sayısı sütunu kaç stokta kullanıldığını gösterir. Kullanılan tanım silinmez; adını değiştirirseniz kartlarınız da yeni ada geçer.', hedef: '.izgara-panel' },
+    ],
+  },
+  stokParti: {
+    baslik: 'Parti takibi',
+    adimlar: [
+      { metin: 'Lot numarasıyla giren her parti depo depo ve son kullanma tarihiyle burada izlenir. Özet SKT\'si yaklaşan ve geçen partileri sayar.', hedef: '.ozet-serit' },
+      { metin: 'Parti toplu işlemde partileri işaretleyip tek tıkla fire, çıkış ya da transfer evrakı açarsınız; lot ve SKT satıra kendiliğinden gelir.', hedef: '.islemler' },
+    ],
+  },
+  stokListeEk: {
+    baslik: 'Stok listeleri',
+    adimlar: [
+      { metin: 'Bu ekran stok menüsünün listelerinden biridir. Başlık altındaki kutularla süzer, Sütunlar düğmesiyle sütun seçersiniz.', hedef: '.izgara-panel' },
+      { metin: 'Soldaki panelde ekrana özgü işlemler ve ilgili ekranlara kısayollar var.', hedef: '.islemler' },
+    ],
+  },
 };
 
 /** Adres (hash) değerinden tanıtım anahtarı. */
@@ -278,7 +300,10 @@ export function ekranAnahtari(rota: string): string {
   if (rota.startsWith('sevk-')) return 'sevkiyatDetay';
   if (rota === 'sevkiyat-toplama') return 'sevkiyatToplama';
   if (rota === 'sevkiyat-araclar') return 'sevkiyatAraclar';
-  if (rota === 'urunler' || rota === 'stokkartlari') return 'stokkartlari';
+  if (rota === 'urunler' || rota.startsWith('stokkartlari')) return 'stokkartlari';
+  if (rota.startsWith('stoktanim-')) return 'stokTanim';
+  if (rota.startsWith('stokpartiler')) return 'stokParti';
+  if (['stokhareketleri', 'stokhareketleri-parti', 'fiyatlistesi-satis', 'fiyatlistesi-alis', 'stokeslestirme', 'stokeslestirme-analiz', 'birimtanimlari', 'stoktoplu', 'stokhizli'].includes(rota)) return 'stokListeEk';
   if (rota.startsWith('evrak-')) return 'evrak';
   if (rota === 'stokevraklari') return 'stokevraklari';
   if (rota === 'rapor-envanter') return 'envanter';

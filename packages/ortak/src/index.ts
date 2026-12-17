@@ -8,3 +8,4 @@ export * from './fiyat.js';
 export * from './envanter.js';
 export * from './yonetim.js';
 export * from './teklif.js';
+export * from './stokTanim.js';

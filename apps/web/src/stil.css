@@ -1028,3 +1028,37 @@ button.ana.tehlike{background:#c0392b;border-color:#c0392b}
 @media(max-width:600px){.veri-izgara.sik.stack td{display:flow-root;padding:3px 0;padding-inline-start:8em;text-align:start;white-space:normal}.veri-izgara.sik.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--soluk)}}
 .islemler.acik-panel button span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .islemler.acik-panel button{min-width:0}.islemler.acik-panel button span{white-space:nowrap}
+
+/* Stok şerit menüsü (Desen tarzı ribbon): üstte grup sekmeleri, altta o grubun bütün ekranları */
+.serit-menu{margin:-6px 0 14px;background:var(--panel);border:1.5px solid var(--cizgi);border-radius:12px;box-shadow:0 2px 8px rgb(29 23 41/.05);overflow:hidden}
+.serit-sekmeler{display:flex;align-items:center;gap:2px;padding:4px 6px;background:light-dark(#2a1f45,#1d1630);overflow-x:auto}
+.serit-modul{display:flex;align-items:center;gap:6px;padding:0 12px 0 6px;color:#ffb37a;font-weight:800;font-size:13px;letter-spacing:.03em;text-transform:uppercase;border-right:1px solid rgb(255 255 255/.15);margin-right:4px}
+.serit-sekmeler button{position:relative;min-height:28px;padding:3px 14px;border:0;border-radius:7px;background:none;color:#e9e4f5;font-size:13px;font-weight:600;box-shadow:none;white-space:nowrap}
+.serit-sekmeler button:hover{background:rgb(255 255 255/.1)}
+.serit-sekmeler button.secili{background:var(--panel);color:var(--ink)}
+.serit-nokta{position:absolute;top:5px;right:5px;width:6px;height:6px;border-radius:50%;background:var(--vurgu)}
+.serit-sekmeler .serit-kucult{margin-left:auto;min-width:28px;width:28px;padding:0;justify-content:center;transform:rotate(180deg)}
+.serit-menu.kucuk .serit-kucult{transform:none}
+.serit-ogeler{display:grid;grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:1px 4px;padding:6px 8px}
+.serit-ogeler button{display:flex;align-items:center;gap:7px;min-height:26px;padding:2px 8px;border:0;border-radius:6px;background:none;font-size:13px;font-weight:500;color:var(--ink);box-shadow:none;justify-content:flex-start;text-align:left}
+.serit-ogeler button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.serit-ogeler button .ikon{color:var(--vurgu);flex:none}
+.serit-ogeler button:hover{background:var(--vurgu-acik,#fff1ea)}
+.serit-ogeler button.secili{background:light-dark(#ffe3c2,#4a2a1a);font-weight:700}
+@media(max-width:700px){.serit-ogeler{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.serit-aciklama{margin:-6px 0 12px;color:var(--soluk);font-size:13.5px}
+.uyari-metin{color:#b26a00;font-weight:600}
+tr.satir-uyari td{color:var(--vurgu)}
+.toplu-duzen{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:12px;align-items:start}
+.toplu-form{padding:12px 14px;display:grid;gap:8px}
+.toplu-form h2{display:flex;gap:8px;align-items:center;font-size:15px;margin:0 0 4px}
+.toplu-alan{display:grid;gap:4px;padding:6px 8px;border-radius:8px;border:1px solid transparent}
+.toplu-alan.acik{background:var(--bg);border-color:var(--cizgi)}
+.toplu-alan input:not([type=checkbox]),.toplu-alan select{min-height:32px;padding:4px 8px;font-size:13.5px}
+.satir-kutu{display:flex!important;align-items:center;gap:8px;font-weight:600;font-size:13.5px;grid-template-columns:none!important}
+.satir-kutu input{width:18px;height:18px;min-height:0;accent-color:var(--vurgu)}
+.form-dugmeler{display:flex;justify-content:flex-end}
+.uyari-kutu .sade{margin-left:auto}
+@media(max-width:1100px){.toplu-duzen{grid-template-columns:minmax(0,1fr)}}
+@media print{.serit-menu{display:none!important}}
+.veri-izgara.evrak-tablo input.kisa-metin{width:88px}
