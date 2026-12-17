@@ -139,7 +139,7 @@ input[type=file]{padding:8px}
 .alanlar,.kitaplik{display:grid;gap:10px;position:sticky;top:16px}
 .alanlar h3,.kitaplik h3{font-size:13px;font-weight:500;color:var(--soluk);margin:6px 0 0}
 .cipler{display:flex;flex-wrap:wrap;gap:6px}
-.cip{display:inline-flex;align-items:center;gap:4px;min-height:34px;padding:4px 12px;border-radius:99px;font-size:14px;border:1.5px solid var(--cizgi);background:var(--panel);color:var(--ink);cursor:grab;font-weight:500}
+.cip{flex:none;white-space:nowrap;display:inline-flex;align-items:center;gap:4px;min-height:34px;padding:4px 12px;border-radius:99px;font-size:14px;border:1.5px solid var(--cizgi);background:var(--panel);color:var(--ink);cursor:grab;font-weight:500}
 .cip.olcu{border-color:var(--vurgu);color:var(--vurgu)}
 .cip.kullanildi{opacity:.45}
 .cip .sil,.kitap .sil{border:0;background:none;padding:0 2px;min-height:0;font-size:18px;line-height:1;color:inherit}
@@ -334,7 +334,7 @@ fieldset.grup legend svg{color:var(--vurgu)}
 @media(prefers-reduced-motion:reduce){.maskot{transition:none}.tan-govde,.yuruyor .tan-govde{animation:none!important}}
 /* Stok kartı ek sekmeleri */
 .kart-kapak{flex:none;width:52px;height:52px;border-radius:14px;object-fit:cover;box-shadow:var(--golge)}
-.cipler{display:flex;flex-wrap:wrap;gap:4px}
+
 .tek-kutu{width:22px;min-height:22px;accent-color:var(--vurgu)}
 .bilesen-stok{display:grid;align-content:end;padding-bottom:10px}.bilesen-stok small{color:var(--soluk);font-size:13px}
 .magaza-onizleme{display:flex;gap:14px;align-items:center;border:1.5px solid var(--cizgi);border-radius:12px;padding:12px}
@@ -352,7 +352,7 @@ fieldset.grup legend svg{color:var(--vurgu)}
 .dok-onizleme img{width:100%;height:100%;object-fit:cover}
 .dok-tur{font-size:12px;font-weight:700;color:var(--vurgu)}
 .dok-bilgi{flex:1;min-width:0;display:grid}.dok-bilgi b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dok-bilgi small{color:var(--soluk);font-size:13px}
-.cipler{flex-wrap:nowrap}
+.duzen-tablo .cipler{flex-wrap:nowrap}
 .duzen-tablo input.genis-girdi{min-width:170px}
 .maskot-balon.tanitim{width:min(330px,86vw);max-width:none;padding:14px 16px;display:grid;gap:8px}
 .maskot-balon.tanitim p{margin:0}
