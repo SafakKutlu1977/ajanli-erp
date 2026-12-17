@@ -27,7 +27,7 @@ Mimari taslak: proje dokümanı "Ajanlı ERP mimari taslağı" (proje sonradan D
 
 - Sekmeli stok kartı: genel bilgiler (asgari/optimum stok, tedarik süresi, marka, kategori, hesap türü, satış/alış/iade KDV, ÖTV, GTİP, menşei, lot/SKT/seri takibi, bakiye kontrolü, iade), alt birimler ve çarpanlar, ek barkodlar (EAN kontrol hanesi denetimi, mağaza içi barkod üretme), fiyat listeleri (tarih aralıklı, merkezden ağa tavsiye fiyat), depo bazında asgari/azami/raf, tedarikçiler, alternatif ürünler, restoran/POS ve terazi ayarları, özel alanlar, ürünün stok hareketleri. F2 kaydeder, Esc kapatır, Alt+1…9 sekme değiştirir. Merkezin ortak ürününde franchise yalnızca kendi fiyat, depo, tedarikçi ve alternatiflerini düzenler.
   Ek sekmeler: boyutlu malzeme (renk/beden gibi en fazla 3 boyut, otomatik varyant üretimi, varyant barkodu ve fiyat farkı), karma koli / reçete (bileşenler, döngü engeli, mevcut stokla kaç adet hazırlanabileceği), e-ticaret (başlık, URL, kategori, kargo ölçüleri ve desi, mağaza önizlemesi) ve dökümanlar (resim, PDF, Excel, Word; 5 MB; dosya imzası denetlenir, kapak fotoğrafı, merkezden ağa paylaşım).
-- Tan Hoca: ekranda dolaşan asistan karakteri. Sayfaya göre ipucu verir, hata olunca gözlerini büyütür, kayıt başarılı olunca gülümser; sürüklenebilir, dolaşma ve balonlar kapatılabilir, tamamen kaldırılabilir (ayar tarayıcıda saklanır).
+- WM: ekranda dolaşan asistan karakteri. Sayfaya göre ipucu verir, hata olunca gözlerini büyütür, kayıt başarılı olunca gülümser; sürüklenebilir, dolaşma ve balonlar kapatılabilir, tamamen kaldırılabilir (ayar tarayıcıda saklanır).
 
 Faz 1'de kalanlar: raf/lokasyon bazında stok (şu an raf bilgisi kartta tutuluyor).
 

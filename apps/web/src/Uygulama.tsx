@@ -137,7 +137,7 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
           <div className="alt">
             {maskot.gizli && (
               <button className="maskot-goster" onClick={() => maskotAyarla({ gizli: false })}>
-                <span className="mini-tan"><TanHoca ifade="mutlu" kirp={false} bak={{ x: 0, y: 0 }} /></span>Tan Hoca'yı göster
+                <span className="mini-tan"><TanHoca ifade="mutlu" kirp={false} bak={{ x: 0, y: 0 }} /></span>WM'yi göster
               </button>
             )}
             <span>{ben!.adSoyad}</span>

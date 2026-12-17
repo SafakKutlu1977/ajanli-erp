@@ -3,7 +3,7 @@ import { olayDinle } from './olaylar';
 import { EKRANLAR } from './ekranBilgileri';
 
 /**
- * Tan Hoca: ekranda dolaşan, ipucu veren asistan karakteri.
+ * WM: ekranda dolaşan, ipucu veren asistan karakteri.
  * Yüz ifadeleri: normal (gülümser, göz kırpar), şaşkın (hata olunca gözleri büyür),
  * mutlu (kayıt başarılı olunca). Ayarlar tarayıcıda saklanır.
  */
@@ -339,7 +339,7 @@ export function Maskot({ sayfa, ekran, asistanaGit }: { sayfa: string; ekran: st
     if (ilk.current) {
       ilk.current = false;
       if (maskotAyari().tanitim && EKRANLAR[ekran] && !gorulenler().includes(ekran)) return;
-      const t = setTimeout(() => soyle('Merhaba, ben Tan Hoca! Takıldığınız yerde ipucu veririm. Üzerime tıklayarak ayarlarımı açabilirsiniz.', 8000), 900);
+      const t = setTimeout(() => soyle('Merhaba, ben WM! Takıldığınız yerde ipucu veririm. Üzerime tıklayarak ayarlarımı açabilirsiniz.', 8000), 900);
       return () => clearTimeout(t);
     }
     if (Math.random() < 0.35 && IPUCLARI[sayfa] && (gorulenler().includes(ekran) || !maskotAyari().tanitim)) {
@@ -450,8 +450,8 @@ export function Maskot({ sayfa, ekran, asistanaGit }: { sayfa: string; ekran: st
         </div>
       )}
       {menu && (
-        <div className="maskot-menu" role="menu" aria-label="Tan Hoca">
-          <b>Tan Hoca</b>
+        <div className="maskot-menu" role="menu" aria-label="WM">
+          <b>WM</b>
           <button role="menuitem" onClick={() => { setMenu(false); yuzYap('dusunuyor', 1200); soyle(rastgele([...(IPUCLARI[sayfa] ?? []), ...GENEL]), 7000, true); }}>💡 Bir ipucu ver</button>
           {EKRANLAR[ekran] && <button role="menuitem" onClick={() => { setMenu(false); setBalon(undefined); setTur({ ekran, adim: 0 }); }}>📖 Bu ekranı anlat</button>}
           <button role="menuitem" onClick={() => { setMenu(false); asistanaGit(); }}>✨ Asistana soru sor</button>
@@ -459,10 +459,10 @@ export function Maskot({ sayfa, ekran, asistanaGit }: { sayfa: string; ekran: st
           <label className="kutu"><input type="checkbox" checked={!ayar.sessiz} onChange={(e) => ayarla({ sessiz: !e.target.checked })} /> İpucu balonları</label>
           <label className="kutu"><input type="checkbox" checked={ayar.tanitim} onChange={(e) => ayarla({ tanitim: e.target.checked })} /> Yeni ekranları tanıtsın</label>
           <button role="menuitem" className="tehlike" onClick={() => { setMenu(false); ayarla({ gizli: true }); }}>Asistanı kaldır</button>
-          <small>Geri getirmek için sol menüdeki "Tan Hoca'yı göster"e tıklayın.</small>
+          <small>Geri getirmek için sol menüdeki "WM'yi göster"e tıklayın.</small>
         </div>
       )}
-      <button className="maskot-karakter" aria-label="Tan Hoca, asistan menüsü" aria-expanded={menu}
+      <button className="maskot-karakter" aria-label="WM, asistan menüsü" aria-expanded={menu}
         onPointerDown={bas} onPointerMove={tasi} onPointerUp={birak} onPointerCancel={() => { basla.current = null; setSurukle(false); }}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setMenu((m) => !m); } }}>
         <TanHoca ifade={ifade} kirp={kirp} sahne isaret={isaret} bak={isaret ? { x: -1, y: 0.35 } : bak} />
