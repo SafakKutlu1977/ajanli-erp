@@ -17,15 +17,14 @@ import { FaturaDetaySayfasi, Faturalar } from './sayfalar/Faturalar';
 import { Ikon, Logo, type IkonAdi } from './bilesenler/Ikon';
 import { Maskot, TanHoca, useMaskotAyari } from './bilesenler/Maskot';
 
-const MENU: { rota: string; ad: string; izin: string; ikon: IkonAdi }[] = [
+const MENU: { rota: string; ad: string; izin: string; ikon: IkonAdi; hedef?: string }[] = [
   { rota: 'panel', ad: 'Özet', izin: '', ikon: 'ozet' },
   { rota: 'asistan', ad: 'Asistan', izin: 'cari.oku|stok.oku', ikon: 'asistan' },
   { rota: 'cariler', ad: 'Cariler', izin: 'cari.oku', ikon: 'cariler' },
   { rota: 'siparisler', ad: 'Siparişler', izin: 'siparis.oku', ikon: 'siparisler' },
   { rota: 'faturalar', ad: 'Faturalar', izin: 'fatura.oku', ikon: 'fatura' },
-  { rota: 'urunler', ad: 'Ürünler', izin: 'stok.oku', ikon: 'urunler' },
   { rota: 'depolar', ad: 'Depolar', izin: 'stok.oku', ikon: 'depolar' },
-  { rota: 'stok', ad: 'Stok', izin: 'stok.oku', ikon: 'stok' },
+  { rota: 'stok', ad: 'Stok', izin: 'stok.oku', ikon: 'stok', hedef: 'stokkartlari' },
   { rota: 'raporlar', ad: 'Raporlar', izin: 'cari.oku|stok.oku', ikon: 'raporlar' },
   { rota: 'aktarim', ad: 'Veri aktarımı', izin: 'cari.yaz|stok.yaz', ikon: 'aktarim' },
 ];
@@ -69,7 +68,7 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
   if (!oturum) return <Giris api={api} demo={demo} girildi={() => { setHata(undefined); setOturum(true); }} />;
   if (!baglam) return <main><Durum hata={hata} yukleniyor /></main>;
 
-  const anaRota = rota.startsWith('urun-') ? 'urunler' : rota.startsWith('fatura-') ? 'faturalar' : rota.startsWith('siparis-') ? 'siparisler' : rota.startsWith('cari-') ? 'cariler' : rota.startsWith('stok') ? 'stok' : rota;
+  const anaRota = rota.startsWith('urun') ? 'stok' : rota.startsWith('fatura-') ? 'faturalar' : rota.startsWith('siparis-') ? 'siparisler' : rota.startsWith('cari-') ? 'cariler' : rota.startsWith('stok') ? 'stok' : rota;
   let sayfa;
   if (rota.startsWith('urun-')) sayfa = <UrunKartiSayfasi key={rota} id={rota.slice(5)} />;
   else if (rota.startsWith('fatura-')) sayfa = <FaturaDetaySayfasi key={rota} id={rota.slice(7)} />;
@@ -79,7 +78,7 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
   else if (rota === 'cariler') sayfa = <Cariler />;
   else if (rota === 'siparisler') sayfa = <Siparisler />;
   else if (rota === 'faturalar') sayfa = <Faturalar />;
-  else if (rota === 'urunler') sayfa = <Urunler />;
+  else if (rota === 'stokkartlari' || rota === 'urunler') sayfa = <Urunler />;
   else if (rota === 'depolar') sayfa = <Depolar />;
   else if (rota === 'stok') sayfa = <Stok key="stok" />;
   else if (rota === 'aktarim') sayfa = <Aktarim />;
@@ -102,7 +101,7 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
           )}
           <nav>
             {MENU.filter((m) => !m.izin || m.izin.split('|').some(baglam.izin)).map((m) => (
-              <a key={m.rota} href={`#${m.rota}`} className={anaRota === m.rota ? 'aktif' : ''}><Ikon ad={m.ikon} />{m.ad}</a>
+              <a key={m.rota} href={`#${m.hedef ?? m.rota}`} className={anaRota === m.rota ? 'aktif' : ''}><Ikon ad={m.ikon} />{m.ad}</a>
             ))}
           </nav>
           <div className="alt">

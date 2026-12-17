@@ -3,6 +3,7 @@ import { Ikon } from '../bilesenler/Ikon';
 import { useBaglam } from '../baglam';
 import { Baslik, Durum, miktar, useVeri } from '../bilesenler/ortak';
 import { HESAP_TURLERI } from '../api/urunKarti';
+import { StokSekmeleri } from '../bilesenler/StokSekmeleri';
 
 export { BIRIMLER } from '../api/urunKarti';
 
@@ -19,11 +20,12 @@ export function Urunler() {
 
   return (
     <>
-      <Baslik ikon="urunler" baslik="Ürünler" aciklama={merkezFirma
-        ? 'Ortak ürünler tüm franchise ağıyla paylaşılır. Kartı açmak için satıra tıklayın.'
-        : 'Merkezin ortak ürünlerinde kendi fiyat, depo ve tedarikçinizi tanımlayabilir, size özel ürün açabilirsiniz.'}>
+      <Baslik ikon="stok" baslik="Stok" aciklama={merkezFirma
+        ? 'Stok kartları, anlık stok ve hareketler. Ortak kartlar tüm franchise ağıyla paylaşılır; kartı açmak için satıra tıklayın.'
+        : 'Merkezin ortak stok kartlarında kendi fiyat, depo ve tedarikçinizi tanımlayabilir, size özel kart açabilirsiniz.'}>
         {izin('stok.yaz') && <button className="ana" onClick={() => git('urun-yeni')}><Ikon ad="arti" />Yeni stok kartı</button>}
       </Baslik>
+      <StokSekmeleri aktif="kartlar" />
       <div className="filtre">
         <label>Ara<input id="urun-ara" placeholder="Ad, kod, marka veya barkod" value={ara} onChange={(e) => setAra(e.target.value)} /></label>
         {kategoriler.length > 0 && (

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { olayDinle } from './olaylar';
 
 /**
@@ -31,11 +31,11 @@ export function useMaskotAyari(): [MaskotAyari, (a: Partial<MaskotAyari>) => voi
 
 const IPUCLARI: Record<string, string[]> = {
   panel: ['Günaydın! Kritik stokları Özet ekranında kırmızıyla gösteriyorum.', 'Asistan ekranına "bu hafta en çok ne sattık?" diye sorabilirsiniz.'],
+  stok: ['Stok kartını açmak için satırına tıklayın.', 'Stok kartında F2 kaydeder, Alt + 1…9 sekmeler arasında gezdirir.', 'Transfer, iki depodaki stoğu aynı anda günceller.', 'Fire kaydı stoktan düşer ve raporda ayrıca görünür.'],
   urunler: ['Bir ürünün kartını açmak için satırına tıklayın.', 'Stok kartında F2 kaydeder, Alt + 1…9 sekmeler arasında gezdirir.', 'Barkod üret düğmesi mağaza içi geçerli bir EAN-13 üretir.'],
   cariler: ['Cari kartta e-Fatura mükellefi işaretliyse faturayı e-Fatura olarak keserim, değilse e-Arşiv.'],
   siparisler: ['Sipariş onaylanınca sevk ya da mal kabul yapılabilir; kısmi teslim de olur.', 'Teslim edilen miktarlar "Faturala" ile tek tıkta faturaya dönüşür.'],
   faturalar: ['Fatura ayarlarından EDM ya da İzibiz bilgilerinizi girebilirsiniz.', 'Gönderilmiş faturanın durumunu "Durumu sorgula" ile yenileyin.'],
-  stok: ['Transfer, iki depodaki stoğu aynı anda günceller.', 'Fire kaydı stoktan düşer ve raporda ayrıca görünür.'],
   depolar: ['Depo bazında asgari stok ve rafı ürün kartının Depolar sekmesinden girersiniz.'],
   raporlar: ['Alanları sürükleyip satır, sütun ve değer kutularına bırakın; rapor anında oluşur.', 'Beğendiğiniz raporu kaydedip ağ genelinde paylaşabilirsiniz.'],
   aktarim: ['Logo ya da Mikro\'dan aldığınız Excel dosyasını sürükleyin, sütunları ben eşleştiririm.'],
@@ -62,30 +62,45 @@ export function TanHoca({ ifade, kirp, bak }: { ifade: Ifade; kirp: boolean; bak
     </g>
   );
   const kas = saskin ? -7 : ifade === 'dusunuyor' ? -3 : 0;
+  const kimlik = `tan${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   return (
     <svg viewBox="0 0 120 150" className={`tan tan-${ifade}`} aria-hidden="true">
       {/* gölge */}
       <ellipse cx="60" cy="146" rx="34" ry="4" fill="rgb(29 23 41 / .18)" className="tan-golge" />
+      <defs>
+        <pattern id={`${kimlik}-ekose`} width="10" height="10" patternUnits="userSpaceOnUse">
+          <rect width="10" height="10" fill="#2f5f9e" />
+          <rect width="10" height="4" fill="rgb(255 255 255 / .22)" />
+          <rect width="4" height="10" fill="rgb(255 255 255 / .22)" />
+          <rect x="7" width="1.2" height="10" fill="rgb(232 85 42 / .75)" />
+          <rect y="7" width="10" height="1.2" fill="rgb(232 85 42 / .75)" />
+        </pattern>
+        <pattern id={`${kimlik}-sakal`} width="2.6" height="2.6" patternUnits="userSpaceOnUse">
+          <circle cx="1.3" cy="1.3" r=".4" fill="#6f6a70" />
+        </pattern>
+      </defs>
       <g className="tan-govde">
-        {/* önlük */}
-        <path d="M20 150c0-24 14-36 40-36s40 12 40 36z" fill="#f7f7fb" stroke="#d9d6e3" strokeWidth="1.5" />
-        <path d="M46 116l14 22 14-22" fill="#e3e8f4" />
-        <path d="M60 120l-5 6 5 20 5-20z" fill="#e8552a" />
-        <path d="M46 116l-8 6 10 26M74 116l8 6-10 26" fill="none" stroke="#d9d6e3" strokeWidth="1.5" />
-        <rect x="76" y="128" width="12" height="3" rx="1.5" fill="#3b82d6" />
+        {/* kareli gömlek */}
+        <path d="M20 150c0-24 14-36 40-36s40 12 40 36z" fill={`url(#${kimlik}-ekose)`} stroke="#264d80" strokeWidth="1.5" />
+        <path d="M50 114l10 16 10-16z" fill="#e9b893" />
+        <path d="M60 130v20" stroke="#264d80" strokeWidth="1.4" />
+        <circle cx="62.5" cy="136" r="1.1" fill="#f4f1ea" /><circle cx="62.5" cy="144" r="1.1" fill="#f4f1ea" />
+        <path d="M49 112l11 18-14-6-4-10zM71 112l-11 18 14-6 4-10z" fill={`url(#${kimlik}-ekose)`} stroke="#264d80" strokeWidth="1.3" strokeLinejoin="round" />
+        <rect x="72" y="131" width="13" height="10" rx="1.5" fill="none" stroke="#264d80" strokeWidth="1.2" />
+        <rect x="75" y="127" width="2.2" height="8" rx="1" fill="#ffb648" />
         {/* boyun ve kulaklar */}
         <rect x="52" y="100" width="16" height="16" rx="6" fill="#e9b893" />
         <ellipse cx="28" cy="66" rx="6" ry="8" fill="#eebf9c" />
         <ellipse cx="92" cy="66" rx="6" ry="8" fill="#eebf9c" />
         {/* kafa */}
         <ellipse cx="60" cy="66" rx="31" ry="36" fill="#f6cfae" />
-        {/* kır saçlar: yanlarda kabarık, tepede seyrek */}
-        <g fill="#d5d8de" stroke="#b7bcc5" strokeWidth="1">
-          <circle cx="27" cy="50" r="9" /><circle cx="22" cy="60" r="8" /><circle cx="25" cy="41" r="7" />
-          <circle cx="93" cy="50" r="9" /><circle cx="98" cy="60" r="8" /><circle cx="95" cy="41" r="7" />
-          <circle cx="36" cy="33" r="8" /><circle cx="84" cy="33" r="8" /><circle cx="47" cy="27" r="7" /><circle cx="73" cy="27" r="7" />
-          <path d="M55 30c2-8 8-10 12-6-4 0-6 2-7 6zM50 31c-1-6 2-9 5-9-2 2-3 5-2 9z" />
-        </g>
+        {/* kirli sakal: çene, yanaklar ve üst dudak */}
+        <path d="M31 72c1 18 12 31 29 31s28-13 29-31c-4 9-9 14-14 15-4-5-9-6-15-6s-11 1-15 6c-5-1-10-6-14-15z" fill={`url(#${kimlik}-sakal)`} opacity=".55" />
+        <path d="M31 72c1 18 12 31 29 31s28-13 29-31c-4 9-9 14-14 15-4-5-9-6-15-6s-11 1-15 6c-5-1-10-6-14-15z" fill="#8d8790" opacity=".12" />
+        {/* düz kır saç: yandan ayrılmış, alına düşen perçem */}
+        <path d="M29 66c-3-26 9-42 31-42s35 16 31 42l-3.5 1c0-11-3-19-8-25-9 7-25 10-41 6-3 6-5 11-5 18z" fill="#cfd3d9" stroke="#aeb4bd" strokeWidth="1.2" strokeLinejoin="round" />
+        <path d="M38 33c10-6 30-8 44 2M44 29c8 3 16 9 22 17M33 42c1 7 2 14 1.5 22M87 44c2 7 2 13 1.5 21" fill="none" stroke="#b3b9c1" strokeWidth="1.1" strokeLinecap="round" />
+        <path d="M45 26c-3 4-4 9-3 14" fill="none" stroke="#eef0f3" strokeWidth="1.4" strokeLinecap="round" />
         {/* kaşlar */}
         <g fill="#aab0ba" className="tan-kas" style={{ transform: `translateY(${kas}px)` }}>
           <path d="M37 50c4-4 10-5 15-3l-1 3c-4-1-9 0-12 2z" />
@@ -100,9 +115,9 @@ export function TanHoca({ ifade, kirp, bak }: { ifade: Ifade; kirp: boolean; bak
         {/* yanaklar */}
         <ellipse cx="38" cy="82" rx="6" ry="3.5" fill="#f2a38c" opacity={ifade === 'mutlu' ? 0.75 : 0.45} />
         <ellipse cx="82" cy="82" rx="6" ry="3.5" fill="#f2a38c" opacity={ifade === 'mutlu' ? 0.75 : 0.45} />
-        {/* burun ve bıyık */}
+        {/* burun ve üst dudak */}
         <path d="M60 68c-2 6-3 10 0 12" fill="none" stroke="#d99a77" strokeWidth="2" strokeLinecap="round" />
-        <path d="M44 86c5-5 12-5 16-2 4-3 11-3 16 2-6 1-11 1-16-1-5 2-10 2-16 1z" fill="#c4c8cf" />
+        <path d="M46 86c5-4 10-4 14-2 4-2 9-2 14 2-5 2-9 2-14 1-5 1-9 1-14-1z" fill={`url(#${kimlik}-sakal)`} />
         {/* ağız */}
         {saskin
           ? <ellipse cx="60" cy="94" rx="5" ry="6" fill="#7a2f2a" />

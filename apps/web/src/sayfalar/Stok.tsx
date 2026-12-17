@@ -2,6 +2,7 @@ import { Ikon } from '../bilesenler/Ikon';
 import { useState } from 'react';
 import type { StokHareketGirdisi, StokHareketTuru } from '../api/tipler';
 import { useBaglam } from '../baglam';
+import { StokSekmeleri } from '../bilesenler/StokSekmeleri';
 import { Baslik, Durum, Pencere, bugun, miktar, tarih, useForm, useVeri } from '../bilesenler/ortak';
 
 export const HAREKET_ADLARI: Record<StokHareketTuru, string> = {
@@ -29,12 +30,13 @@ export function Stok({ depoId: ilkDepo }: { depoId?: string }) {
 
   return (
     <>
-      <Baslik ikon="stok" baslik="Stok" aciklama="Depo bazında anlık miktarlar ve hareket geçmişi.">
+      <Baslik ikon="stok" baslik="Stok" aciklama="Stok kartları, depo bazında anlık miktarlar ve hareket geçmişi.">
         {izin('stok.yaz') && <>
           <button className="ana" onClick={() => ac('hareket')}><Ikon ad="hareket" />Stok hareketi</button>
           <button onClick={() => ac('transfer')}><Ikon ad="transfer" />Depolar arası transfer</button>
         </>}
       </Baslik>
+      <StokSekmeleri aktif="durum" />
       <div className="filtre">
         <label>Depo<select id="stok-depo" value={depoId} onChange={(e) => setDepoId(e.target.value)}>
           <option value="">Tüm depolar</option>{veri?.depolar.map((d) => <option key={d.id} value={d.id}>{d.ad}</option>)}

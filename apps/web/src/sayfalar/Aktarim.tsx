@@ -101,7 +101,7 @@ export function Aktarim() {
         <h2>1. Ne aktarılacak?</h2>
         <div className="secenekler">
           {izin('cari.yaz') && <label className="kutu"><input type="radio" name="tur" id="tur-cari" checked={tur === 'cari'} onChange={() => { setTur('cari'); setDosya(undefined); setSonuc(undefined); }} /> Cariler ve açılış bakiyeleri</label>}
-          {izin('stok.yaz') && <label className="kutu"><input type="radio" name="tur" id="tur-urun" checked={tur === 'urun'} onChange={() => { setTur('urun'); setDosya(undefined); setSonuc(undefined); }} /> Ürünler ve açılış stoğu</label>}
+          {izin('stok.yaz') && <label className="kutu"><input type="radio" name="tur" id="tur-urun" checked={tur === 'urun'} onChange={() => { setTur('urun'); setDosya(undefined); setSonuc(undefined); }} /> Stok kartları ve açılış stoğu</label>}
         </div>
         <div className="filtre">
           <label>Dosya (.xlsx veya .csv)
@@ -163,7 +163,7 @@ export function Aktarim() {
           <div className="dugmeler">
             {!sonuc.kaydedildi && <button className="ana" disabled={mesgul || sonuc.eklenecek === 0} onClick={() => calistir(true)}>
               {mesgul ? 'Aktarılıyor…' : `${sonuc.eklenecek} kaydı aktar`}</button>}
-            {sonuc.kaydedildi && <button className="ana" onClick={() => git(tur === 'cari' ? 'cariler' : 'urunler')}>{tur === 'cari' ? 'Carilere' : 'Ürünlere'} git</button>}
+            {sonuc.kaydedildi && <button className="ana" onClick={() => git(tur === 'cari' ? 'cariler' : 'stokkartlari')}>{tur === 'cari' ? 'Carilere' : 'Stok kartlarına'} git</button>}
             {sonuc.kaydedildi && <button onClick={() => { setDosya(undefined); setSonuc(undefined); }}>Yeni aktarım</button>}
           </div>
         </section>

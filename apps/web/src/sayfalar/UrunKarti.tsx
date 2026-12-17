@@ -106,7 +106,7 @@ export function UrunKartiSayfasi({ id }: { id: string }) {
   }
   const vazgec = () => {
     if (degisti && !confirm('Kaydedilmemiş değişiklikler silinecek. Çıkılsın mı?')) return;
-    git('urunler');
+    git('stokkartlari');
   };
   const kopyala = () => {
     if (degisti && !confirm('Kaydedilmemiş değişiklikler kopyaya taşınır ama bu kart kaydedilmez. Devam edilsin mi?')) return;
@@ -159,7 +159,7 @@ export function UrunKartiSayfasi({ id }: { id: string }) {
     { ad: 'hareketler', baslik: 'Stok hareketleri', ikon: 'hareket' },
   ];
 
-  if (yukHata) return <><button className="sade geri" onClick={() => git('urunler')}>← Ürünler</button><Durum hata={yukHata} yukleniyor={false} /></>;
+  if (yukHata) return <><button className="sade geri" onClick={() => git('stokkartlari')}>← Stok kartları</button><Durum hata={yukHata} yukleniyor={false} /></>;
   if (!yeni && !kart) return <Durum yukleniyor />;
 
   const toplamStok = kart?.depolar.reduce((t, d) => t + d.miktar, 0) ?? 0;
@@ -167,7 +167,7 @@ export function UrunKartiSayfasi({ id }: { id: string }) {
 
   return (
     <>
-      <button className="sade geri" onClick={vazgec}>← Ürünler</button>
+      <button className="sade geri" onClick={vazgec}>← Stok kartları</button>
       <div className="kart-duzen">
         <aside className="islemler" aria-label="İşlemler">
           <div className="islem-baslik">İşlemler</div>
