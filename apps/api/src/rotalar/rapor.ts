@@ -8,7 +8,7 @@ import { izinVarMi, type Yetki } from '../yetki.js';
 import type { TxSql } from '@erp/db';
 
 export const tanimSemasi: z.ZodType<RaporTanimi> = z.object({
-  veriSeti: z.enum(['stok_hareketleri', 'anlik_stok', 'cari_hareketleri', 'siparisler']),
+  veriSeti: z.enum(['stok_hareketleri', 'anlik_stok', 'cari_hareketleri', 'siparisler', 'faturalar']),
   satirlar: z.array(z.string()).max(4),
   sutunlar: z.array(z.string()).max(2),
   degerler: z.array(z.string()).min(1).max(6),
@@ -20,7 +20,7 @@ export const tanimSemasi: z.ZodType<RaporTanimi> = z.object({
 });
 
 const GORUNUMLER: Record<string, string> = {
-  stok_hareketleri: 'erp.rv_stok_hareketleri', anlik_stok: 'erp.rv_anlik_stok', cari_hareketleri: 'erp.rv_cari_hareketleri', siparisler: 'erp.rv_siparisler',
+  stok_hareketleri: 'erp.rv_stok_hareketleri', anlik_stok: 'erp.rv_anlik_stok', cari_hareketleri: 'erp.rv_cari_hareketleri', siparisler: 'erp.rv_siparisler', faturalar: 'erp.rv_faturalar',
 };
 /** camelCase alan adı → görünümdeki sütun. Yalnızca tanımlı alanlar buraya ulaşır. */
 const sutun = (ad: string) => `"${ad.replace(/[A-Z]/g, (h) => `_${h.toLowerCase()}`)}"`;

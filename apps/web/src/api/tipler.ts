@@ -17,6 +17,7 @@ export interface Cari {
   vergiNo: string | null; vergiDairesi: string | null; telefon: string | null;
   eposta: string | null; adres: string | null; riskLimiti: number | null;
   aktif: boolean; bakiye: number;
+  il?: string | null; ilce?: string | null; efaturaMukellefi?: boolean; efaturaEtiket?: string | null;
 }
 export interface CariHareket {
   id: string; tarih: string; belgeTuru: BelgeTuru; belgeNo: string | null;
@@ -45,6 +46,7 @@ export interface StokHareket {
 export interface CariGirdisi {
   kod: string; tur: CariTuru; unvan: string; vergiNo?: string; vergiDairesi?: string;
   telefon?: string; eposta?: string; adres?: string; riskLimiti?: number;
+  il?: string; ilce?: string; efaturaMukellefi?: boolean; efaturaEtiket?: string;
 }
 export interface CariHareketGirdisi { tarih?: string; belgeTuru: BelgeTuru; belgeNo?: string; aciklama?: string; borc: number; alacak: number }
 export interface UrunGirdisi {
@@ -66,6 +68,7 @@ import type { SiparisDurumu, SiparisTuru } from '@erp/ortak';
 export interface SiparisSatir {
   id: string; sira: number; urunId: string; urunKodu: string; urunAdi: string; birim: Birim;
   miktar: number; birimFiyat: number; iskontoOrani: number; kdvOrani: number; tutar: number; teslimMiktar: number;
+  faturaMiktar?: number;
 }
 export interface Siparis {
   id: string; tur: SiparisTuru; no: string; tarih: string; teslimTarihi: string | null; durum: SiparisDurumu; aciklama: string | null;
@@ -78,6 +81,25 @@ export interface SiparisGirdisi {
   satirlar: { urunId: string; miktar: number; birimFiyat: number; iskontoOrani: number; kdvOrani?: number }[];
 }
 export interface TeslimGirdisi { satirlar: { satirId: string; miktar: number }[]; belgeNo?: string }
+export type FaturaDurumu = 'kesildi' | 'gonderiliyor' | 'gonderildi' | 'kabul' | 'red' | 'hata' | 'iptal';
+export type FaturaSenaryo = 'TEMELFATURA' | 'TICARIFATURA' | 'EARSIVFATURA' | 'KAGIT';
+export interface Fatura {
+  id: string; yon: 'satis' | 'alis'; senaryo: FaturaSenaryo; tip: 'SATIS' | 'IADE'; no: string; ettn: string; tarih: string; saat: string;
+  cariId: string; cariUnvan: string; cariVergiNo: string | null; siparisId: string | null; siparisNo: string | null; paraBirimi: string;
+  araToplam: number; kdvToplam: number; genelToplam: number; aciklama: string | null; durum: FaturaDurumu;
+  entegrator: string | null; entegratorMesaj: string | null; gonderimZamani: string | null;
+}
+export interface FaturaSatir { id: string; sira: number; urunId: string; urunKodu: string; urunAdi: string; birim: string; miktar: number; birimFiyat: number; iskontoOrani: number; kdvOrani: number; tutar: number }
+export type FaturaDetay = Fatura & { satirlar: FaturaSatir[] };
+export interface FaturaAyarlari {
+  firma: { unvan: string; vergiNo: string; vergiDairesi: string | null; adres: string | null; il: string | null; ilce: string | null; faturaOnEki: string | null };
+  entegrator: { saglayici: 'test' | 'edm' | 'izibiz'; kullanici: string | null; testOrtami: boolean; gondericiEtiket: string | null; parolaKayitli: boolean } | null;
+  sifrelemeHazir: boolean;
+}
+export interface FaturaAyarGirdisi {
+  vergiDairesi: string; adres: string; il: string; ilce: string; faturaOnEki: string;
+  entegrator: { saglayici: 'test' | 'edm' | 'izibiz'; kullanici?: string; parola?: string; testOrtami: boolean; gondericiEtiket?: string };
+}
 export type AjanAdi = 'orkestrator' | 'raporlama' | 'stok';
 export interface AjanAdimi { ajan: string; tur: 'arac' | 'alt_ajan' | 'yanit'; ad?: string; ozet: string; hata?: boolean }
 export interface StokUyarisi { firma: string; depo: string; urunKodu: string; urun: string; birim: string; miktar: number; kritikStok: number }
@@ -125,6 +147,14 @@ export interface Api {
   siparisOnayla(firmaId: string, id: string): Promise<SiparisDetay>;
   siparisIptal(firmaId: string, id: string): Promise<SiparisDetay>;
   siparisTeslim(firmaId: string, id: string, g: TeslimGirdisi): Promise<SiparisDetay>;
+  siparisFaturala(firmaId: string, id: string, g: { tarih?: string; aciklama?: string; belgeNo?: string }): Promise<FaturaDetay>;
+  faturalar(firmaId: string, f?: { yon?: 'satis' | 'alis' }): Promise<Fatura[]>;
+  fatura(firmaId: string, id: string): Promise<FaturaDetay>;
+  faturaXml(firmaId: string, id: string): Promise<string>;
+  faturaGonder(firmaId: string, id: string): Promise<FaturaDetay>;
+  faturaDurum(firmaId: string, id: string): Promise<FaturaDetay>;
+  faturaAyarlari(firmaId: string): Promise<FaturaAyarlari>;
+  faturaAyarKaydet(firmaId: string, g: FaturaAyarGirdisi): Promise<unknown>;
 }
 
 export class ApiHatasi extends Error {

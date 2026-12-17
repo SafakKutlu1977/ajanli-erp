@@ -54,7 +54,8 @@ async function detay(tx: TxSql, firmaId: string, id: string) {
   const satirlar = await tx`
     SELECT ss.id, ss.sira, ss.urun_id AS "urunId", u.kod AS "urunKodu", u.ad AS "urunAdi", u.birim,
            ss.miktar::float8 AS miktar, ss.birim_fiyat::float8 AS "birimFiyat", ss.iskonto_orani::float8 AS "iskontoOrani",
-           ss.kdv_orani AS "kdvOrani", ss.tutar::float8 AS tutar, ss.teslim_miktar::float8 AS "teslimMiktar"
+           ss.kdv_orani AS "kdvOrani", ss.tutar::float8 AS tutar, ss.teslim_miktar::float8 AS "teslimMiktar",
+           ss.fatura_miktar::float8 AS "faturaMiktar"
     FROM erp.siparis_satir ss JOIN erp.urun u ON u.id = ss.urun_id
     WHERE ss.siparis_id = ${id} ORDER BY ss.sira`;
   return { ...s, satirlar };

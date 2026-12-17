@@ -3,6 +3,7 @@ import { SIPARIS_DURUMLARI, satirTutari, siparisToplamlari, type SiparisDurumu }
 import { useBaglam } from '../baglam';
 import { Baslik, Durum, Pencere, bugun, miktar, tarih, tl, useVeri } from '../bilesenler/ortak';
 import { Ikon } from '../bilesenler/Ikon';
+import { FaturalaPenceresi } from './Faturalar';
 import type { Cari, Depo, SiparisDetay, SiparisTuru, Urun } from '../api/tipler';
 
 const TUR_ADI: Record<SiparisTuru, string> = { satis: 'Satış', satinalma: 'Satınalma' };
@@ -154,6 +155,7 @@ export function SiparisDetaySayfasi({ id }: { id: string }) {
   const { api, firmaId, izin, git } = useBaglam();
   const [yenile, setYenile] = useState(0);
   const [teslimAcik, setTeslimAcik] = useState(false);
+  const [faturaAcik, setFaturaAcik] = useState(false);
   const [islemHata, setIslemHata] = useState<string>();
   const { veri, hata } = useVeri(() => api.siparis(firmaId, id), [firmaId, id, yenile]);
   const [teslim, setTeslim] = useState<Record<string, string>>({});
@@ -180,6 +182,9 @@ export function SiparisDetaySayfasi({ id }: { id: string }) {
                 setTeslimAcik(true);
               }}><Ikon ad={satis ? 'satis' : 'satinalma'} />{satis ? 'Sevk et' : 'Mal kabul'}</button>
             )}
+            {izin('fatura.yaz') && veri.satirlar.some((s) => s.teslimMiktar > (s.faturaMiktar ?? 0)) && (
+              <button onClick={() => setFaturaAcik(true)}><Ikon ad="fatura" />Faturala</button>
+            )}
             {yazabilir && (veri.durum === 'taslak' || veri.durum === 'onaylandi') && (
               <button onClick={() => { if (confirm(`${veri.no} iptal edilsin mi?`)) islem(() => api.siparisIptal(firmaId, id)); }}><Ikon ad="kapat" />İptal et</button>
             )}
@@ -205,6 +210,7 @@ export function SiparisDetaySayfasi({ id }: { id: string }) {
             </div>
             {veri.aciklama && <p className="not">{veri.aciklama}</p>}
           </section>
+          <FaturalaPenceresi siparisId={id} tur={veri.tur} acik={faturaAcik} kapat={() => setFaturaAcik(false)} />
           <Pencere genis baslik={satis ? `${veri.no} sevkiyatı` : `${veri.no} mal kabulü`} kaydetYazi={satis ? 'Sevk et ve stoktan düş' : 'Kabul et ve stoğa ekle'}
             acik={teslimAcik} kapat={() => setTeslimAcik(false)}
             onKaydet={async () => {

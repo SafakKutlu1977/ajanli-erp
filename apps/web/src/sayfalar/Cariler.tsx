@@ -20,7 +20,7 @@ export function Cariler() {
   const [tur, setTur] = useState<'' | CariTuru>('');
   const [acik, setAcik] = useState(false);
   const { veri, hata, yenile } = useVeri(() => api.cariler(firmaId, ara.trim() || undefined), [firmaId, ara]);
-  const form = useForm({ kod: '', tur: 'musteri', unvan: '', vergiNo: '', vergiDairesi: '', telefon: '', eposta: '', riskLimiti: '' });
+  const form = useForm({ kod: '', tur: 'musteri', unvan: '', vergiNo: '', vergiDairesi: '', telefon: '', eposta: '', riskLimiti: '', adres: '', il: '', ilce: '', efaturaMukellefi: false, efaturaEtiket: '' });
   const liste = veri?.filter((c) => !tur || c.tur === tur || c.tur === 'her_ikisi');
 
   return (
@@ -52,6 +52,8 @@ export function Cariler() {
         await api.cariEkle(firmaId, {
           kod: f.kod, tur: f.tur as CariTuru, unvan: f.unvan, vergiNo: f.vergiNo || undefined, vergiDairesi: f.vergiDairesi || undefined,
           telefon: f.telefon || undefined, eposta: f.eposta || undefined, riskLimiti: f.riskLimiti ? Number(f.riskLimiti) : undefined,
+          adres: f.adres || undefined, il: f.il || undefined, ilce: f.ilce || undefined,
+          efaturaMukellefi: f.efaturaMukellefi, efaturaEtiket: f.efaturaMukellefi ? f.efaturaEtiket || undefined : undefined,
         });
         yenile();
       }}>
@@ -66,7 +68,12 @@ export function Cariler() {
           <label>Telefon<input type="tel" {...form.alan('telefon')} /></label>
           <label>E-posta<input type="email" {...form.alan('eposta')} /></label>
           <label>Risk limiti (TL)<input type="number" min="0" step="0.01" {...form.alan('riskLimiti')} /></label>
+          <label>İl<input {...form.alan('il')} /></label>
+          <label>İlçe<input {...form.alan('ilce')} /></label>
         </div>
+        <label>Adres<input {...form.alan('adres')} /></label>
+        <label className="kutu"><input {...form.kutu('efaturaMukellefi')} />e-Fatura mükellefi (değilse e-Arşiv fatura kesilir)</label>
+        {form.f.efaturaMukellefi && <label>Posta kutusu etiketi<input placeholder="urn:mail:defaultpk@firma.com.tr" pattern="urn:mail:.+@.+" {...form.alan('efaturaEtiket')} /></label>}
       </Pencere>
     </>
   );

@@ -61,4 +61,19 @@ describe('demo API', () => {
     await expect(api.siparisEkle('f-kadikoy', { tur: 'satinalma', cariId: 'c5', depoId: 'd-kdk', satirlar: [{ urunId: 'u1', miktar: 1, birimFiyat: 1, iskontoOrani: 0 }] }))
       .rejects.toMatchObject({ durum: 400 });
   });
+
+  it('teslim edilen sipariş faturalanır, e-Fatura XML üretilir ve cari borçlanır', async () => {
+    await api.giris('merkez@ornek.test', 'demo');
+    const once = (await api.cari('f-merkez', 'c3')).bakiye;
+    await api.siparisTeslim('f-merkez', 'sp2', { satirlar: [{ satirId: 'sp2-1', miktar: 100 }] });
+    const f = await api.siparisFaturala('f-merkez', 'sp2', {});
+    expect(f.senaryo).toBe('TICARIFATURA');
+    expect(f.genelToplam).toBe(2424);
+    expect(f.no).toMatch(/^ORB\d{4}00000000\d$/);
+    expect((await api.cari('f-merkez', 'c3')).bakiye).toBe(once + 2424);
+    expect(await api.faturaXml('f-merkez', f.id)).toContain('<cbc:PayableAmount currencyID="TRY">2424.00</cbc:PayableAmount>');
+    await expect(api.siparisFaturala('f-merkez', 'sp2', {})).rejects.toMatchObject({ durum: 409 });
+    expect((await api.faturaGonder('f-merkez', f.id)).durum).toBe('gonderildi');
+    expect((await api.faturaDurum('f-merkez', f.id)).durum).toBe('kabul');
+  });
 });

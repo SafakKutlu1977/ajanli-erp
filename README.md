@@ -32,9 +32,20 @@ Faz 1'de kalanlar: raf/lokasyon.
 - Satış ve satınalma siparişleri: taslak → onay → kısmi/tam teslim → tamamlandı, iptal
 - Satış sevkiyatı stoktan düşer (`sevk`), satınalma mal kabulü stoğa ekler (`kabul`, iskontolu maliyetle); eksi stok engeli geçerlidir
 - Firma ve tür başına sıralı belge numarası (SS-2026-00001, SA-2026-00001)
-- Rapor tasarımcısında "Siparişler" veri seti
+- Rapor tasarımcısında "Siparişler" ve "Faturalar" veri setleri, hazır "Aylık KDV özeti" raporu
+- Siparişten fatura: teslim edilmiş ama faturalanmamış miktarlardan satış/alış faturası, cari hesaba borç/alacak kaydı
+- e-Fatura / e-Arşiv: alıcı e-Fatura mükellefiyse TICARIFATURA, değilse e-Arşiv; GİB formatında fatura numarası (ön ek + yıl + 9 hane), UBL-TR 1.2 XML
+- Entegratör katmanı: EDM ve İzibiz bağdaştırıcıları, deneme amaçlı test entegratörü; gönderim ve durum sorgulama
 
-Faz 2'de kalanlar: e-Fatura ve e-İrsaliye (EDM, İzibiz), siparişten faturaya geçiş ve cari hareket, ajanlara onaylı yazma (ör. stok ajanının satınalma taslağı hazırlaması).
+Faz 2'de kalanlar: fatura iptal/iade, e-İrsaliye, entegratörden gelen faturaları alma, ajanlara onaylı yazma (ör. stok ajanının satınalma taslağı hazırlaması).
+
+## e-Fatura
+
+Fatura ayarları (Faturalar → Ayarlar) firma başına tutulur: fatura ön eki (3 karakter), entegratör (test, EDM, İzibiz), kullanıcı adı, parola, gönderici posta kutusu etiketi ve test ortamı seçimi.
+
+- Parolalar yalnızca AES-256-GCM ile şifreli saklanır, API yanıtlarına ve denetim kaydına yazılmaz. Bunun için sunucuda `ENTEGRATOR_ANAHTAR` tanımlı olmalıdır (`openssl rand -base64 32`).
+- Entegratör çağrısı veritabanı transaction'ı dışında yapılır; durum akışı: kesildi → gönderiliyor → gönderildi / kabul / red / hata.
+- **Doğrulanması gerekenler:** EDM ve İzibiz SOAP işlem adları ve adresleri resmi dokümana göre varsayıldı; canlıya almadan önce firmanın entegratör test hesabıyla denenmeli. Adresler `IZIBIZ_OTURUM_URL`, `IZIBIZ_FATURA_URL`, `EDM_URL` ile değiştirilebilir. Üretilen XML henüz GİB XSD/şematron ile doğrulanmadı.
 
 ## Ajanlar
 

@@ -16,10 +16,10 @@ export async function ornekVeriYukle(sql: Sql, parola: string): Promise<OrnekVer
   const ozet = await bcrypt.hash(parola, 10);
   return sql.begin(async (tx) => {
     const [ag] = await tx`INSERT INTO erp.ag (ad) VALUES ('Örnek Burger Zinciri') RETURNING id`;
-    const [merkez] = await tx`INSERT INTO erp.firma (ag_id, tur, unvan, vergi_no)
-      VALUES (${ag.id}, 'merkez', 'Örnek Burger Gıda A.Ş.', '1111111111') RETURNING id`;
-    const [fr1] = await tx`INSERT INTO erp.firma (ag_id, tur, unvan, vergi_no)
-      VALUES (${ag.id}, 'franchise', 'Kadıköy Burger Ltd. Şti.', '2222222222') RETURNING id`;
+    const [merkez] = await tx`INSERT INTO erp.firma (ag_id, tur, unvan, vergi_no, vergi_dairesi, adres, il, ilce, fatura_on_eki)
+      VALUES (${ag.id}, 'merkez', 'Örnek Burger Gıda A.Ş.', '1111111111', 'Kozyatağı', 'Örnek Cad. No:1', 'İstanbul', 'Ataşehir', 'ORB') RETURNING id`;
+    const [fr1] = await tx`INSERT INTO erp.firma (ag_id, tur, unvan, vergi_no, vergi_dairesi, adres, il, ilce, fatura_on_eki)
+      VALUES (${ag.id}, 'franchise', 'Kadıköy Burger Ltd. Şti.', '2222222222', 'Kadıköy', 'Moda Cad. No:10', 'İstanbul', 'Kadıköy', 'KDK') RETURNING id`;
     const [fr2] = await tx`INSERT INTO erp.firma (ag_id, tur, unvan, vergi_no)
       VALUES (${ag.id}, 'franchise', 'Çankaya Burger Ltd. Şti.', '3333333333') RETURNING id`;
     const [mdSube, kdkSube, ankSube] = await tx`INSERT INTO erp.sube (firma_id, kod, ad) VALUES
@@ -29,7 +29,7 @@ export async function ornekVeriYukle(sql: Sql, parola: string): Promise<OrnekVer
     const [yonetici] = await tx`INSERT INTO erp.rol (ag_id, kod, ad, izinler)
       VALUES (${ag.id}, 'yonetici', 'Yönetici', ${['*']}) RETURNING id`;
     const [franchiseSahibi] = await tx`INSERT INTO erp.rol (ag_id, kod, ad, izinler)
-      VALUES (${ag.id}, 'franchise_sahibi', 'Franchise sahibi', ${['sube.oku', 'sube.yaz', 'firma.oku', 'cari.oku', 'cari.yaz', 'stok.oku', 'stok.yaz', 'siparis.oku', 'siparis.yaz']}) RETURNING id`;
+      VALUES (${ag.id}, 'franchise_sahibi', 'Franchise sahibi', ${['sube.oku', 'sube.yaz', 'firma.oku', 'cari.oku', 'cari.yaz', 'stok.oku', 'stok.yaz', 'siparis.oku', 'siparis.yaz', 'fatura.oku', 'fatura.yaz']}) RETURNING id`;
     const [merkezKul] = await tx`INSERT INTO erp.kullanici (ag_id, eposta, ad_soyad, parola_ozeti)
       VALUES (${ag.id}, 'merkez@ornek.test', 'Merkez Yönetici', ${ozet}) RETURNING id`;
     const [frKul] = await tx`INSERT INTO erp.kullanici (ag_id, eposta, ad_soyad, parola_ozeti)
@@ -68,8 +68,9 @@ export async function ornekVeriYukle(sql: Sql, parola: string): Promise<OrnekVer
       VALUES (${merkez.id}, 'T-001', 'tedarikci', 'Anadolu Et Ürünleri A.Ş.', '4440001112', '0216 000 00 00') RETURNING id`;
     await tx`INSERT INTO erp.cari_hareket (firma_id, cari_id, belge_turu, belge_no, aciklama, alacak) VALUES
       (${merkez.id}, ${tedarikci.id}, 'fatura', 'AET2026000123', 'Köfte alımı', 44400.00)`;
-    const [kdkCari] = await tx`INSERT INTO erp.cari (firma_id, kod, tur, unvan, vergi_no, risk_limiti)
-      VALUES (${merkez.id}, 'F-001', 'musteri', 'Kadıköy Burger Ltd. Şti.', '2222222222', 250000) RETURNING id`;
+    const [kdkCari] = await tx`INSERT INTO erp.cari (firma_id, kod, tur, unvan, vergi_no, vergi_dairesi, risk_limiti, il, ilce, adres, efatura_mukellefi, efatura_etiket)
+      VALUES (${merkez.id}, 'F-001', 'musteri', 'Kadıköy Burger Ltd. Şti.', '2222222222', 'Kadıköy', 250000, 'İstanbul', 'Kadıköy',
+              'Moda Cad. No:10', true, 'urn:mail:defaultpk@kadikoyburger.example') RETURNING id`;
     await tx`INSERT INTO erp.cari_hareket (firma_id, cari_id, belge_turu, belge_no, aciklama, borc) VALUES
       (${merkez.id}, ${kdkCari.id}, 'fatura', 'MRK2026000045', 'Haftalık ikmal', 18250.00)`;
     await tx`INSERT INTO erp.cari (firma_id, kod, tur, unvan, telefon)

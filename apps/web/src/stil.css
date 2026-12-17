@@ -220,3 +220,15 @@ dialog.genis{width:min(860px,calc(100vw - 24px))}
   .ss-tutar{grid-column:1/3;text-align:left}
   .akis{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+/* Faturalar */
+.etiket.durum.v{background:var(--vurgu-acik);color:var(--vurgu)}
+.durum-bandi{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;background:var(--panel);border-radius:var(--r);padding:14px 18px;box-shadow:var(--golge);border-left:4px solid var(--cizgi)}
+.durum-bandi.yesil{border-left-color:var(--iyi)}.durum-bandi.mavi{border-left-color:#4a6bd6}.durum-bandi.v{border-left-color:var(--vurgu)}
+.durum-bandi .kod{margin-left:auto}
+.fatura-taraflar{display:flex;flex-wrap:wrap;gap:12px 40px;margin-bottom:14px}
+.fatura-taraflar div{display:grid}.fatura-taraflar small{color:var(--soluk);font-size:13px}
+.ara-baslik{margin:6px 0 0;font-size:15px}
+.secenek-kartlari{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:8px}
+.secenek-kartlari button{display:grid;justify-items:start;text-align:left;gap:2px;padding:12px 14px}
+.secenek-kartlari button small{color:var(--soluk);font-weight:400;font-size:13px}
+.secenek-kartlari button.secili{border-color:var(--vurgu);background:var(--vurgu-acik)}

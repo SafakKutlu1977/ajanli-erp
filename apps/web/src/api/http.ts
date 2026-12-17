@@ -20,6 +20,11 @@ export function httpApi(taban = ''): Api {
     }
     return veri as T;
   }
+  async function metin(yol: string): Promise<string> {
+    const r = await fetch(taban + yol, { headers: token ? { authorization: `Bearer ${token}` } : {} });
+    if (!r.ok) throw new ApiHatasi(r.status, 'hata', 'Dosya alınamadı.');
+    return r.text();
+  }
   const q = (o: Record<string, string | undefined>) => {
     const p = new URLSearchParams(Object.entries(o).filter((e): e is [string, string] => !!e[1]));
     return p.size ? `?${p}` : '';
@@ -59,5 +64,13 @@ export function httpApi(taban = ''): Api {
     siparisOnayla: (f, id) => istek('POST', `/firmalar/${f}/siparisler/${id}/onayla`),
     siparisIptal: (f, id) => istek('POST', `/firmalar/${f}/siparisler/${id}/iptal`),
     siparisTeslim: (f, id, g) => istek('POST', `/firmalar/${f}/siparisler/${id}/teslim`, g),
+    siparisFaturala: (f, id, g) => istek('POST', `/firmalar/${f}/siparisler/${id}/faturala`, g),
+    faturalar: (f, filtre) => istek('GET', `/firmalar/${f}/faturalar${filtre?.yon ? `?yon=${filtre.yon}` : ''}`),
+    fatura: (f, id) => istek('GET', `/firmalar/${f}/faturalar/${id}`),
+    faturaXml: (f, id) => metin(`/firmalar/${f}/faturalar/${id}/xml`),
+    faturaGonder: (f, id) => istek('POST', `/firmalar/${f}/faturalar/${id}/gonder`),
+    faturaDurum: (f, id) => istek('POST', `/firmalar/${f}/faturalar/${id}/durum`),
+    faturaAyarlari: (f) => istek('GET', `/firmalar/${f}/fatura-ayarlari`),
+    faturaAyarKaydet: (f, g) => istek('PUT', `/firmalar/${f}/fatura-ayarlari`, g),
   };
 }

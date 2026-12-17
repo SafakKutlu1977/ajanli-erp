@@ -12,6 +12,7 @@ import { aktarimRotalari } from './rotalar/aktarim.js';
 import { raporRotalari } from './rotalar/rapor.js';
 import { ajanRotalari } from './rotalar/ajan.js';
 import { siparisRotalari } from './rotalar/siparis.js';
+import { faturaRotalari, type EntegratorFabrikasi } from './rotalar/fatura.js';
 import { claudeIstemcisi, type MesajOlustur } from './ajan/cekirdek.js';
 
 export interface UygulamaAyarlari {
@@ -21,6 +22,8 @@ export interface UygulamaAyarlari {
   oturumSuresi?: string;
   /** Ajanların modele istek attığı fonksiyon; verilmezse Claude istemcisi kullanılır. */
   ajanModeli?: MesajOlustur;
+  /** e-Fatura entegratörü; testlerde değiştirilir. */
+  entegratorFabrikasi?: EntegratorFabrikasi;
 }
 
 declare module 'fastify' {
@@ -125,6 +128,7 @@ export function uygulamaOlustur(ayar: UygulamaAyarlari): FastifyInstance {
   app.register(aktarimRotalari);
   app.register(raporRotalari);
   app.register(siparisRotalari);
+  app.register(faturaRotalari(ayar.entegratorFabrikasi));
   app.register(ajanRotalari({ sql: ayar.sql, model: ayar.ajanModeli ?? claudeIstemcisi() }));
   return app;
 }
