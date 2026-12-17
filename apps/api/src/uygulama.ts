@@ -13,6 +13,7 @@ import { aktarimRotalari } from './rotalar/aktarim.js';
 import { raporRotalari } from './rotalar/rapor.js';
 import { ajanRotalari } from './rotalar/ajan.js';
 import { siparisRotalari } from './rotalar/siparis.js';
+import { sevkiyatRotalari } from './rotalar/sevkiyat.js';
 import { faturaRotalari, type EntegratorFabrikasi } from './rotalar/fatura.js';
 import { claudeIstemcisi, type MesajOlustur } from './ajan/cekirdek.js';
 
@@ -131,6 +132,7 @@ export function uygulamaOlustur(ayar: UygulamaAyarlari): FastifyInstance {
   app.register(raporRotalari);
   app.register(siparisRotalari);
   app.register(faturaRotalari(ayar.entegratorFabrikasi));
+  app.register(sevkiyatRotalari(ayar.entegratorFabrikasi));
   app.register(ajanRotalari({ sql: ayar.sql, model: ayar.ajanModeli ?? claudeIstemcisi() }));
   return app;
 }

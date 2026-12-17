@@ -49,8 +49,41 @@ export const EKRANLAR: Record<string, EkranBilgisi> = {
     baslik: 'Sipariş detayı',
     adimlar: [
       { metin: 'Siparişin hangi aşamada olduğunu bu çizgi gösterir: taslak, onaylandı, kısmi teslim, tamamlandı.', hedef: '.akis' },
-      { metin: 'Önce Onayla, sonra Sevk et (satışta) ya da Mal kabul (satınalmada). Teslim edilen miktar stoğa işlenir; kısmi teslim de yapılabilir.', hedef: '.baslik .dugmeler' },
+      { metin: 'Önce Onayla. Satışta Sevkiyat planla ile depoya toplama işi açılır; Hızlı sevk ise toplama ve araç adımı olmadan doğrudan stoktan düşer. Satınalmada Mal kabul ile stoğa girer.', hedef: '.baslik .dugmeler' },
       { metin: 'Teslim edilen ama faturalanmamış miktarlar için Faturala düğmesi çıkar. Fatura cari hesaba kendiliğinden işlenir.' },
+    ],
+  },
+  sevkiyat: {
+    baslik: 'Sevkiyat panosu',
+    adimlar: [
+      { metin: 'Sevkiyat panosu depodan çıkan her işi dört aşamada gösterir: Planlandı, Toplandı, Yolda ve Teslim edildi.', hedef: '.pano' },
+      { metin: 'Bu kutular bugünün planını, toplanmayı bekleyenleri, yoldaki araçları ve gönderilecek e-İrsaliyeleri sayar.', hedef: '.rakamlar' },
+      { metin: 'Bir karta tıklayınca sevkiyat açılır: orada toplar, araca yükleyip yola çıkarır, irsaliyeyi gönderir ve teslimi kaydedersiniz.', hedef: '.sevk-kart' },
+      { metin: 'Üstteki sekmelerden depo için birleşik Toplama listesine ve Araçlar\'a geçebilirsiniz. Yeni sevkiyat satış siparişinden planlanır.', hedef: '.secmeli.sekme' },
+    ],
+  },
+  sevkiyatToplama: {
+    baslik: 'Toplama listesi',
+    adimlar: [
+      { metin: 'Toplama listesi bekleyen tüm sevkiyatların ürünlerini birleştirir; depocu her rafa bir kez gider.', hedef: '.toplama' },
+      { metin: 'Satırlar raf/reyon koduna göre yürüme sırasıyla dizilir. Raf kodunu stok kartındaki Raf/reyon alanından alırım.', hedef: '.raf' },
+      { metin: 'Dağılım sütunu hangi sevkiyata kaç adet ayıracağınızı gösterir. Yazdır düğmesiyle kâğıda da dökebilirsiniz.' },
+    ],
+  },
+  sevkiyatAraclar: {
+    baslik: 'Araçlar',
+    adimlar: [
+      { metin: 'Dağıtım araçlarınızı ve şoförlerini burada tutarsınız. Plaka ve şoför bilgisi irsaliyeye yazılır.' },
+      { metin: 'e-İrsaliye için şoförün T.C. kimlik numarası zorunludur; eksikse yola çıkışta sizi uyarırım.', hedef: '.baslik' },
+    ],
+  },
+  sevkiyatDetay: {
+    baslik: 'Sevkiyat',
+    adimlar: [
+      { metin: 'Sevkiyatın aşamasını bu çizgi gösterir. Stok yalnızca araç yola çıktığında düşer.', hedef: '.akis' },
+      { metin: 'Toplarken barkodu buraya okutun; her okutma ilgili satırı bir artırır. Yanlış ürünü okutursanız hemen söylerim.', hedef: '.barkod-okut' },
+      { metin: 'Toplamayı bitirince Yola çıkar ile araç ve şoförü seçin. O an irsaliye numarası verilir ve stoktan düşülür.', hedef: '.baslik .dugmeler' },
+      { metin: 'Alıcı e-İrsaliye kullanıyorsa irsaliyeyi buradan entegratöre (EDM ya da İzibiz) gönderirsiniz. Teslimde teslim alan kişiyi yazıp sevkiyatı kapatın.' },
     ],
   },
   faturalar: {
@@ -129,6 +162,9 @@ export function ekranAnahtari(rota: string): string {
   if (rota.startsWith('siparis-')) return 'siparisDetay';
   if (rota.startsWith('fatura-')) return 'faturaDetay';
   if (rota.startsWith('cari-')) return 'cariDetay';
+  if (rota.startsWith('sevk-')) return 'sevkiyatDetay';
+  if (rota === 'sevkiyat-toplama') return 'sevkiyatToplama';
+  if (rota === 'sevkiyat-araclar') return 'sevkiyatAraclar';
   if (rota === 'urunler' || rota === 'stokkartlari') return 'stokkartlari';
   if (rota.startsWith('stok')) return 'stok';
   return EKRANLAR[rota] ? rota : 'panel';

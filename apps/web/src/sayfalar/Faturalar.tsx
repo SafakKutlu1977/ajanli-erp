@@ -73,12 +73,13 @@ function FaturaAyarlari({ acik, kapat }: { acik: boolean; kapat: () => void }) {
     const a = await api.faturaAyarlari(firmaId);
     setF({
       vergiDairesi: a.firma.vergiDairesi ?? '', adres: a.firma.adres ?? '', il: a.firma.il ?? '', ilce: a.firma.ilce ?? '', faturaOnEki: a.firma.faturaOnEki ?? '',
+      irsaliyeOnEki: a.firma.irsaliyeOnEki ?? '',
       entegrator: { saglayici: a.entegrator?.saglayici ?? 'test', testOrtami: a.entegrator?.testOrtami ?? true },
       kullanici: a.entegrator?.kullanici ?? '', parola: '', gondericiEtiket: a.entegrator?.gondericiEtiket ?? '',
     });
     return a;
   }, [acik, firmaId]);
-  const alan = (ad: 'vergiDairesi' | 'adres' | 'il' | 'ilce' | 'faturaOnEki' | 'kullanici' | 'parola' | 'gondericiEtiket') => ({
+  const alan = (ad: 'vergiDairesi' | 'adres' | 'il' | 'ilce' | 'faturaOnEki' | 'irsaliyeOnEki' | 'kullanici' | 'parola' | 'gondericiEtiket') => ({
     id: `fa-${ad}`, value: f?.[ad] ?? '', onChange: (e: { target: { value: string } }) => setF((x) => x && { ...x, [ad]: e.target.value }),
   });
   const saglayici = f?.entegrator.saglayici ?? 'test';
@@ -88,6 +89,7 @@ function FaturaAyarlari({ acik, kapat }: { acik: boolean; kapat: () => void }) {
       if (!f) return;
       await api.faturaAyarKaydet(firmaId, {
         vergiDairesi: f.vergiDairesi, adres: f.adres, il: f.il, ilce: f.ilce, faturaOnEki: f.faturaOnEki.toUpperCase(),
+        irsaliyeOnEki: f.irsaliyeOnEki?.toUpperCase() || undefined,
         entegrator: { saglayici, testOrtami: f.entegrator.testOrtami, kullanici: f.kullanici || undefined, parola: f.parola || undefined,
           gondericiEtiket: f.gondericiEtiket || undefined },
       });
@@ -100,11 +102,12 @@ function FaturaAyarlari({ acik, kapat }: { acik: boolean; kapat: () => void }) {
             <label>İl<input required {...alan('il')} /></label>
             <label>İlçe<input required {...alan('ilce')} /></label>
             <label>Fatura ön eki<input required maxLength={3} pattern="[A-Za-z0-9]{3}" placeholder="ABC" {...alan('faturaOnEki')} /></label>
+            <label>İrsaliye ön eki<input maxLength={3} pattern="[A-Za-z0-9]{3}" placeholder="ABI" title="Boş bırakılırsa irsaliye numarası verilmez" {...alan('irsaliyeOnEki')} /></label>
           </div>
           <label>Adres<input required {...alan('adres')} /></label>
           <h3 className="ara-baslik">Entegratör</h3>
           <div className="secenek-kartlari" role="radiogroup" aria-label="Entegratör">
-            {([['test', 'Test modu', 'Hiçbir yere göndermez, süreci dener'], ['edm', 'EDM Bilişim', 'e-Fatura ve e-Arşiv'], ['izibiz', 'İzibiz', 'e-Fatura ve e-Arşiv']] as const).map(([k, ad, acik]) => (
+            {([['test', 'Test modu', 'Hiçbir yere göndermez, süreci dener'], ['edm', 'EDM Bilişim', 'e-Fatura, e-Arşiv, e-İrsaliye'], ['izibiz', 'İzibiz', 'e-Fatura, e-Arşiv, e-İrsaliye']] as const).map(([k, ad, acik]) => (
               <button type="button" key={k} role="radio" aria-checked={saglayici === k} className={saglayici === k ? 'secili' : ''}
                 onClick={() => setF((x) => x && { ...x, entegrator: { ...x.entegrator, saglayici: k } })}>
                 <b>{ad}</b><small>{acik}</small>

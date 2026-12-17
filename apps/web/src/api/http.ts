@@ -82,5 +82,18 @@ export function httpApi(taban = ''): Api {
     faturaDurum: (f, id) => istek('POST', `/firmalar/${f}/faturalar/${id}/durum`),
     faturaAyarlari: (f) => istek('GET', `/firmalar/${f}/fatura-ayarlari`),
     faturaAyarKaydet: (f, g) => istek('PUT', `/firmalar/${f}/fatura-ayarlari`, g),
+    araclar: (f) => istek('GET', `/firmalar/${f}/araclar`),
+    aracKaydet: (f, g, id) => istek(id ? 'PUT' : 'POST', `/firmalar/${f}/araclar${id ? `/${id}` : ''}`, g),
+    sevkiyatlar: (f, filtre) => istek('GET', `/firmalar/${f}/sevkiyatlar?${new URLSearchParams(Object.entries(filtre ?? {}).filter(([, v]) => v) as [string, string][])}`),
+    sevkiyat: (f, id) => istek('GET', `/firmalar/${f}/sevkiyatlar/${id}`),
+    sevkiyatPlanla: (f, id, g) => istek('POST', `/firmalar/${f}/siparisler/${id}/sevkiyat`, g),
+    toplamaListesi: (f, depoId) => istek('GET', `/firmalar/${f}/toplama-listesi${depoId ? `?depoId=${depoId}` : ''}`),
+    sevkiyatTopla: (f, id, satirlar) => istek('POST', `/firmalar/${f}/sevkiyatlar/${id}/topla`, { satirlar }),
+    sevkiyatYolaCikar: (f, id, g) => istek('POST', `/firmalar/${f}/sevkiyatlar/${id}/yola-cikar`, g),
+    sevkiyatTeslim: (f, id, teslimAlan) => istek('POST', `/firmalar/${f}/sevkiyatlar/${id}/teslim`, { teslimAlan }),
+    sevkiyatIptal: (f, id) => istek('POST', `/firmalar/${f}/sevkiyatlar/${id}/iptal`),
+    irsaliyeXml: (f, id) => metin(`/firmalar/${f}/sevkiyatlar/${id}/xml`),
+    irsaliyeGonder: (f, id) => istek('POST', `/firmalar/${f}/sevkiyatlar/${id}/gonder`),
+    irsaliyeDurum: (f, id) => istek('POST', `/firmalar/${f}/sevkiyatlar/${id}/durum`),
   };
 }

@@ -36,6 +36,14 @@ async function faturaDetay(tx: TxSql, firmaId: string, id: string) {
   return { ...f, satirlar };
 }
 
+/** Firmanın entegratör ayarı; parola burada çözülür ve yalnızca bellekte kalır. */
+export async function entegratorGetir(tx: TxSql, firmaId: string): Promise<EntegratorAyari> {
+  const [a] = await tx`SELECT saglayici, kullanici, parola_sifreli, test_ortami, gonderici_etiket FROM erp.entegrator_ayar WHERE firma_id = ${firmaId}`;
+  if (!a) throw new IsHatasi(409, 'entegrator_yok', 'Önce Fatura ayarlarından entegratör seçin.');
+  return { saglayici: a.saglayici, kullanici: a.kullanici, parola: a.parola_sifreli ? coz(a.parola_sifreli) : null,
+    testOrtami: a.test_ortami, gondericiEtiket: a.gonderici_etiket } as EntegratorAyari;
+}
+
 export function faturaRotalari(fabrika: EntegratorFabrikasi = entegratorOlustur) {
   return async (app: FastifyInstance): Promise<void> => {
     // ------------------------------------------------------------ Fatura bilgileri ve entegratör
@@ -44,7 +52,7 @@ export function faturaRotalari(fabrika: EntegratorFabrikasi = entegratorOlustur)
       firmaIzniGerekli(istek.yetki, firmaId, 'fatura.oku');
       return app.baglamla(istek, async (tx) => {
         const [f] = await tx`SELECT unvan, vergi_no AS "vergiNo", vergi_dairesi AS "vergiDairesi", adres, il, ilce,
-          fatura_on_eki AS "faturaOnEki" FROM erp.firma WHERE id = ${firmaId}`;
+          fatura_on_eki AS "faturaOnEki", irsaliye_on_eki AS "irsaliyeOnEki" FROM erp.firma WHERE id = ${firmaId}`;
         const [e] = await tx`SELECT saglayici, kullanici, test_ortami AS "testOrtami", gonderici_etiket AS "gondericiEtiket",
           parola_sifreli IS NOT NULL AS "parolaKayitli" FROM erp.entegrator_ayar WHERE firma_id = ${firmaId}`;
         return { firma: f, entegrator: e ?? null, sifrelemeHazir: sifrelemeHazir() };
@@ -60,6 +68,7 @@ export function faturaRotalari(fabrika: EntegratorFabrikasi = entegratorOlustur)
         il: z.string().trim().min(2).max(50),
         ilce: z.string().trim().min(2).max(50),
         faturaOnEki: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{3}$/, 'Ön ek 3 harf ya da rakam olmalı'),
+        irsaliyeOnEki: z.preprocess(bosuNullYap, z.string().trim().toUpperCase().regex(/^[A-Z0-9]{3}$/, 'İrsaliye ön eki 3 harf ya da rakam olmalı').optional()),
         entegrator: z.object({
           saglayici: z.enum(['test', 'edm', 'izibiz']),
           kullanici: z.preprocess(bosuNullYap, z.string().trim().max(100).optional()),
@@ -77,8 +86,16 @@ export function faturaRotalari(fabrika: EntegratorFabrikasi = entegratorOlustur)
           const [{ var: kesildi }] = await tx`SELECT EXISTS (SELECT 1 FROM erp.fatura WHERE firma_id = ${firmaId} AND yon = 'satis') AS var`;
           if (kesildi) throw new IsHatasi(409, 'cakisma', 'Fatura kesildikten sonra ön ek değiştirilemez.');
         }
+        if (g.irsaliyeOnEki && g.irsaliyeOnEki === g.faturaOnEki) {
+          throw new IsHatasi(400, 'gecersiz_girdi', 'İrsaliye ön eki fatura ön ekinden farklı olmalı.');
+        }
+        const [ir] = await tx`SELECT irsaliye_on_eki FROM erp.firma WHERE id = ${firmaId}`;
+        if (ir?.irsaliye_on_eki && ir.irsaliye_on_eki !== (g.irsaliyeOnEki ?? null)) {
+          const [{ var: kesildi }] = await tx`SELECT EXISTS (SELECT 1 FROM erp.sevkiyat WHERE firma_id = ${firmaId} AND irsaliye_no IS NOT NULL) AS var`;
+          if (kesildi) throw new IsHatasi(409, 'cakisma', 'İrsaliye düzenlendikten sonra ön ek değiştirilemez.');
+        }
         await tx`UPDATE erp.firma SET vergi_dairesi = ${g.vergiDairesi}, adres = ${g.adres}, il = ${g.il}, ilce = ${g.ilce},
-          fatura_on_eki = ${g.faturaOnEki} WHERE id = ${firmaId}`;
+          fatura_on_eki = ${g.faturaOnEki}, irsaliye_on_eki = ${g.irsaliyeOnEki ?? null} WHERE id = ${firmaId}`;
         const e = g.entegrator;
         await tx`
           INSERT INTO erp.entegrator_ayar (firma_id, saglayici, kullanici, parola_sifreli, test_ortami, gonderici_etiket)
@@ -132,13 +149,6 @@ export function faturaRotalari(fabrika: EntegratorFabrikasi = entegratorOlustur)
     });
 
     // ------------------------------------------------------------ Entegratöre gönderim
-    const entegratorGetir = async (tx: TxSql, firmaId: string) => {
-      const [a] = await tx`SELECT saglayici, kullanici, parola_sifreli, test_ortami, gonderici_etiket FROM erp.entegrator_ayar WHERE firma_id = ${firmaId}`;
-      if (!a) throw new IsHatasi(409, 'entegrator_yok', 'Önce Fatura ayarlarından entegratör seçin.');
-      return { saglayici: a.saglayici, kullanici: a.kullanici, parola: a.parola_sifreli ? coz(a.parola_sifreli) : null,
-        testOrtami: a.test_ortami, gondericiEtiket: a.gonderici_etiket } as EntegratorAyari;
-    };
-
     const sonucuYaz = (istek: Parameters<typeof app.baglamla>[0], yetki: Yetki, firmaId: string, id: string, s: GonderimSonucu, ad: string) =>
       app.baglamla(istek, async (tx) => {
         await tx`UPDATE erp.fatura SET durum = ${s.durum}, entegrator = ${ad}, entegrator_mesaj = ${s.mesaj},

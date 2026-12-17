@@ -37,7 +37,7 @@ const BASLIK = `s.id, s.tur, s.no, s.tarih::text AS tarih, s.teslim_tarihi::text
   s.ara_toplam::float8 AS "araToplam", s.kdv_toplam::float8 AS "kdvToplam", s.genel_toplam::float8 AS "genelToplam",
   s.olusturma_zamani AS "olusturmaZamani"`;
 
-interface SatirKaydi { id: string; urun_id: string; miktar: number; teslim_miktar: number; birim_fiyat: number; iskonto_orani: number; urun_ad: string; kritik_stok: string; kod: string; bakiye_kontrolu: boolean }
+interface SatirKaydi { id: string; urun_id: string; miktar: number; teslim_miktar: number; birim_fiyat: number; iskonto_orani: number; urun_ad: string; kritik_stok: string; kod: string; bakiye_kontrolu: boolean; planli: number }
 
 async function siparisGetir(tx: TxSql, firmaId: string, id: string, kilitle = false) {
   const [s] = await tx`SELECT id, tur, no, durum, depo_id FROM erp.siparis WHERE id = ${id} AND firma_id = ${firmaId}
@@ -147,6 +147,8 @@ export async function siparisRotalari(app: FastifyInstance): Promise<void> {
     return app.baglamla(istek, async (tx) => {
       const s = await siparisGetir(tx, firmaId, id, true);
       durumGerekli(s, ['taslak', 'onaylandi'], 'iptal');
+      const [acik] = await tx`SELECT no FROM erp.sevkiyat WHERE siparis_id = ${id} AND durum IN ('planlandi', 'toplandi') LIMIT 1`;
+      if (acik) throw new IsHatasi(409, 'gecersiz_durum', `Önce ${acik.no} sevkiyatını iptal edin.`);
       await tx`UPDATE erp.siparis SET durum = 'iptal' WHERE id = ${id}`;
       await degisiklikKaydet(tx, yetki, { firmaId, islem: 'guncelle', tablo: 'siparis', kayitId: id,
         onceki: { durum: s.durum }, sonraki: { durum: 'iptal' }, olay: 'SiparisIptalEdildi' });
@@ -166,15 +168,20 @@ export async function siparisRotalari(app: FastifyInstance): Promise<void> {
       const satirlar = await tx<SatirKaydi[]>`
         SELECT ss.id, ss.urun_id, ss.miktar::float8 AS miktar, ss.teslim_miktar::float8 AS teslim_miktar,
                ss.birim_fiyat::float8 AS birim_fiyat, ss.iskonto_orani::float8 AS iskonto_orani,
-               u.ad AS urun_ad, u.kritik_stok, u.kod, u.bakiye_kontrolu
+               u.ad AS urun_ad, u.kritik_stok, u.kod, u.bakiye_kontrolu,
+               coalesce((SELECT sum(x.miktar) FROM erp.sevkiyat_satir x JOIN erp.sevkiyat sv ON sv.id = x.sevkiyat_id
+                         WHERE x.siparis_satir_id = ss.id AND sv.durum IN ('planlandi', 'toplandi')), 0)::float8 AS planli
         FROM erp.siparis_satir ss JOIN erp.urun u ON u.id = ss.urun_id WHERE ss.siparis_id = ${id}`;
       let teslimVar = false;
       for (const t of g.satirlar.filter((x) => x.miktar > 0)) {
         const satir = satirlar.find((x) => x.id === t.satirId);
         if (!satir) throw bulunamadi('Sipariş satırı');
-        const kalan = satir.miktar - satir.teslim_miktar;
+        // Açık sevkiyatlara ayrılmış miktar doğrudan teslim edilemez.
+        const kalan = Math.round((satir.miktar - satir.teslim_miktar - satir.planli) * 1000) / 1000;
         if (t.miktar > kalan + 1e-9) {
-          throw new IsHatasi(400, 'gecersiz_girdi', `${satir.urun_ad} için en fazla ${kalan} teslim edilebilir.`);
+          throw new IsHatasi(400, 'gecersiz_girdi', satir.planli > 0
+            ? `${satir.urun_ad} için ${satir.planli} açık sevkiyatta; en fazla ${kalan} teslim edilebilir.`
+            : `${satir.urun_ad} için en fazla ${kalan} teslim edilebilir.`);
         }
         const satis = s.tur === 'satis';
         await hareketYaz(tx, yetki, firmaId, {

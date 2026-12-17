@@ -14,6 +14,7 @@ import { Raporlar } from './sayfalar/Raporlar';
 import { Asistan } from './sayfalar/Asistan';
 import { SiparisDetaySayfasi, Siparisler } from './sayfalar/Siparisler';
 import { FaturaDetaySayfasi, Faturalar } from './sayfalar/Faturalar';
+import { SevkiyatDetaySayfasi, Sevkiyatlar } from './sayfalar/Sevkiyat';
 import { Ikon, Logo, type IkonAdi } from './bilesenler/Ikon';
 import { Maskot, TanHoca, useMaskotAyari } from './bilesenler/Maskot';
 import { ekranAnahtari } from './bilesenler/ekranBilgileri';
@@ -23,6 +24,7 @@ const MENU: { rota: string; ad: string; izin: string; ikon: IkonAdi; hedef?: str
   { rota: 'asistan', ad: 'Asistan', izin: 'cari.oku|stok.oku', ikon: 'asistan' },
   { rota: 'cariler', ad: 'Cariler', izin: 'cari.oku', ikon: 'cariler' },
   { rota: 'siparisler', ad: 'Siparişler', izin: 'siparis.oku', ikon: 'siparisler' },
+  { rota: 'sevkiyat', ad: 'Sevkiyat', izin: 'siparis.oku', ikon: 'kamyon' },
   { rota: 'faturalar', ad: 'Faturalar', izin: 'fatura.oku', ikon: 'fatura' },
   { rota: 'depolar', ad: 'Depolar', izin: 'stok.oku', ikon: 'depolar' },
   { rota: 'stok', ad: 'Stok', izin: 'stok.oku', ikon: 'stok', hedef: 'stokkartlari' },
@@ -69,7 +71,7 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
   if (!oturum) return <Giris api={api} demo={demo} girildi={() => { setHata(undefined); setOturum(true); }} />;
   if (!baglam) return <main><Durum hata={hata} yukleniyor /></main>;
 
-  const anaRota = rota.startsWith('urun') ? 'stok' : rota.startsWith('fatura-') ? 'faturalar' : rota.startsWith('siparis-') ? 'siparisler' : rota.startsWith('cari-') ? 'cariler' : rota.startsWith('stok') ? 'stok' : rota;
+  const anaRota = rota.startsWith('urun') ? 'stok' : rota.startsWith('fatura-') ? 'faturalar' : rota.startsWith('siparis-') ? 'siparisler' : rota.startsWith('cari-') ? 'cariler' : rota.startsWith('stok') ? 'stok' : rota.startsWith('sevk') ? 'sevkiyat' : rota;
   let sayfa;
   if (rota.startsWith('urun-')) sayfa = <UrunKartiSayfasi key={rota} id={rota.slice(5)} />;
   else if (rota.startsWith('fatura-')) sayfa = <FaturaDetaySayfasi key={rota} id={rota.slice(7)} />;
@@ -79,6 +81,10 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
   else if (rota === 'cariler') sayfa = <Cariler />;
   else if (rota === 'siparisler') sayfa = <Siparisler />;
   else if (rota === 'faturalar') sayfa = <Faturalar />;
+  else if (rota.startsWith('sevk-')) sayfa = <SevkiyatDetaySayfasi key={rota} id={rota.slice(5)} />;
+  else if (rota === 'sevkiyat' || rota === 'sevkiyat-toplama' || rota === 'sevkiyat-araclar') {
+    sayfa = <Sevkiyatlar sekme={rota === 'sevkiyat' ? 'pano' : rota === 'sevkiyat-toplama' ? 'toplama' : 'araclar'} />;
+  }
   else if (rota === 'stokkartlari' || rota === 'urunler') sayfa = <Urunler />;
   else if (rota === 'depolar') sayfa = <Depolar />;
   else if (rota === 'stok') sayfa = <Stok key="stok" />;

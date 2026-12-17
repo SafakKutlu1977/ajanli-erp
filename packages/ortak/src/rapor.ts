@@ -5,7 +5,7 @@
  * bellekteki verilere uygular.
  */
 
-export type VeriSetiAdi = 'stok_hareketleri' | 'anlik_stok' | 'cari_hareketleri' | 'siparisler' | 'faturalar';
+export type VeriSetiAdi = 'stok_hareketleri' | 'anlik_stok' | 'cari_hareketleri' | 'siparisler' | 'faturalar' | 'sevkiyatlar';
 export type Toplama = 'toplam' | 'say';
 
 export interface Boyut { ad: string; baslik: string; tarih?: boolean }
@@ -88,6 +88,23 @@ export const VERI_SETLERI: VeriSeti[] = [
       { ad: 'kdv', baslik: 'KDV', toplama: 'toplam', alan: 'kdv', para: true },
       { ad: 'kdvliTutar', baslik: 'KDV dahil tutar', toplama: 'toplam', alan: 'kdvliTutar', para: true },
       { ad: 'miktar', baslik: 'Miktar', toplama: 'toplam', alan: 'miktar' },
+      { ad: 'satirSayisi', baslik: 'Satır sayısı', toplama: 'say' },
+    ],
+  },
+  {
+    ad: 'sevkiyatlar', baslik: 'Sevkiyatlar', izin: 'siparis.oku',
+    aciklama: 'Depodan çıkan sevkiyatların ve irsaliyelerin satırları',
+    boyutlar: [
+      { ad: 'firma', baslik: 'Firma' }, { ad: 'sevkiyatNo', baslik: 'Sevkiyat no' }, { ad: 'irsaliyeNo', baslik: 'İrsaliye no' },
+      { ad: 'siparisNo', baslik: 'Sipariş no' }, { ad: 'cari', baslik: 'Cari' }, { ad: 'depo', baslik: 'Depo' },
+      { ad: 'urun', baslik: 'Ürün' }, { ad: 'urunKodu', baslik: 'Ürün kodu' }, { ad: 'durum', baslik: 'Durum' },
+      { ad: 'plaka', baslik: 'Plaka' }, { ad: 'sofor', baslik: 'Şoför' }, { ad: 'il', baslik: 'İl' },
+      { ad: 'gun', baslik: 'Gün', tarih: true }, { ad: 'ay', baslik: 'Ay', tarih: true },
+    ],
+    olculer: [
+      { ad: 'miktar', baslik: 'Planlanan miktar', toplama: 'toplam', alan: 'miktar' },
+      { ad: 'toplanan', baslik: 'Toplanan', toplama: 'toplam', alan: 'toplanan' },
+      { ad: 'sevkEdilen', baslik: 'Sevk edilen', toplama: 'toplam', alan: 'sevkEdilen' },
       { ad: 'satirSayisi', baslik: 'Satır sayısı', toplama: 'say' },
     ],
   },
@@ -228,6 +245,7 @@ export const HAZIR_RAPORLAR: { ad: string; tanim: RaporTanimi }[] = [
   { ad: 'Günlük stok çıkışı', tanim: { veriSeti: 'stok_hareketleri', satirlar: ['gun'], sutunlar: [], degerler: ['cikis'], filtreler: [], gorunum: 'cizgi' } },
   { ad: 'Aylık satış (müşteriye göre)', tanim: { veriSeti: 'siparisler', satirlar: ['cari'], sutunlar: ['ay'], degerler: ['tutar'], filtreler: [{ alan: 'siparisTuru', degerler: ['Satış'] }], gorunum: 'tablo' } },
   { ad: 'Bekleyen sipariş kalemleri', tanim: { veriSeti: 'siparisler', satirlar: ['siparisNo', 'urun'], sutunlar: [], degerler: ['kalanMiktar', 'tutar'], filtreler: [{ alan: 'durum', degerler: ['Onaylandı', 'Kısmi teslim'] }], gorunum: 'tablo' } },
+  { ad: 'Araç bazında sevkiyat', tanim: { veriSeti: 'sevkiyatlar', satirlar: ['plaka'], sutunlar: ['durum'], degerler: ['sevkEdilen'], filtreler: [], gorunum: 'tablo' } },
   { ad: 'Aylık KDV özeti', tanim: { veriSeti: 'faturalar', satirlar: ['ay'], sutunlar: ['faturaYonu'], degerler: ['kdv'], filtreler: [], gorunum: 'tablo' } },
   { ad: 'Cari bakiyeleri', tanim: { veriSeti: 'cari_hareketleri', satirlar: ['cari'], sutunlar: [], degerler: ['borc', 'alacak', 'bakiye'], filtreler: [], siralama: { alan: 'bakiye', yon: 'azalan' }, gorunum: 'tablo' } },
   { ad: 'Firmalara göre stok (merkez)', tanim: { veriSeti: 'anlik_stok', satirlar: ['urun'], sutunlar: ['firma'], degerler: ['miktar'], filtreler: [], gorunum: 'tablo' } },

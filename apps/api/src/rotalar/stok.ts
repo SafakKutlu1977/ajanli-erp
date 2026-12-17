@@ -67,7 +67,7 @@ async function kilitleVeBakiye(tx: TxSql, depoId: string, urunId: string): Promi
 export async function hareketYaz(
   tx: TxSql, yetki: Yetki, firmaId: string,
   h: { depoId: string; urun: UrunSatiri; tur: string; yon: 1 | -1; miktar: number; birimMaliyet?: number;
-       lotNo?: string; skt?: string; belgeNo?: string; aciklama?: string; transferId?: string; siparisId?: string },
+       lotNo?: string; skt?: string; belgeNo?: string; aciklama?: string; transferId?: string; siparisId?: string; sevkiyatId?: string },
 ) {
   const once = await kilitleVeBakiye(tx, h.depoId, h.urun.id);
   // Bakiye kontrolü kapalı ürünlerde (ör. hizmet, reçeteli menü) eksi stoğa izin verilir.
@@ -77,10 +77,10 @@ export async function hareketYaz(
   }
   const [s] = await tx`
     INSERT INTO erp.stok_hareket (firma_id, depo_id, urun_id, tur, yon, miktar, birim_maliyet, lot_no, skt,
-                                  belge_no, aciklama, transfer_id, siparis_id, olusturan)
+                                  belge_no, aciklama, transfer_id, siparis_id, sevkiyat_id, olusturan)
     VALUES (${firmaId}, ${h.depoId}, ${h.urun.id}, ${h.tur}, ${h.yon}, ${h.miktar}, ${h.birimMaliyet ?? null},
             ${h.lotNo ?? null}, ${h.skt ?? null}, ${h.belgeNo ?? null}, ${h.aciklama ?? null},
-            ${h.transferId ?? null}, ${h.siparisId ?? null}, ${yetki.kullaniciId})
+            ${h.transferId ?? null}, ${h.siparisId ?? null}, ${h.sevkiyatId ?? null}, ${yetki.kullaniciId})
     RETURNING id, tarih, tur, yon, miktar::float8`;
   const sonra = once + h.yon * h.miktar;
   const veri = { ...s, depoId: h.depoId, urunId: h.urun.id, oncekiMiktar: once, sonrakiMiktar: sonra };

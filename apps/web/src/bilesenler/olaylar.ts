@@ -11,7 +11,7 @@ export function olayDinle(f: (o: ErpOlayi) => void) {
   return () => removeEventListener(OLAY, d);
 }
 
-const YAZMA = /Ekle$|Guncelle$|Kaydet$|Onayla$|Iptal$|Teslim$|Gonder$|Faturala$|^aktar$|^transfer$/;
+const YAZMA = /Ekle$|Guncelle$|Kaydet$|Onayla$|Iptal$|Teslim$|Gonder$|Faturala$|Planla$|Topla$|YolaCikar$|^aktar$|^transfer$/;
 
 /** API çağrılarındaki hata ve başarılı kayıtları olay olarak yayar. */
 export function olayliApi<T extends Api>(api: T): T {

@@ -41,7 +41,10 @@ Faz 1'de kalanlar: raf/lokasyon bazında stok (şu an raf bilgisi kartta tutuluy
 - e-Fatura / e-Arşiv: alıcı e-Fatura mükellefiyse TICARIFATURA, değilse e-Arşiv; GİB formatında fatura numarası (ön ek + yıl + 9 hane), UBL-TR 1.2 XML
 - Entegratör katmanı: EDM ve İzibiz bağdaştırıcıları, deneme amaçlı test entegratörü; gönderim ve durum sorgulama
 
-Faz 2'de kalanlar: fatura iptal/iade, e-İrsaliye, entegratörden gelen faturaları alma, ajanlara onaylı yazma (ör. stok ajanının satınalma taslağı hazırlaması).
+- Sevkiyat yönetimi: satış siparişinden sevkiyat planlama (kısmi ve birden çok sevkiyat), dört aşamalı pano (planlandı → toplandı → yolda → teslim edildi), bekleyen sevkiyatları ürün bazında birleştirip raf/reyon sırasına dizen toplama listesi, barkod okutarak toplama, eksik toplananın siparişte açık kalması, araç ve şoför kayıtları (plaka ve TCKN denetimi), teslim alan kaydı. Stok araç yola çıktığında düşer; açık sevkiyattaki miktar ayrıca teslim edilemez.
+- e-İrsaliye: yola çıkışta irsaliye numarası (ayrı 3 karakterlik seri) ve UBL-TR 1.2.1 DespatchAdvice XML'i (TEMELIRSALIYE, SEVK; plaka ve şoför bilgisiyle). Carinin e-İrsaliye etiketi varsa entegratöre gönderilir, yoksa kâğıt irsaliye basılır. "Sevkiyatlar" rapor veri seti.
+
+Faz 2'de kalanlar: fatura iptal/iade, entegratörden gelen faturaları alma, ajanlara onaylı yazma (ör. stok ajanının satınalma taslağı hazırlaması).
 
 ## e-Fatura
 
@@ -50,6 +53,7 @@ Fatura ayarları (Faturalar → Ayarlar) firma başına tutulur: fatura ön eki 
 - Parolalar yalnızca AES-256-GCM ile şifreli saklanır, API yanıtlarına ve denetim kaydına yazılmaz. Bunun için sunucuda `ENTEGRATOR_ANAHTAR` tanımlı olmalıdır (`openssl rand -base64 32`).
 - Entegratör çağrısı veritabanı transaction'ı dışında yapılır; durum akışı: kesildi → gönderiliyor → gönderildi / kabul / red / hata.
 - **Doğrulanması gerekenler:** EDM ve İzibiz SOAP işlem adları ve adresleri resmi dokümana göre varsayıldı; canlıya almadan önce firmanın entegratör test hesabıyla denenmeli. Adresler `IZIBIZ_OTURUM_URL`, `IZIBIZ_FATURA_URL`, `EDM_URL` ile değiştirilebilir. Üretilen XML henüz GİB XSD/şematron ile doğrulanmadı.
+- **e-İrsaliye:** İzibiz için `EIrsaliyeWS` adresi ve `SendDespatchAdvice` / `GetDespatchAdviceStatus` işlemleri varsayıldı (`IZIBIZ_IRSALIYE_URL`, `EDM_IRSALIYE_URL` ile değiştirilebilir). Bunlar da test hesabıyla doğrulanmalı.
 
 ## Ajanlar
 

@@ -22,6 +22,7 @@ const cariGirdisi = z.object({
   ilce: z.preprocess(bosuNullYap, z.string().trim().max(50).optional()),
   efaturaMukellefi: z.boolean().default(false),
   efaturaEtiket: z.preprocess(bosuNullYap, z.string().trim().regex(/^urn:mail:.+@.+$/, 'Etiket urn:mail:...@... biçiminde olmalı').optional()),
+  eirsaliyeEtiket: z.preprocess(bosuNullYap, z.string().trim().regex(/^urn:mail:.+@.+$/, 'e-İrsaliye etiketi urn:mail:...@... biçiminde olmalı').optional()),
 });
 
 const hareketGirdisi = z.object({
@@ -35,7 +36,7 @@ const hareketGirdisi = z.object({
 
 const CARI_ALANLARI = `c.id, c.kod, c.tur, c.unvan, c.vergi_no AS "vergiNo", c.vergi_dairesi AS "vergiDairesi",
   c.telefon, c.eposta, c.adres, c.risk_limiti::float8 AS "riskLimiti", c.aktif, c.il, c.ilce,
-  c.efatura_mukellefi AS "efaturaMukellefi", c.efatura_etiket AS "efaturaEtiket",
+  c.efatura_mukellefi AS "efaturaMukellefi", c.efatura_etiket AS "efaturaEtiket", c.eirsaliye_etiket AS "eirsaliyeEtiket",
   coalesce(b.bakiye, 0)::float8 AS bakiye`;
 
 export async function cariRotalari(app: FastifyInstance): Promise<void> {
@@ -58,10 +59,10 @@ export async function cariRotalari(app: FastifyInstance): Promise<void> {
     const cari = await app.baglamla(istek, async (tx) => {
       const [c] = await tx`
         INSERT INTO erp.cari (firma_id, kod, tur, unvan, vergi_no, vergi_dairesi, telefon, eposta, adres, risk_limiti,
-                              il, ilce, efatura_mukellefi, efatura_etiket)
+                              il, ilce, efatura_mukellefi, efatura_etiket, eirsaliye_etiket)
         VALUES (${firmaId}, ${g.kod}, ${g.tur}, ${g.unvan}, ${g.vergiNo ?? null}, ${g.vergiDairesi ?? null},
                 ${g.telefon ?? null}, ${g.eposta ?? null}, ${g.adres ?? null}, ${g.riskLimiti ?? null},
-                ${g.il ?? null}, ${g.ilce ?? null}, ${g.efaturaMukellefi}, ${g.efaturaEtiket ?? null})
+                ${g.il ?? null}, ${g.ilce ?? null}, ${g.efaturaMukellefi}, ${g.efaturaEtiket ?? null}, ${g.eirsaliyeEtiket ?? null})
         RETURNING id`;
       const [tam] = await tx`SELECT ${tx.unsafe(CARI_ALANLARI)} FROM erp.cari c
         LEFT JOIN erp.cari_bakiye b ON b.cari_id = c.id WHERE c.id = ${c.id}`;

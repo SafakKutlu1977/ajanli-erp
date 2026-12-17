@@ -364,3 +364,40 @@ fieldset.grup legend svg{color:var(--vurgu)}
 .tan-vurgu{outline:3px solid var(--altin)!important;outline-offset:4px;border-radius:12px;animation:tan-vurgu 1.4s ease-in-out infinite}
 @keyframes tan-vurgu{50%{outline-color:color-mix(in srgb,var(--altin) 35%,transparent)}}
 @media(prefers-reduced-motion:reduce){.tan-vurgu{animation:none}}
+
+/* ---------------------------------------------------------------- Sevkiyat */
+.etiket.durum.turuncu{background:light-dark(#ffefe0,#3a2614);color:light-dark(#b4540b,#ffb06b)}
+.panel-ust{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.panel-ust .not{margin:0;flex:1 1 280px}
+.kotu{color:var(--vurgu)}.iyi{color:var(--iyi)}
+tr.soluk td{opacity:.5}tr.soluk td b{text-decoration:line-through}
+.pano{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;align-items:start}
+.pano-kolon{background:color-mix(in srgb,var(--panel) 55%,var(--bg));border:1px solid var(--cizgi);border-radius:var(--r);padding:12px;display:grid;gap:10px;min-height:160px}
+.pano-kolon h3{display:flex;align-items:center;gap:8px;margin:2px 2px 4px;font-size:15px}
+.pano-kolon h3 .sayac{margin-left:auto;min-width:26px;height:26px;padding:0 8px;border-radius:13px;display:grid;place-items:center;background:var(--panel);font-size:13px;box-shadow:var(--golge)}
+.pano-kolon.yolda h3 svg{color:#c96512}.pano-kolon.teslim_edildi h3 svg{color:var(--iyi)}.pano-kolon.toplandi h3 svg{color:#2d4bb3}
+.pano-kolon .bos{font-size:13px;margin:4px 2px}
+.sevk-kart{display:grid;gap:6px;text-align:left;width:100%;padding:12px 13px;border-radius:12px;border:1px solid var(--cizgi);background:var(--panel);box-shadow:var(--golge);color:var(--ink);font:inherit;cursor:pointer;transition:transform .15s,box-shadow .15s,border-color .15s}
+.sevk-kart:hover{transform:translateY(-2px);border-color:var(--vurgu);box-shadow:0 10px 26px rgb(29 23 41/.12)}
+.sevk-kart:focus-visible{outline:2px solid var(--vurgu);outline-offset:2px}
+.sk-ust{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.sk-ust b{font-size:14.5px}
+.sk-satir{display:flex;align-items:center;gap:6px;color:var(--soluk);font-size:13px}
+.sk-alt{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12.5px;color:var(--soluk);flex-wrap:wrap}
+.sk-zaman{font-size:12px;color:var(--soluk);border-top:1px dashed var(--cizgi);padding-top:6px}
+.plaka{display:inline-block;font:700 13px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.04em;padding:5px 8px 5px 18px;border:1.5px solid var(--ink);border-radius:5px;background:linear-gradient(90deg,#2d4bb3 0 11px,light-dark(#fff,#f4eff7) 11px);color:#1d1729;white-space:nowrap}
+.raf{display:inline-block;font:600 12.5px/1 ui-monospace,SFMono-Regular,Menlo,monospace;padding:5px 8px;border-radius:6px;background:var(--vurgu-acik);color:var(--vurgu)}
+.dagilim{display:flex;flex-wrap:wrap;gap:6px}
+.toplama td:first-child input{width:20px;height:20px;accent-color:var(--iyi)}
+.barkod-okut{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:6px 0 12px;padding:12px;border-radius:12px;background:var(--bg)}
+.barkod-okut label{flex:1 1 280px;margin:0}
+.barkod-okut span{font-weight:600;padding-bottom:10px}
+.toplama-hucre{display:flex;align-items:center;gap:8px}.toplama-hucre input{max-width:110px}
+.toplama-hucre svg{color:var(--iyi)}
+@media (max-width:1100px){.pano{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){.pano{grid-template-columns:1fr}}
+@media print{
+  .yan,.maskot,.maskot-balon,.geri,.baslik .dugmeler,.secmeli,.rakamlar,.barkod-okut,.durum-bandi,.akis,.panel-ust button{display:none!important}
+  .duzen{display:block}main{padding:0}.panel{box-shadow:none;border:1px solid #ccc}
+}
+.sk-ust .kod{white-space:nowrap}
+@media (max-width:640px){.secmeli.sekme{overflow-x:auto;max-width:100%}.secmeli.sekme button{white-space:nowrap}}

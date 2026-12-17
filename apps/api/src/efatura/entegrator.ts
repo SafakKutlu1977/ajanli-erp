@@ -23,10 +23,23 @@ export interface GonderimGirdisi {
   aliciEtiket?: string | null;
 }
 
+export interface IrsaliyeGirdisi {
+  xml: string;
+  ettn: string;
+  no: string;
+  gondericiVkn: string;
+  gondericiEtiket?: string | null;
+  aliciVkn: string;
+  aliciEtiket?: string | null;
+}
+
 export interface Entegrator {
   ad: string;
   gonder(g: GonderimGirdisi): Promise<GonderimSonucu>;
   durumSorgula(g: { ettn: string; senaryo: GonderimGirdisi['senaryo'] }): Promise<GonderimSonucu>;
+  /** e-İrsaliye (UBL-TR DespatchAdvice) gönderimi. */
+  irsaliyeGonder(g: IrsaliyeGirdisi): Promise<GonderimSonucu>;
+  irsaliyeDurumu(g: { ettn: string }): Promise<GonderimSonucu>;
 }
 
 export interface EntegratorAyari {
@@ -78,6 +91,20 @@ export class TestEntegrator implements Entegrator {
     this.gonderilen.set(g.ettn, s);
     return s;
   }
+  async irsaliyeGonder(g: IrsaliyeGirdisi): Promise<GonderimSonucu> {
+    for (const etiket of ['<cbc:ProfileID>TEMELIRSALIYE</cbc:ProfileID>', '<cbc:UUID>', '<cac:DespatchSupplierParty>', '<cac:DeliveryCustomerParty>', '<cac:Shipment>']) {
+      if (!g.xml.includes(etiket)) return { durum: 'hata', mesaj: `XML'de ${etiket} yok` };
+    }
+    if (!g.xml.includes('<cbc:LicensePlateID')) return { durum: 'hata', mesaj: 'İrsaliyede araç plakası yok' };
+    if (!g.xml.includes('<cac:DriverPerson>')) return { durum: 'hata', mesaj: 'İrsaliyede şoför bilgisi yok' };
+    if (!g.aliciEtiket) return { durum: 'hata', mesaj: 'Alıcının e-İrsaliye posta kutusu etiketi yok' };
+    this.gonderilen.set(g.ettn, { durum: 'gonderildi', mesaj: 'Test: irsaliye alıcıya iletildi' });
+    return { durum: 'gonderildi', mesaj: 'Test: irsaliye alıcının posta kutusuna iletildi' };
+  }
+  async irsaliyeDurumu(g: { ettn: string }): Promise<GonderimSonucu> {
+    if (!this.gonderilen.has(g.ettn)) return { durum: 'gonderildi', mesaj: 'Test: irsaliye iletildi, yanıt bekleniyor' };
+    return { durum: 'kabul', mesaj: 'Test: alıcı irsaliyeyi aldı (sistem yanıtı başarılı)' };
+  }
   async durumSorgula(g: { ettn: string; senaryo: GonderimGirdisi['senaryo'] }): Promise<GonderimSonucu> {
     const s = this.gonderilen.get(g.ettn);
     if (!s) return { durum: 'gonderildi', mesaj: 'Test: fatura alıcıya iletildi, yanıt bekleniyor' };
@@ -90,10 +117,17 @@ export class TestEntegrator implements Entegrator {
 const xmlKac = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]!);
 const etiketOku = (xml: string, ad: string) => xml.match(new RegExp(`<(?:\\w+:)?${ad}[^>]*>([^<]*)</(?:\\w+:)?${ad}>`))?.[1];
 
+function durumCoz(ad: string, yanit: string): GonderimSonucu {
+  const kod = etiketOku(yanit, 'STATUS') ?? '';
+  const aciklama = etiketOku(yanit, 'STATUS_DESCRIPTION') ?? kod;
+  const durum: EntegratorDurumu = /RED|REJECT/i.test(kod) ? 'red' : /KABUL|ACCEPT|SUCCEED|BASARI/i.test(kod) ? 'kabul' : /HATA|ERROR|FAIL/i.test(kod) ? 'hata' : 'gonderildi';
+  return { durum, mesaj: `${ad}: ${aciklama}` };
+}
+
 interface SoapProfili {
   ad: 'edm' | 'izibiz';
   /** Oturum ve fatura servislerinin adresleri. */
-  adresler: (test: boolean) => { oturum: string; fatura: string };
+  adresler: (test: boolean) => { oturum: string; fatura: string; irsaliye: string };
   isimAlani: string;
 }
 
@@ -105,6 +139,7 @@ const PROFILLER: Record<'edm' | 'izibiz', SoapProfili> = {
     adresler: (test) => ({
       oturum: process.env.IZIBIZ_OTURUM_URL ?? `https://${test ? 'efaturatest' : 'efatura'}.izibiz.com.tr/AuthenticationWS`,
       fatura: process.env.IZIBIZ_FATURA_URL ?? `https://${test ? 'efaturatest' : 'efatura'}.izibiz.com.tr/EInvoiceWS`,
+      irsaliye: process.env.IZIBIZ_IRSALIYE_URL ?? `https://${test ? 'efaturatest' : 'efatura'}.izibiz.com.tr/EIrsaliyeWS/EIrsaliye`,
     }),
   },
   edm: {
@@ -112,7 +147,7 @@ const PROFILLER: Record<'edm' | 'izibiz', SoapProfili> = {
     isimAlani: 'http://tempuri.org/',
     adresler: (test) => {
       const u = process.env.EDM_URL ?? (test ? 'https://test.edmbilisim.com.tr/EFaturaEDM21ea/EFaturaEDM.svc' : 'https://portal2.edmbilisim.com.tr/EFaturaEDM/EFaturaEDM.svc');
-      return { oturum: u, fatura: u };
+      return { oturum: u, fatura: u, irsaliye: process.env.EDM_IRSALIYE_URL ?? u };
     },
   },
 };
@@ -173,15 +208,42 @@ export class SoapEntegrator implements Entegrator {
     }
   }
 
+  /**
+   * e-İrsaliye: entegratörlerin irsaliye servisine DESPATCHADVICE olarak iletilir.
+   * İşlem adları test hesabıyla doğrulanmalıdır (README, "e-İrsaliye").
+   */
+  async irsaliyeGonder(g: IrsaliyeGirdisi): Promise<GonderimSonucu> {
+    try {
+      await this.girisYap();
+      const a = this.profil.adresler(this.ayar.testOrtami);
+      const icerik = Buffer.from(g.xml, 'utf8').toString('base64');
+      await this.cagir(a.irsaliye, 'SendDespatchAdvice', `${this.baslik()}
+        <SENDER vkn="${xmlKac(g.gondericiVkn)}" alias="${xmlKac(g.gondericiEtiket ?? '')}"/>
+        <RECEIVER vkn="${xmlKac(g.aliciVkn)}" alias="${xmlKac(g.aliciEtiket ?? '')}"/>
+        <DESPATCHADVICE ID="${xmlKac(g.no)}" UUID="${g.ettn}"><CONTENT>${icerik}</CONTENT></DESPATCHADVICE>`);
+      return { durum: 'gonderildi', mesaj: `${this.ad}: irsaliye entegratöre iletildi` };
+    } catch (e) {
+      return { durum: 'hata', mesaj: `${this.ad}: ${(e as Error).message}` };
+    }
+  }
+
+  async irsaliyeDurumu(g: { ettn: string }): Promise<GonderimSonucu> {
+    try {
+      await this.girisYap();
+      const a = this.profil.adresler(this.ayar.testOrtami);
+      const yanit = await this.cagir(a.irsaliye, 'GetDespatchAdviceStatus', `${this.baslik()}<UUID>${g.ettn}</UUID>`);
+      return durumCoz(this.ad, yanit);
+    } catch (e) {
+      return { durum: 'hata', mesaj: `${this.ad}: ${(e as Error).message}` };
+    }
+  }
+
   async durumSorgula(g: { ettn: string; senaryo: GonderimGirdisi['senaryo'] }): Promise<GonderimSonucu> {
     try {
       await this.girisYap();
       const a = this.profil.adresler(this.ayar.testOrtami);
       const yanit = await this.cagir(a.fatura, 'GetInvoiceStatus', `${this.baslik()}<INVOICE UUID="${g.ettn}"/>`);
-      const kod = etiketOku(yanit, 'STATUS') ?? '';
-      const aciklama = etiketOku(yanit, 'STATUS_DESCRIPTION') ?? kod;
-      const durum: EntegratorDurumu = /RED|REJECT/i.test(kod) ? 'red' : /KABUL|ACCEPT|SUCCEED|BASARI/i.test(kod) ? 'kabul' : /HATA|ERROR|FAIL/i.test(kod) ? 'hata' : 'gonderildi';
-      return { durum, mesaj: `${this.ad}: ${aciklama}` };
+      return durumCoz(this.ad, yanit);
     } catch (e) {
       return { durum: 'hata', mesaj: `${this.ad}: ${(e as Error).message}` };
     }

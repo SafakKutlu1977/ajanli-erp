@@ -54,6 +54,13 @@ export async function ornekVeriYukle(sql: Sql, parola: string): Promise<OrnekVer
       (${ag.id}, ${merkez.id}, true, 'AMB-001', 'Burger kutusu', 'ADET', 20, 500, false)
       RETURNING id, kod`;
     await tx`UPDATE erp.urun SET alis_kdv = kdv_orani, iade_kdv = kdv_orani WHERE ag_id = ${ag.id}`;
+    // Depoda toplama sırası raf/reyon koduna göre çıkar.
+    await tx`UPDATE erp.urun SET raf_reyon = CASE kod WHEN 'HAM-001' THEN 'S1-A-01' WHEN 'HAM-002' THEN 'K2-B-04'
+      WHEN 'HAM-003' THEN 'S1-A-03' WHEN 'HAM-004' THEN 'D1-C-02' ELSE 'K1-A-01' END WHERE ag_id = ${ag.id}`;
+    // Sevkiyat: irsaliye serisi ve dağıtım aracı
+    await tx`UPDATE erp.firma SET irsaliye_on_eki = 'ORI' WHERE id = ${merkez.id}`;
+    await tx`INSERT INTO erp.arac (firma_id, plaka, ad, sofor_ad, sofor_tckn, kapasite_kg)
+      VALUES (${merkez.id}, '34DWN101', 'Soğuk zincir kamyonet', 'Mehmet Demir', '10000000146', 1500)`;
     const u = Object.fromEntries(urunler.map((r) => [r.kod, r.id]));
     await tx`INSERT INTO erp.stok_hareket (firma_id, depo_id, urun_id, tur, yon, miktar, birim_maliyet, aciklama) VALUES
       (${merkez.id}, ${mdDepo.id}, ${u['HAM-001']}, 'acilis', 1, 2400, 18.50, 'Açılış stoğu'),
@@ -72,6 +79,7 @@ export async function ornekVeriYukle(sql: Sql, parola: string): Promise<OrnekVer
     const [kdkCari] = await tx`INSERT INTO erp.cari (firma_id, kod, tur, unvan, vergi_no, vergi_dairesi, risk_limiti, il, ilce, adres, efatura_mukellefi, efatura_etiket)
       VALUES (${merkez.id}, 'F-001', 'musteri', 'Kadıköy Burger Ltd. Şti.', '2222222222', 'Kadıköy', 250000, 'İstanbul', 'Kadıköy',
               'Moda Cad. No:10', true, 'urn:mail:defaultpk@kadikoyburger.example') RETURNING id`;
+    await tx`UPDATE erp.cari SET eirsaliye_etiket = 'urn:mail:irsaliyepk@kadikoyburger.example' WHERE id = ${kdkCari.id}`;
     await tx`INSERT INTO erp.cari_hareket (firma_id, cari_id, belge_turu, belge_no, aciklama, borc) VALUES
       (${merkez.id}, ${kdkCari.id}, 'fatura', 'MRK2026000045', 'Haftalık ikmal', 18250.00)`;
     await tx`INSERT INTO erp.cari (firma_id, kod, tur, unvan, telefon)

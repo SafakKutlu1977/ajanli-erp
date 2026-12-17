@@ -3,6 +3,7 @@ import { SIPARIS_DURUMLARI, satirTutari, siparisToplamlari, type SiparisDurumu }
 import { useBaglam } from '../baglam';
 import { Baslik, Durum, Pencere, bugun, miktar, tarih, tl, useVeri } from '../bilesenler/ortak';
 import { Ikon } from '../bilesenler/Ikon';
+import { SevkiyatPlanPenceresi, SiparisSevkiyatlari } from './Sevkiyat';
 import { FaturalaPenceresi } from './Faturalar';
 import type { Cari, Depo, SiparisDetay, SiparisTuru, Urun } from '../api/tipler';
 
@@ -156,6 +157,7 @@ export function SiparisDetaySayfasi({ id }: { id: string }) {
   const [yenile, setYenile] = useState(0);
   const [teslimAcik, setTeslimAcik] = useState(false);
   const [faturaAcik, setFaturaAcik] = useState(false);
+  const [planAcik, setPlanAcik] = useState(false);
   const [islemHata, setIslemHata] = useState<string>();
   const { veri, hata } = useVeri(() => api.siparis(firmaId, id), [firmaId, id, yenile]);
   const [teslim, setTeslim] = useState<Record<string, string>>({});
@@ -176,11 +178,14 @@ export function SiparisDetaySayfasi({ id }: { id: string }) {
           <Baslik ikon={satis ? 'satis' : 'satinalma'} baslik={veri.no}
             aciklama={<>{TUR_ADI[veri.tur]} siparişi · {veri.cariUnvan} · {tarih(veri.tarih)}{veri.teslimTarihi && ` · teslim ${tarih(veri.teslimTarihi)}`}</>}>
             {yazabilir && veri.durum === 'taslak' && <button className="ana" onClick={() => islem(() => api.siparisOnayla(firmaId, id))}><Ikon ad="onay" />Onayla</button>}
+            {yazabilir && satis && (veri.durum === 'onaylandi' || veri.durum === 'kismi') && (
+              <button className="ana" onClick={() => setPlanAcik(true)}><Ikon ad="kamyon" />Sevkiyat planla</button>
+            )}
             {yazabilir && izin('stok.yaz') && (veri.durum === 'onaylandi' || veri.durum === 'kismi') && (
-              <button className="ana" onClick={() => {
+              <button className={satis ? '' : 'ana'} title={satis ? 'Toplama ve araç adımı olmadan doğrudan stoktan düşer' : undefined} onClick={() => {
                 setTeslim(Object.fromEntries(veri.satirlar.map((s) => [s.id, String(s.miktar - s.teslimMiktar)])));
                 setTeslimAcik(true);
-              }}><Ikon ad={satis ? 'satis' : 'satinalma'} />{satis ? 'Sevk et' : 'Mal kabul'}</button>
+              }}><Ikon ad={satis ? 'satis' : 'satinalma'} />{satis ? 'Hızlı sevk' : 'Mal kabul'}</button>
             )}
             {izin('fatura.yaz') && veri.satirlar.some((s) => s.teslimMiktar > (s.faturaMiktar ?? 0)) && (
               <button onClick={() => setFaturaAcik(true)}><Ikon ad="fatura" />Faturala</button>
@@ -210,7 +215,9 @@ export function SiparisDetaySayfasi({ id }: { id: string }) {
             </div>
             {veri.aciklama && <p className="not">{veri.aciklama}</p>}
           </section>
+          {satis && <SiparisSevkiyatlari siparisId={id} yenile={yenile} />}
           <FaturalaPenceresi siparisId={id} tur={veri.tur} acik={faturaAcik} kapat={() => setFaturaAcik(false)} />
+          {satis && <SevkiyatPlanPenceresi sp={veri} acik={planAcik} kapat={() => setPlanAcik(false)} />}
           <Pencere genis baslik={satis ? `${veri.no} sevkiyatı` : `${veri.no} mal kabulü`} kaydetYazi={satis ? 'Sevk et ve stoktan düş' : 'Kabul et ve stoğa ekle'}
             acik={teslimAcik} kapat={() => setTeslimAcik(false)}
             onKaydet={async () => {

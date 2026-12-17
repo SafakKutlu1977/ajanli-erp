@@ -65,6 +65,9 @@ describe('demo API', () => {
   it('teslim edilen sipariş faturalanır, e-Fatura XML üretilir ve cari borçlanır', async () => {
     await api.giris('merkez@ornek.test', 'demo');
     const once = (await api.cari('f-merkez', 'c3')).bakiye;
+    // Açık sevkiyattaki miktar doğrudan teslim edilemez
+    await expect(api.siparisTeslim('f-merkez', 'sp2', { satirlar: [{ satirId: 'sp2-1', miktar: 100 }] })).rejects.toMatchObject({ durum: 400 });
+    await api.sevkiyatIptal('f-merkez', 'sv2');
     await api.siparisTeslim('f-merkez', 'sp2', { satirlar: [{ satirId: 'sp2-1', miktar: 100 }] });
     const f = await api.siparisFaturala('f-merkez', 'sp2', {});
     expect(f.senaryo).toBe('TICARIFATURA');
@@ -75,5 +78,23 @@ describe('demo API', () => {
     await expect(api.siparisFaturala('f-merkez', 'sp2', {})).rejects.toMatchObject({ durum: 409 });
     expect((await api.faturaGonder('f-merkez', f.id)).durum).toBe('gonderildi');
     expect((await api.faturaDurum('f-merkez', f.id)).durum).toBe('kabul');
+  });
+
+  it('sevkiyat: topla, yola çıkar, e-İrsaliye gönder, teslim et', async () => {
+    await api.giris('merkez@ornek.test', 'demo');
+    const tl = await api.toplamaListesi('f-merkez');
+    expect(tl.map((x) => x.rafReyon)).toEqual(['K1-A-01', 'S1-A-01']);
+    await api.sevkiyatTopla('f-merkez', 'sv2', [{ satirId: 'sv2-1', toplanan: 390 }, { satirId: 'sv2-2', toplanan: 1000 }]);
+    await expect(api.sevkiyatYolaCikar('f-merkez', 'sv2', { soforTckn: '12345678901' })).rejects.toMatchObject({ durum: 400 });
+    const y = await api.sevkiyatYolaCikar('f-merkez', 'sv2', {});
+    expect(y).toMatchObject({ durum: 'yolda', irsaliyeNo: 'ORI2026000000003', eDurum: 'hazir', plaka: '34DWN101' });
+    expect(await api.irsaliyeXml('f-merkez', 'sv2')).toContain('<cbc:DeliveredQuantity unitCode="C62">390</cbc:DeliveredQuantity>');
+    const sp = await api.siparis('f-merkez', 'sp2');
+    expect(sp.durum).toBe('kismi');
+    expect((await api.irsaliyeGonder('f-merkez', 'sv2')).eDurum).toBe('gonderildi');
+    expect((await api.sevkiyatTeslim('f-merkez', 'sv2', 'Zeynep Ak')).durum).toBe('teslim_edildi');
+    // Kalan 10 köfte yeniden planlanır
+    const yeni = await api.sevkiyatPlanla('f-merkez', 'sp2', {});
+    expect(yeni.satirlar.map((x) => x.miktar)).toEqual([10]);
   });
 });
