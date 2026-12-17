@@ -1,7 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useBaglam } from '../baglam';
 import { Baslik, Durum, Pencere, bugun, hataMesaji, miktar, tarih, tl, useVeri } from '../bilesenler/ortak';
 import { Ikon } from '../bilesenler/Ikon';
+import type { IzgaraSutunu } from '../bilesenler/IzgaraAraclari';
+import { AltPanel, Islem, IslemGrubu, ListeDuzeni, ListeSecenekleri, OzetSerit, SayfaSerit, SecenekKutusu, useKalici, useKisayollar, useListeIzgarasi } from '../bilesenler/ListeDuzeni';
 import type { Irsaliye, IrsaliyeDurumu, SiparisDetay } from '../api/tipler';
 
 type Yon = 'satis' | 'alis';
@@ -20,123 +22,131 @@ export function Irsaliyeler() {
   const { api, firmaId, izin, git } = useBaglam();
   const [yon, setYon] = useState<Yon>(() => (sessionStorage.getItem('erp.irsaliye.yon') as Yon) || 'satis');
   const [durum, setDurum] = useState<DurumSecimi>('bekleyen');
-  const [ara, setAra] = useState('');
   const [baslangic, setBaslangic] = useState('');
   const [bitis, setBitis] = useState('');
   const [secili, setSecili] = useState<string[]>([]);
   const [faturaAcik, setFaturaAcik] = useState(false);
-  const { veri, hata } = useVeri(() => api.irsaliyeler(firmaId, { yon }), [firmaId, yon]);
+  const [altGoster, setAltGoster] = useKalici('erp.irsaliyeliste.alt', true);
+  const [mesaj, setMesaj] = useState<{ hata?: boolean; metin: string }>();
+  const { veri, hata, yenile } = useVeri(() => api.irsaliyeler(firmaId, { yon }), [firmaId, yon]);
   const yonSec = (y: Yon) => { setYon(y); setSecili([]); try { sessionStorage.setItem('erp.irsaliye.yon', y); } catch { /* yok say */ } };
+  const satis = yon === 'satis';
 
-  const liste = useMemo(() => {
-    const a = ara.trim().toLocaleLowerCase('tr');
-    return (veri ?? []).filter((i) => (durum === 'hepsi' || (durum === 'bekleyen' ? faturalanabilir(i) : i.durum === durum))
-      && (!baslangic || i.tarih >= baslangic) && (!bitis || i.tarih <= bitis)
-      && (!a || [i.no, i.cariUnvan, i.cariKodu, i.siparisNo, i.belgeNo ?? '', i.plaka ?? ''].some((v) => v.toLocaleLowerCase('tr').includes(a))));
-  }, [veri, durum, ara, baslangic, bitis]);
+  const secilenler = (veri ?? []).filter((i) => secili.includes(i.id));
+  const seciliCari = secilenler[0]?.cariId;
+  const faturaYetkisi = izin('fatura.yaz');
+  const sutunlar: IzgaraSutunu<Irsaliye>[] = [
+    { ad: 'no', baslik: 'İrsaliye no', deger: (i) => i.no, goster: (i) => <span className="kod">{i.no}</span> },
+    { ad: 'tarih', baslik: 'Tarih', deger: (i) => i.tarih, metin: (i) => tarih(i.tarih), goster: (i) => tarih(i.tarih) },
+    { ad: 'cariKodu', baslik: 'Cari kodu', deger: (i) => i.cariKodu, goster: (i) => <span className="kod">{i.cariKodu}</span> },
+    { ad: 'cari', baslik: satis ? 'Müşteri' : 'Tedarikçi', deger: (i) => i.cariUnvan, goster: (i) => <b>{i.cariUnvan}</b> },
+    { ad: 'siparis', baslik: 'Sipariş', deger: (i) => i.siparisNo, goster: (i) => <span className="kod">{i.siparisNo}</span> },
+    { ad: 'depo', baslik: 'Depo', deger: (i) => i.depoAdi },
+    { ad: 'arac', baslik: satis ? 'Plaka' : 'Belge no', deger: (i) => (satis ? i.plaka : i.belgeNo), goster: (i) => <span className="kod">{(satis ? i.plaka : i.belgeNo) ?? ''}</span> },
+    { ad: 'sofor', baslik: 'Şoför', deger: (i) => i.soforAd },
+    { ad: 'sevkiyat', baslik: 'Sevkiyat', deger: (i) => i.sevkiyatNo, goster: (i) => (i.sevkiyatNo ? <span className="kod"><Ikon ad="kamyon" boyut={14} /> {i.sevkiyatNo}</span> : '') },
+    { ad: 'kalem', baslik: 'Kalem', s: true, deger: (i) => i.satirSayisi },
+    { ad: 'miktar', baslik: 'Miktar', s: true, deger: (i) => i.toplamMiktar, metin: (i) => miktar(i.toplamMiktar), goster: (i) => miktar(i.toplamMiktar) },
+    { ad: 'tutar', baslik: 'Tutar', s: true, deger: (i) => i.tutar, metin: (i) => tl(i.tutar), goster: (i) => <b>{tl(i.tutar)}</b> },
+    { ad: 'durum', baslik: 'Fatura', deger: (i) => DURUM[i.durum].ad, goster: (i) => <IrsaliyeDurumEtiketi durum={i.durum} /> },
+  ];
+  const iz = useListeIzgarasi<Irsaliye>({
+    ad: 'irsaliyeliste', satirlar: veri, sutunlar, gizli: ['cariKodu', 'sofor', 'kalem', 'depo'], kimlik: (i) => i.id, ac: (i) => git(`irsaliye-${i.id}`),
+    ekKosul: (i) => (durum === 'hepsi' || (durum === 'bekleyen' ? faturalanabilir(i) : i.durum === durum)) && (!baslangic || i.tarih >= baslangic) && (!bitis || i.tarih <= bitis),
+    satirSinifi: (i) => (i.iptal ? 'soluk' : ''),
+    isaret: faturaYetkisi ? { secili, degistir: (ids) => {
+      // Tek faturada yalnızca aynı carinin irsaliyeleri birleşir.
+      const ilk = (veri ?? []).find((i) => ids.includes(i.id))?.cariId;
+      setSecili(ids.filter((id) => (veri ?? []).find((i) => i.id === id)?.cariId === ilk));
+    }, secilebilir: (i) => faturalanabilir(i) && (!seciliCari || seciliCari === i.cariId), baslik: 'Seç' } : undefined,
+    altBilgi: (l) => <>Toplam <b>{tl(l.reduce((t, i) => t + i.tutar, 0))}</b> (KDV hariç)</>,
+    bosMetin: `Henüz ${satis ? 'satış' : 'alış'} irsaliyesi yok. Sipariş ekranındaki "İrsaliye oluştur" düğmesiyle ya da sevkiyat yola çıkınca oluşur.`,
+  });
+  const sec = iz.sec;
+  const detay = useVeri(() => (sec && altGoster ? api.irsaliye(firmaId, sec.id) : Promise.resolve(undefined)), [firmaId, sec?.id, altGoster, veri]);
+  const iptalEdilebilir = !!sec && !sec.iptal && !sec.sevkiyatId && sec.durum === 'acik' && izin('siparis.yaz') && izin('stok.yaz');
+  const iptal = async () => {
+    if (!sec || !confirm(`${sec.no} iptal edilsin mi? Stok hareketleri geri alınır.`)) return;
+    setMesaj(undefined);
+    try { await api.irsaliyeIptal(firmaId, sec.id); setMesaj({ metin: `${sec.no} iptal edildi.` }); yenile(); } catch (e) { setMesaj({ hata: true, metin: hataMesaji(e) }); }
+  };
+  const tekFatura = () => { if (sec && faturalanabilir(sec)) { setSecili([sec.id]); setFaturaAcik(true); } };
+  useKisayollar({ F5: yenile, F4: !!sec && (() => git(`irsaliye-${sec.id}`)) });
 
   const bekleyen = veri?.filter(faturalanabilir) ?? [];
   const buAy = bugun().slice(0, 7);
-  const secilenler = (veri ?? []).filter((i) => secili.includes(i.id));
-  const seciliCari = secilenler[0]?.cariId;
   const sayac = (d: DurumSecimi) => (veri ?? []).filter((i) => d === 'hepsi' || (d === 'bekleyen' ? faturalanabilir(i) : i.durum === d)).length;
-  const sec = (i: Irsaliye) => setSecili((x) => (x.includes(i.id) ? x.filter((y) => y !== i.id) : [...x, i.id]));
-  const secilebilir = (i: Irsaliye) => faturalanabilir(i) && (!seciliCari || seciliCari === i.cariId);
-  const hepsiSecilebilir = liste.filter(secilebilir);
-  const faturaYetkisi = izin('fatura.yaz');
 
   return (
     <>
-      <Baslik ikon="irsaliye" baslik="İrsaliyeler" aciklama="Siparişten kesilen sevk ve mal kabul irsaliyeleri. Aynı carinin irsaliyelerini seçip tek faturada birleştirebilirsiniz.">
-        {faturaYetkisi && <button className="ana" disabled={!secilenler.length} onClick={() => setFaturaAcik(true)}>
-          <Ikon ad="fatura" />{secilenler.length ? `Seçilenleri faturala (${secilenler.length})` : 'Seçilenleri faturala'}
-        </button>}
-      </Baslik>
-
-      <div className="secmeli sekme" role="tablist">
-        {(['satis', 'alis'] as const).map((t) => (
-          <button key={t} role="tab" aria-selected={yon === t} className={yon === t ? 'secili' : ''} onClick={() => yonSec(t)}>
-            <Ikon ad={t === 'satis' ? 'kamyon' : 'satinalma'} />{t === 'satis' ? 'Satış irsaliyeleri' : 'Alış irsaliyeleri'}
-          </button>
-        ))}
-      </div>
-
-      <Durum hata={hata} yukleniyor={!veri} />
-      {veri && (
-        <>
-          <div className="rakamlar">
-            <div className={bekleyen.length ? 'uyari' : ''}><span className="rakam-ikon v"><Ikon ad="irsaliye" /></span><b>{bekleyen.length}</b><span>Faturalanmayı bekleyen</span></div>
-            <div><span className="rakam-ikon"><Ikon ad="para" /></span><b>{tl(bekleyen.reduce((t, i) => t + i.tutar, 0))}</b><span>Bekleyen tutar (KDV hariç)</span></div>
-            <div><span className="rakam-ikon iyi"><Ikon ad="onay" /></span><b>{veri.filter((i) => i.tarih.startsWith(buAy) && !i.iptal).length}</b><span>Bu ay kesilen</span></div>
-            <div><span className="rakam-ikon"><Ikon ad="kamyon" /></span><b>{veri.filter((i) => i.sevkiyatId).length}</b><span>Sevkiyattan gelen</span></div>
+      <SayfaSerit ikon="irsaliye" baslik="İrsaliyeler" sayi={`${iz.liste.length} kayıt`}>
+        <div className="secmeli sekme" role="tablist">
+          {(['satis', 'alis'] as const).map((t) => (
+            <button key={t} role="tab" aria-selected={yon === t} className={yon === t ? 'secili' : ''} onClick={() => yonSec(t)}>
+              <Ikon ad={t === 'satis' ? 'kamyon' : 'satinalma'} />{t === 'satis' ? 'Satış' : 'Alış'}
+            </button>
+          ))}
+        </div>
+        <div className="secmeli sekme irs-durum" role="group" aria-label="Fatura durumu">
+          {DURUM_SECIMLERI.map(([k, ad]) => (
+            <button key={k} aria-pressed={durum === k} className={durum === k ? 'secili' : ''} onClick={() => setDurum(k)}>{ad} <small>{sayac(k)}</small></button>
+          ))}
+        </div>
+      </SayfaSerit>
+      {veri && <OzetSerit ogeler={[
+        { ikon: 'irsaliye', deger: bekleyen.length, ad: 'faturalanmayı bekleyen', uyari: bekleyen.length > 0 },
+        { ikon: 'para', deger: tl(bekleyen.reduce((t, i) => t + i.tutar, 0)), ad: 'bekleyen tutar (KDV hariç)' },
+        { ikon: 'onay', deger: veri.filter((i) => i.tarih.startsWith(buAy) && !i.iptal).length, ad: 'bu ay kesilen' },
+        { ikon: 'kamyon', deger: veri.filter((i) => i.sevkiyatId).length, ad: 'sevkiyattan gelen' },
+      ]} />}
+      <ListeDuzeni panel={<>
+        <IslemGrubu anahtar="irsaliye.islem" baslik="İşlemler">
+          <Islem ikon="not" yazi="Aç" kisayol="F4" disabled={!sec} onClick={() => sec && git(`irsaliye-${sec.id}`)} />
+          {faturaYetkisi && <Islem ikon="fatura" yazi={secilenler.length ? `Seçilenleri faturala (${secilenler.length})` : 'Seçilenleri faturala'} disabled={!secilenler.length} onClick={() => setFaturaAcik(true)} />}
+          {faturaYetkisi && <Islem ikon="fatura" yazi="Bu irsaliyeyi faturala" disabled={!sec || !faturalanabilir(sec)} onClick={tekFatura} />}
+          <Islem ikon="siparisler" yazi="Siparişe git" disabled={!sec} onClick={() => sec && git(`siparis-${sec.siparisId}`)} />
+          <Islem ikon="yenile" yazi="Tazele" kisayol="F5" onClick={yenile} />
+        </IslemGrubu>
+        <IslemGrubu anahtar="irsaliye.silme" baslik="Silme işlemleri">
+          <Islem ikon="sil" yazi="İptal et" tehlike disabled={!iptalEdilebilir} onClick={iptal}
+            title={sec?.sevkiyatId ? 'Sevkiyattan gelen irsaliye sevkiyattan yönetilir' : 'Faturalanmamış irsaliye iptal edilir, stok geri alınır'} />
+        </IslemGrubu>
+        <IslemGrubu anahtar="irsaliye.yardimci" baslik="Yardımcı işlemler">
+          <Islem ikon="siparisler" yazi="Siparişler" onClick={() => git('siparisler')} />
+          <Islem ikon="kamyon" yazi="Sevkiyat panosu" onClick={() => git('sevkiyat')} />
+          <Islem ikon="fatura" yazi="Faturalar" onClick={() => git('faturalar')} />
+        </IslemGrubu>
+      </>}>
+        {mesaj && <div className={mesaj.hata ? 'hata' : 'basari'} role="status">{!mesaj.hata && <Ikon ad="onay" />}{mesaj.metin}</div>}
+        <Durum hata={hata} yukleniyor={!veri} />
+        {secilenler.length > 0 && (
+          <div className="secim-cubugu" role="status">
+            <span><b>{secilenler.length} irsaliye</b> · {secilenler[0].cariUnvan}</span>
+            <span className="tutar">{tl(secilenler.reduce((t, i) => t + i.tutar, 0))} <small>KDV hariç</small></span>
+            <button className="sade" onClick={() => setSecili([])}>Seçimi temizle</button>
+            <button className="ana" onClick={() => setFaturaAcik(true)}><Ikon ad="fatura" />Faturala</button>
           </div>
-
-          <section className="panel irsaliye-liste">
-            <div className="irs-filtre">
-              <div className="cipler" role="group" aria-label="Fatura durumu">
-                {DURUM_SECIMLERI.map(([k, ad]) => (
-                  <button key={k} type="button" className={`cip secim ${durum === k ? 'secili' : ''}`} aria-pressed={durum === k} onClick={() => setDurum(k)}>
-                    {ad}<span className="sayi">{sayac(k)}</span>
-                  </button>
-                ))}
-              </div>
-              <label className="ara-kutu"><Ikon ad="ara" boyut={18} /><input id="irs-ara" type="search" placeholder="No, cari, sipariş, plaka ara" value={ara} onChange={(e) => setAra(e.target.value)} aria-label="İrsaliye ara" /></label>
-              <label className="tarih-kutu">Başlangıç<input id="irs-bas" type="date" value={baslangic} onChange={(e) => setBaslangic(e.target.value)} /></label>
-              <label className="tarih-kutu">Bitiş<input id="irs-bit" type="date" value={bitis} onChange={(e) => setBitis(e.target.value)} /></label>
-            </div>
-
-            {liste.length === 0 ? (
-              <p className="bos">{veri.length === 0
-                ? `Henüz ${yon === 'satis' ? 'satış' : 'alış'} irsaliyesi yok. Sipariş ekranındaki "İrsaliye oluştur" düğmesiyle ya da sevkiyat yola çıkınca oluşur.`
-                : 'Bu filtreye uyan irsaliye yok.'}</p>
-            ) : (
-              <div className="scroll"><table className="stack">
-                <thead><tr>
-                  {faturaYetkisi && <th className="secim-sutun">
-                    <input type="checkbox" aria-label="Görünen faturalanabilir irsaliyelerin hepsini seç" disabled={!hepsiSecilebilir.length}
-                      checked={hepsiSecilebilir.length > 0 && hepsiSecilebilir.every((i) => secili.includes(i.id))}
-                      onChange={(e) => {
-                        const hedef = seciliCari ? hepsiSecilebilir : hepsiSecilebilir.filter((i) => i.cariId === hepsiSecilebilir[0]?.cariId);
-                        setSecili(e.target.checked ? [...new Set([...secili, ...hedef.map((i) => i.id)])] : secili.filter((id) => !hedef.some((i) => i.id === id)));
-                      }} />
-                  </th>}
-                  <th>İrsaliye</th><th>Tarih</th><th>{yon === 'satis' ? 'Müşteri' : 'Tedarikçi'}</th><th>{yon === 'satis' ? 'Araç' : 'Belge no'}</th>
-                  <th className="s">Miktar</th><th className="s">Tutar</th><th>Fatura</th>
-                </tr></thead>
-                <tbody>{liste.map((i) => {
-                  const kilit = !secilebilir(i);
-                  return (
-                    <tr key={i.id} className={`tik ${secili.includes(i.id) ? 'secili-satir' : ''}`} onClick={() => git(`irsaliye-${i.id}`)}>
-                      {faturaYetkisi && <td className="secim-sutun" data-l="Seç" onClick={(e) => e.stopPropagation()}>
-                        <input type="checkbox" aria-label={`${i.no} seç`} checked={secili.includes(i.id)} disabled={kilit && !secili.includes(i.id)}
-                          title={!faturalanabilir(i) ? 'Bu irsaliye faturalanamaz' : kilit ? 'Tek faturada yalnızca aynı carinin irsaliyeleri birleşir' : undefined}
-                          onChange={() => sec(i)} />
-                      </td>}
-                      <td data-l="İrsaliye" className="kod"><a href={`#irsaliye-${i.id}`} onClick={(e) => e.stopPropagation()}>{i.no}</a>
-                        {i.sevkiyatNo && <div className="irs-kaynak"><Ikon ad="kamyon" boyut={14} />{i.sevkiyatNo}</div>}</td>
-                      <td data-l="Tarih">{tarih(i.tarih)}</td>
-                      <td data-l="Cari"><b>{i.cariUnvan}</b><div className="kod">{i.siparisNo} · {i.depoAdi}</div></td>
-                      <td data-l={yon === 'satis' ? 'Araç' : 'Belge no'} className="kod">{(yon === 'satis' ? i.plaka : i.belgeNo) ?? '—'}</td>
-                      <td data-l="Miktar" className="s">{miktar(i.toplamMiktar)}<small className="soluk"> · {i.satirSayisi} kalem</small></td>
-                      <td data-l="Tutar" className="s"><b>{tl(i.tutar)}</b></td>
-                      <td data-l="Fatura"><IrsaliyeDurumEtiketi durum={i.durum} /></td>
-                    </tr>
-                  );
-                })}</tbody>
-              </table></div>
+        )}
+        {veri && iz.izgara}
+        {altGoster && sec && (
+          <AltPanel ikon="irsaliye" baslik={<>{sec.no} · {sec.cariUnvan} <small>irsaliye satırları</small></>}>
+            {!detay.veri ? <p className="bos">Yükleniyor…</p> : (
+              <table className="veri-izgara kucuk-izgara">
+                <thead><tr><th>Kod</th><th>Ürün</th><th className="s">Miktar</th><th className="s">Faturalanan</th><th className="s">Birim fiyat</th><th className="s">Tutar</th></tr></thead>
+                <tbody>{detay.veri.satirlar.map((x) => (
+                  <tr key={x.id}><td className="kod">{x.urunKodu}</td><td>{x.urunAdi}</td><td className="s">{miktar(x.miktar)} {x.birim}</td>
+                    <td className="s">{miktar(x.faturaMiktar)}</td><td className="s">{tl(x.birimFiyat)}</td><td className="s"><b>{tl(x.tutar)}</b></td></tr>
+                ))}</tbody>
+              </table>
             )}
-          </section>
-
-          {secilenler.length > 0 && (
-            <div className="secim-cubugu" role="status">
-              <span><b>{secilenler.length} irsaliye</b> · {secilenler[0].cariUnvan}</span>
-              <span className="tutar">{tl(secilenler.reduce((t, i) => t + i.tutar, 0))} <small>KDV hariç</small></span>
-              <button className="sade" onClick={() => setSecili([])}>Seçimi temizle</button>
-              <button className="ana" onClick={() => setFaturaAcik(true)}><Ikon ad="fatura" />Faturala</button>
-            </div>
-          )}
-        </>
-      )}
+          </AltPanel>
+        )}
+        <ListeSecenekleri>
+          <label className="kutu tarih-secenek">Başlangıç<input id="irs-bas" type="date" value={baslangic} onChange={(e) => setBaslangic(e.target.value)} /></label>
+          <label className="kutu tarih-secenek">Bitiş<input id="irs-bit" type="date" value={bitis} onChange={(e) => setBitis(e.target.value)} /></label>
+          <SecenekKutusu etiket="İrsaliye satırlarını göster" deger={altGoster} degistir={setAltGoster} />
+        </ListeSecenekleri>
+      </ListeDuzeni>
       <IrsaliyeFaturalaPenceresi irsaliyeler={secilenler} yon={yon} acik={faturaAcik} kapat={() => setFaturaAcik(false)} />
     </>
   );

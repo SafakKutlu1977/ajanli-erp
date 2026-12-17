@@ -1,8 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { TEKLIF_DURUMLARI, epostaGecerliMi, teklifEpostaKonusu, teklifHtml, type TeklifDurumu } from '@erp/ortak';
 import { useBaglam } from '../baglam';
 import { Baslik, Durum, Pencere, bugun, miktar, tarih, tl, useVeri } from '../bilesenler/ortak';
 import { Ikon } from '../bilesenler/Ikon';
+import type { IzgaraSutunu } from '../bilesenler/IzgaraAraclari';
+import { AltPanel, Islem, IslemGrubu, ListeDuzeni, ListeSecenekleri, OzetSerit, SayfaSerit, SecenekKutusu, useKalici, useKisayollar, useListeIzgarasi } from '../bilesenler/ListeDuzeni';
 import { SatirlarAlani, Toplamlar, formSatiri, formToplamlari, useSatirlar } from './Siparisler';
 import type { Cari, Depo, Teklif, TeklifDetay, Urun } from '../api/tipler';
 
@@ -28,62 +30,112 @@ const SEKMELER: { ad: Sekme; baslik: string }[] = [
 export function Teklifler() {
   const { api, firmaId, izin, git } = useBaglam();
   const [sekme, setSekme] = useState<Sekme>('acik');
-  const [ara, setAra] = useState('');
   const [yeniAcik, setYeniAcik] = useState(false);
-  const { veri, hata } = useVeri(() => api.teklifler(firmaId), [firmaId]);
+  const [altGoster, setAltGoster] = useKalici('erp.teklifliste.alt', true);
+  const [mesaj, setMesaj] = useState<{ hata?: boolean; metin: string }>();
+  const { veri, hata, yenile } = useVeri(() => api.teklifler(firmaId), [firmaId]);
+  const yazabilir = izin('siparis.yaz');
 
-  const liste = useMemo(() => {
-    const a = ara.trim().toLocaleLowerCase('tr');
-    return (veri ?? []).filter((t) => (sekme === 'tumu' || (sekme === 'acik' ? acikMi(t) : sekme === 'onaylandi' ? t.durum === 'onaylandi' : t.durum === 'reddedildi' || t.durum === 'iptal'))
-      && (!a || `${t.no} ${t.cariUnvan} ${t.cariKodu} ${t.siparisNo ?? ''}`.toLocaleLowerCase('tr').includes(a)));
-  }, [veri, sekme, ara]);
+  const sutunlar: IzgaraSutunu<Teklif>[] = [
+    { ad: 'no', baslik: 'No', deger: (t) => t.no, goster: (t) => <span className="kod">{t.no}</span> },
+    { ad: 'tarih', baslik: 'Tarih', deger: (t) => t.tarih, metin: (t) => tarih(t.tarih), goster: (t) => tarih(t.tarih) },
+    { ad: 'cariKodu', baslik: 'Cari kodu', deger: (t) => t.cariKodu, goster: (t) => <span className="kod">{t.cariKodu}</span> },
+    { ad: 'cari', baslik: 'Müşteri', deger: (t) => t.cariUnvan, goster: (t) => <b>{t.cariUnvan}</b> },
+    { ad: 'gecerlilik', baslik: 'Geçerlilik', deger: (t) => t.gecerlilikTarihi, metin: (t) => (t.gecerlilikTarihi ? tarih(t.gecerlilikTarihi) : ''),
+      goster: (t) => (t.gecerlilikTarihi ? <span className={suresiDoldu(t) ? 'suresi-doldu' : ''}>{tarih(t.gecerlilikTarihi)}{suresiDoldu(t) && ' · doldu'}</span> : '') },
+    { ad: 'durum', baslik: 'Durum', deger: (t) => TEKLIF_DURUMLARI[t.durum], goster: (t) => <TeklifDurumEtiketi durum={t.durum} /> },
+    { ad: 'kalem', baslik: 'Kalem', s: true, deger: (t) => t.satirSayisi ?? 0 },
+    { ad: 'gonderim', baslik: 'E-posta', deger: (t) => (t.sonGonderim ? 'Gönderildi' : 'Gönderilmedi'),
+      goster: (t) => (t.sonGonderim ? <span className="kod"><Ikon ad="eposta" boyut={14} /> {tarih(t.sonGonderim.slice(0, 10))}</span> : '') },
+    { ad: 'depo', baslik: 'Depo', deger: (t) => t.depoAdi },
+    { ad: 'siparis', baslik: 'Sipariş', deger: (t) => t.siparisNo, goster: (t) => <span className="kod">{t.siparisNo ?? ''}</span> },
+    { ad: 'ara', baslik: 'Ara toplam', s: true, deger: (t) => t.araToplam, metin: (t) => tl(t.araToplam), goster: (t) => tl(t.araToplam) },
+    { ad: 'tutar', baslik: 'Tutar', s: true, deger: (t) => t.genelToplam, metin: (t) => tl(t.genelToplam), goster: (t) => <b>{tl(t.genelToplam)}</b> },
+  ];
+  const iz = useListeIzgarasi<Teklif>({
+    ad: 'teklifliste', satirlar: veri, sutunlar, gizli: ['cariKodu', 'depo', 'ara'], kimlik: (t) => t.id, ac: (t) => git(`teklif-${t.id}`),
+    ekKosul: (t) => sekme === 'tumu' || (sekme === 'acik' ? acikMi(t) : sekme === 'onaylandi' ? t.durum === 'onaylandi' : t.durum === 'reddedildi' || t.durum === 'iptal'),
+    satirSinifi: (t) => (t.durum === 'iptal' ? 'soluk' : ''),
+    altBilgi: (l) => <>Toplam <b>{tl(l.reduce((t, x) => t + x.genelToplam, 0))}</b></>,
+    bosMetin: 'Henüz teklif yok. Yeni teklif ile ilk teklifinizi hazırlayın.',
+  });
+  const sec = iz.sec;
+  const detay = useVeri(() => (sec && altGoster ? api.teklif(firmaId, sec.id) : Promise.resolve(undefined)), [firmaId, sec?.id, altGoster, veri]);
+  const islem = async (fn: () => Promise<unknown>, metin: string) => {
+    setMesaj(undefined);
+    try { await fn(); setMesaj({ metin }); yenile(); } catch (e) { setMesaj({ hata: true, metin: e instanceof Error ? e.message : 'İşlem başarısız.' }); }
+  };
+  const onayla = () => sec && acikMi(sec) && confirm(`${sec.no} onaylansın mı? Aynı fiyatlarla onaylı satış siparişi açılır.`)
+    && islem(async () => { const t = await api.teklifOnayla(firmaId, sec.id); setMesaj({ metin: `${t.siparisNo} siparişi oluşturuldu.` }); }, `${sec.no} onaylandı, satış siparişi oluşturuldu.`);
+  const reddet = () => {
+    if (!sec || !acikMi(sec)) return;
+    const neden = prompt(`${sec.no} reddedildi olarak işaretlensin. Ret nedeni (isteğe bağlı):`);
+    if (neden !== null) islem(() => api.teklifReddet(firmaId, sec.id, neden.trim() || undefined), `${sec.no} reddedildi olarak kaydedildi.`);
+  };
+  const iptal = () => sec && acikMi(sec) && confirm(`${sec.no} iptal edilsin mi?`) && islem(() => api.teklifIptal(firmaId, sec.id), `${sec.no} iptal edildi.`);
+  useKisayollar({ Insert: yazabilir && (() => setYeniAcik(true)), F5: yenile, F4: !!sec && (() => git(`teklif-${sec.id}`)) });
 
   const acik = veri?.filter(acikMi) ?? [];
   const buAy = bugun().slice(0, 7);
   const onaylanan = veri?.filter((t) => t.durum === 'onaylandi') ?? [];
   const sonuclanan = onaylanan.length + (veri?.filter((t) => t.durum === 'reddedildi').length ?? 0);
+  const secAcik = !!sec && acikMi(sec);
 
   return (
     <>
-      <Baslik ikon="teklif" baslik="Satış teklifleri" aciklama="Müşteriye fiyat teklifi hazırlayın, e-postayla gönderin; müşteri onaylayınca tek tıkla satış siparişine dönüştürün.">
-        {izin('siparis.yaz') && <button className="ana" onClick={() => setYeniAcik(true)}><Ikon ad="arti" />Yeni teklif</button>}
-      </Baslik>
-      <Durum hata={hata} yukleniyor={!veri} />
-      {veri && (
-        <>
-          <div className="rakamlar">
-            <div><span className="rakam-ikon"><Ikon ad="teklif" /></span><b>{acik.length}</b><span>Açık teklif</span></div>
-            <div><span className="rakam-ikon v"><Ikon ad="para" /></span><b>{tl(acik.reduce((t, x) => t + x.genelToplam, 0))}</b><span>Açık tekliflerin tutarı (KDV dahil)</span></div>
-            <div><span className="rakam-ikon iyi"><Ikon ad="siparisler" /></span><b>{tl(onaylanan.filter((t) => (t.sonucZamani ?? t.tarih).slice(0, 7) === buAy).reduce((t, x) => t + x.genelToplam, 0))}</b><span>Bu ay siparişe dönen</span></div>
-            <div><span className="rakam-ikon"><Ikon ad="onay" /></span><b>{sonuclanan ? `%${Math.round((onaylanan.length / sonuclanan) * 100)}` : '–'}</b><span>Kazanma oranı</span></div>
-          </div>
-          <div className="teklif-arac">
-            <div className="secmeli sekme" role="tablist">
-              {SEKMELER.map((s) => (
-                <button key={s.ad} role="tab" aria-selected={sekme === s.ad} className={sekme === s.ad ? 'secili' : ''} onClick={() => setSekme(s.ad)}>{s.baslik}</button>
-              ))}
-            </div>
-            <label className="ara-kutu"><Ikon ad="ara" boyut={18} /><input aria-label="Teklif ara" placeholder="No, müşteri ya da sipariş ara" value={ara} onChange={(e) => setAra(e.target.value)} /></label>
-          </div>
-          <section className="panel">
-            {liste.length === 0 ? <p className="bos">{veri.length === 0 ? 'Henüz teklif yok. Yeni teklif ile ilk teklifinizi hazırlayın.' : 'Bu listede teklif yok.'}</p> : (
-              <div className="scroll"><table className="stack">
-                <thead><tr><th>No</th><th>Tarih</th><th>Müşteri</th><th>Geçerlilik</th><th>Durum</th><th className="s">Tutar</th></tr></thead>
-                <tbody>{liste.map((t) => (
-                  <tr key={t.id} className="tik" onClick={() => git(`teklif-${t.id}`)}>
-                    <td data-l="No" className="kod"><a href={`#teklif-${t.id}`} onClick={(e) => e.stopPropagation()}>{t.no}</a>
-                      {t.siparisNo && <div className="irs-kaynak"><Ikon ad="siparisler" boyut={14} />{t.siparisNo}</div>}</td>
-                    <td data-l="Tarih">{tarih(t.tarih)}</td>
-                    <td data-l="Müşteri"><b>{t.cariUnvan}</b><div className="kod">{t.satirSayisi} kalem{t.sonGonderim ? ' · e-postayla gönderildi' : ''}</div></td>
-                    <td data-l="Geçerlilik">{t.gecerlilikTarihi ? <span className={suresiDoldu(t) ? 'suresi-doldu' : ''}>{tarih(t.gecerlilikTarihi)}{suresiDoldu(t) && ' · süresi doldu'}</span> : '–'}</td>
-                    <td data-l="Durum"><TeklifDurumEtiketi durum={t.durum} /></td>
-                    <td data-l="Tutar" className="s"><b>{tl(t.genelToplam)}</b></td>
-                  </tr>))}</tbody>
-              </table></div>
+      <SayfaSerit ikon="teklif" baslik="Satış teklifleri" sayi={`${iz.liste.length} kayıt`}>
+        <div className="secmeli sekme" role="tablist">
+          {SEKMELER.map((x) => (
+            <button key={x.ad} role="tab" aria-selected={sekme === x.ad} className={sekme === x.ad ? 'secili' : ''} onClick={() => setSekme(x.ad)}>{x.baslik}</button>
+          ))}
+        </div>
+      </SayfaSerit>
+      {veri && <OzetSerit ogeler={[
+        { ikon: 'teklif', deger: acik.length, ad: 'açık teklif' },
+        { ikon: 'para', deger: tl(acik.reduce((t, x) => t + x.genelToplam, 0)), ad: 'açık tutar' },
+        { ikon: 'siparisler', deger: tl(onaylanan.filter((t) => (t.sonucZamani ?? t.tarih).slice(0, 7) === buAy).reduce((t, x) => t + x.genelToplam, 0)), ad: 'bu ay siparişe dönen' },
+        { ikon: 'onay', deger: sonuclanan ? `%${Math.round((onaylanan.length / sonuclanan) * 100)}` : '–', ad: 'kazanma oranı' },
+      ]} />}
+      <ListeDuzeni panel={<>
+        <IslemGrubu anahtar="teklif.islem" baslik="İşlemler">
+          {yazabilir && <Islem ikon="arti" yazi="Yeni teklif" kisayol="Ins" onClick={() => setYeniAcik(true)} />}
+          <Islem ikon="not" yazi="Aç" kisayol="F4" disabled={!sec} onClick={() => sec && git(`teklif-${sec.id}`)} />
+          {yazabilir && <Islem ikon="eposta" yazi="E-postayla gönder" disabled={!sec || sec.durum === 'iptal' || sec.durum === 'reddedildi'} onClick={() => sec && git(`teklif-${sec.id}`)} title="Teklifi açar; gönder düğmesiyle e-posta yazılır" />}
+          {yazabilir && <Islem ikon="onay" yazi="Onayla, siparişe dönüştür" disabled={!secAcik} onClick={onayla} />}
+          {sec?.siparisId && <Islem ikon="siparisler" yazi="Siparişe git" onClick={() => git(`siparis-${sec.siparisId}`)} />}
+          <Islem ikon="yenile" yazi="Tazele" kisayol="F5" onClick={yenile} />
+        </IslemGrubu>
+        {yazabilir && <IslemGrubu anahtar="teklif.silme" baslik="Silme işlemleri">
+          <Islem ikon="kapat" yazi="Reddedildi" disabled={!secAcik} onClick={reddet} />
+          <Islem ikon="sil" yazi="İptal et" tehlike disabled={!secAcik} onClick={iptal} />
+        </IslemGrubu>}
+        <IslemGrubu anahtar="teklif.yardimci" baslik="Yardımcı işlemler">
+          <Islem ikon="siparisler" yazi="Siparişler" onClick={() => git('siparisler')} />
+          <Islem ikon="cariler" yazi="Cariler" onClick={() => git('cariler')} />
+          <Islem ikon="etiket" yazi="Fiyat grupları" onClick={() => git('fiyatgruplari')} />
+        </IslemGrubu>
+      </>}>
+        {mesaj && <div className={mesaj.hata ? 'hata' : 'basari'} role="status">{!mesaj.hata && <Ikon ad="onay" />}{mesaj.metin}</div>}
+        <Durum hata={hata} yukleniyor={!veri} />
+        {veri && iz.izgara}
+        {altGoster && sec && (
+          <AltPanel ikon="teklif" baslik={<>{sec.no} · {sec.cariUnvan} <small>teklif satırları</small></>}>
+            {!detay.veri ? <p className="bos">Yükleniyor…</p> : (
+              <table className="veri-izgara kucuk-izgara">
+                <thead><tr><th>Kod</th><th>Ürün</th><th className="s">Miktar</th><th className="s">Birim fiyat</th><th className="s">İsk.</th><th className="s">KDV</th><th className="s">Tutar</th></tr></thead>
+                <tbody>{detay.veri.satirlar.map((x) => (
+                  <tr key={x.id}><td className="kod">{x.urunKodu}</td><td>{x.urunAdi}</td><td className="s">{miktar(x.miktar)} {x.birim}</td>
+                    <td className="s">{tl(x.birimFiyat)}</td><td className="s">{x.iskontoOrani ? `%${x.iskontoOrani}` : ''}</td><td className="s">%{x.kdvOrani}</td><td className="s"><b>{tl(x.tutar)}</b></td></tr>
+                ))}</tbody>
+                <tfoot><tr><td colSpan={6}>Genel toplam (KDV dahil)</td><td className="s"><b>{tl(detay.veri.genelToplam)}</b></td></tr></tfoot>
+              </table>
             )}
-          </section>
-        </>
-      )}
+          </AltPanel>
+        )}
+        <ListeSecenekleri>
+          <SecenekKutusu etiket="Teklif satırlarını göster" deger={altGoster} degistir={setAltGoster} />
+        </ListeSecenekleri>
+      </ListeDuzeni>
       <TeklifFormu acik={yeniAcik} kapat={() => setYeniAcik(false)} kaydedildi={(t) => git(`teklif-${t.id}`)} />
     </>
   );

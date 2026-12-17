@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { useBaglam } from '../baglam';
 import { Baslik, Durum, Pencere, bugun, hataMesaji, miktar, tarih, tl, useVeri } from '../bilesenler/ortak';
 import { Ikon } from '../bilesenler/Ikon';
-import type { FaturaAyarGirdisi, FaturaDurumu, FaturaSenaryo } from '../api/tipler';
+import type { IzgaraSutunu } from '../bilesenler/IzgaraAraclari';
+import { AltPanel, Islem, IslemGrubu, ListeDuzeni, ListeSecenekleri, OzetSerit, SayfaSerit, SecenekKutusu, useKalici, useKisayollar, useListeIzgarasi } from '../bilesenler/ListeDuzeni';
+import type { Fatura, FaturaAyarGirdisi, FaturaDurumu, FaturaSenaryo } from '../api/tipler';
 
 const DURUM: Record<FaturaDurumu, { ad: string; sinif: string }> = {
   kesildi: { ad: 'Kesildi', sinif: '' }, gonderiliyor: { ad: 'Gönderiliyor', sinif: 'mavi' }, gonderildi: { ad: 'Alıcıya iletildi', sinif: 'mavi' },
@@ -16,50 +18,96 @@ export function Faturalar() {
   const { api, firmaId, izin, git } = useBaglam();
   const [yon, setYon] = useState<'satis' | 'alis'>('satis');
   const [ayarAcik, setAyarAcik] = useState(false);
-  const { veri, hata } = useVeri(() => api.faturalar(firmaId, { yon }), [firmaId, yon]);
+  const [altGoster, setAltGoster] = useKalici('erp.faturaliste.alt', true);
+  const [iptaller, setIptaller] = useKalici('erp.faturaliste.iptal', true);
+  const [mesaj, setMesaj] = useState<{ hata?: boolean; metin: string }>();
+  const { veri, hata, yenile } = useVeri(() => api.faturalar(firmaId, { yon }), [firmaId, yon]);
+  const satis = yon === 'satis';
+  const yazabilir = izin('fatura.yaz');
+  const sutunlar: IzgaraSutunu<Fatura>[] = [
+    { ad: 'no', baslik: 'Fatura no', deger: (f) => f.no, goster: (f) => <span className="kod">{f.no}</span> },
+    { ad: 'tarih', baslik: 'Tarih', deger: (f) => f.tarih, metin: (f) => tarih(f.tarih), goster: (f) => tarih(f.tarih) },
+    { ad: 'cari', baslik: 'Cari', deger: (f) => f.cariUnvan, goster: (f) => <b>{f.cariUnvan}</b> },
+    { ad: 'vkn', baslik: 'VKN / TCKN', deger: (f) => f.cariVergiNo, goster: (f) => <span className="kod">{f.cariVergiNo ?? ''}</span> },
+    { ad: 'siparis', baslik: 'Sipariş', deger: (f) => f.siparisNo, goster: (f) => <span className="kod">{f.siparisNo ?? ''}</span> },
+    { ad: 'senaryo', baslik: 'Tür', deger: (f) => SENARYO[f.senaryo], goster: (f) => <span className="etiket">{SENARYO[f.senaryo]}</span> },
+    { ad: 'ettn', baslik: 'ETTN', deger: (f) => f.ettn, goster: (f) => <span className="kod">{f.ettn}</span> },
+    { ad: 'durum', baslik: 'Durum', deger: (f) => DURUM[f.durum].ad, goster: (f) => <FaturaDurumEtiketi durum={f.durum} /> },
+    { ad: 'ara', baslik: 'Ara toplam', s: true, deger: (f) => f.araToplam, metin: (f) => tl(f.araToplam), goster: (f) => tl(f.araToplam) },
+    { ad: 'kdv', baslik: 'KDV', s: true, deger: (f) => f.kdvToplam, metin: (f) => tl(f.kdvToplam), goster: (f) => tl(f.kdvToplam) },
+    { ad: 'tutar', baslik: 'Genel toplam', s: true, deger: (f) => f.genelToplam, metin: (f) => tl(f.genelToplam), goster: (f) => <b>{tl(f.genelToplam)}</b> },
+  ];
+  const iz = useListeIzgarasi<Fatura>({
+    ad: 'faturaliste', satirlar: veri, sutunlar, gizli: ['vkn', 'ettn', 'ara'], kimlik: (f) => f.id, ac: (f) => git(`fatura-${f.id}`),
+    ekKosul: (f) => iptaller || f.durum !== 'iptal', satirSinifi: (f) => (f.durum === 'iptal' ? 'soluk' : ''),
+    altBilgi: (l) => <>KDV <b>{tl(l.reduce((t, f) => t + f.kdvToplam, 0))}</b> · Toplam <b>{tl(l.reduce((t, f) => t + f.genelToplam, 0))}</b></>,
+    bosMetin: `Henüz ${satis ? 'satış' : 'alış'} faturası yok. Faturalar sipariş ve irsaliye ekranlarındaki "Faturala" düğmesiyle kesilir.`,
+  });
+  const sec = iz.sec;
+  const detay = useVeri(() => (sec && altGoster ? api.fatura(firmaId, sec.id) : Promise.resolve(undefined)), [firmaId, sec?.id, altGoster, veri]);
+  const gonderilebilir = !!sec && sec.yon === 'satis' && sec.senaryo !== 'KAGIT' && (sec.durum === 'kesildi' || sec.durum === 'hata');
+  const gonder = async () => {
+    if (!sec) return;
+    setMesaj(undefined);
+    try { const f = await api.faturaGonder(firmaId, sec.id); setMesaj({ metin: `${f.no}: ${DURUM[f.durum].ad}.` }); yenile(); } catch (e) { setMesaj({ hata: true, metin: hataMesaji(e) }); }
+  };
+  useKisayollar({ F5: yenile, F4: !!sec && (() => git(`fatura-${sec.id}`)) });
   const buAy = bugun().slice(0, 7);
   const ay = veri?.filter((f) => f.tarih.startsWith(buAy) && f.durum !== 'iptal') ?? [];
   const bekleyen = veri?.filter((f) => f.yon === 'satis' && f.senaryo !== 'KAGIT' && (f.durum === 'kesildi' || f.durum === 'hata')) ?? [];
 
   return (
     <>
-      <Baslik ikon="fatura" baslik="Faturalar" aciklama="Siparişten kesilen satış faturaları e-Fatura ya da e-Arşiv olarak entegratörünüze gönderilir; her fatura cari hesaba kendiliğinden işlenir.">
-        {izin('fatura.yaz') && <button onClick={() => setAyarAcik(true)}><Ikon ad="ayarlar" />Fatura ayarları</button>}
-      </Baslik>
-      <div className="secmeli sekme" role="tablist">
-        {(['satis', 'alis'] as const).map((t) => (
-          <button key={t} role="tab" aria-selected={yon === t} className={yon === t ? 'secili' : ''} onClick={() => setYon(t)}>
-            <Ikon ad={t === 'satis' ? 'satis' : 'satinalma'} />{t === 'satis' ? 'Satış faturaları' : 'Alış faturaları'}
-          </button>
-        ))}
-      </div>
-      <Durum hata={hata} yukleniyor={!veri} />
-      {veri && (
-        <>
-          <div className="rakamlar">
-            <div><span className="rakam-ikon iyi"><Ikon ad="para" /></span><b>{tl(ay.reduce((t, f) => t + f.genelToplam, 0))}</b><span>Bu ay (KDV dahil)</span></div>
-            <div><span className="rakam-ikon"><Ikon ad="fatura" /></span><b>{tl(ay.reduce((t, f) => t + f.kdvToplam, 0))}</b><span>Bu ayın KDV'si</span></div>
-            {yon === 'satis' && <div className={bekleyen.length ? 'uyari' : ''}><span className="rakam-ikon v"><Ikon ad="gonder" /></span><b>{bekleyen.length}</b><span>Gönderim bekleyen</span></div>}
-            <div><span className="rakam-ikon"><Ikon ad="onay" /></span><b>{veri.length}</b><span>Toplam fatura</span></div>
-          </div>
-          <section className="panel">
-            {veri.length === 0 ? <p className="bos">Henüz {yon === 'satis' ? 'satış' : 'alış'} faturası yok. Faturalar sipariş ekranındaki "Faturala" düğmesiyle kesilir.</p> : (
-              <div className="scroll"><table className="stack">
-                <thead><tr><th>No</th><th>Tarih</th><th>Cari</th><th>Tür</th><th>Durum</th><th className="s">Tutar</th></tr></thead>
-                <tbody>{veri.map((f) => (
-                  <tr key={f.id} className="tik" onClick={() => git(`fatura-${f.id}`)}>
-                    <td className="kod"><a href={`#fatura-${f.id}`} onClick={(e) => e.stopPropagation()}>{f.no}</a></td>
-                    <td>{tarih(f.tarih)}</td>
-                    <td><b>{f.cariUnvan}</b>{f.siparisNo && <div className="kod">{f.siparisNo}</div>}</td>
-                    <td><span className="etiket">{SENARYO[f.senaryo]}</span></td>
-                    <td><FaturaDurumEtiketi durum={f.durum} /></td>
-                    <td className="s"><b>{tl(f.genelToplam)}</b></td>
-                  </tr>))}</tbody>
-              </table></div>
+      <SayfaSerit ikon="fatura" baslik="Faturalar" sayi={`${iz.liste.length} kayıt`}>
+        <div className="secmeli sekme" role="tablist">
+          {(['satis', 'alis'] as const).map((t) => (
+            <button key={t} role="tab" aria-selected={yon === t} className={yon === t ? 'secili' : ''} onClick={() => setYon(t)}>
+              <Ikon ad={t === 'satis' ? 'satis' : 'satinalma'} />{t === 'satis' ? 'Satış faturaları' : 'Alış faturaları'}
+            </button>
+          ))}
+        </div>
+      </SayfaSerit>
+      {veri && <OzetSerit ogeler={[
+        { ikon: 'para', deger: tl(ay.reduce((t, f) => t + f.genelToplam, 0)), ad: 'bu ay (KDV dahil)' },
+        { ikon: 'fatura', deger: tl(ay.reduce((t, f) => t + f.kdvToplam, 0)), ad: "bu ayın KDV'si" },
+        ...(satis ? [{ ikon: 'gonder' as const, deger: bekleyen.length, ad: 'gönderim bekleyen', uyari: bekleyen.length > 0 }] : []),
+      ]} />}
+      <ListeDuzeni panel={<>
+        <IslemGrubu anahtar="fatura.islem" baslik="İşlemler">
+          <Islem ikon="not" yazi="Aç" kisayol="F4" disabled={!sec} onClick={() => sec && git(`fatura-${sec.id}`)} />
+          {yazabilir && satis && <Islem ikon="gonder" yazi="Entegratöre gönder" disabled={!gonderilebilir} onClick={gonder} />}
+          <Islem ikon="cariler" yazi="Cari ekstresi" disabled={!sec} onClick={() => sec && git(`cariekstre-${sec.cariId}`)} />
+          {sec?.siparisId && <Islem ikon="siparisler" yazi="Siparişe git" onClick={() => git(`siparis-${sec.siparisId}`)} />}
+          <Islem ikon="yenile" yazi="Tazele" kisayol="F5" onClick={yenile} />
+        </IslemGrubu>
+        <IslemGrubu anahtar="fatura.yardimci" baslik="Yardımcı işlemler">
+          {yazabilir && <Islem ikon="ayarlar" yazi="Fatura ayarları" onClick={() => setAyarAcik(true)} />}
+          <Islem ikon="irsaliye" yazi="Faturalanmamış irsaliyeler" onClick={() => git('irsaliyeler')} />
+          <Islem ikon="siparisler" yazi="Siparişler" onClick={() => git('siparisler')} />
+        </IslemGrubu>
+      </>}>
+        {mesaj && <div className={mesaj.hata ? 'hata' : 'basari'} role="status">{!mesaj.hata && <Ikon ad="onay" />}{mesaj.metin}</div>}
+        <Durum hata={hata} yukleniyor={!veri} />
+        {veri && iz.izgara}
+        {altGoster && sec && (
+          <AltPanel ikon="fatura" baslik={<>{sec.no} · {sec.cariUnvan} <small>fatura satırları</small></>}>
+            {sec.entegratorMesaj && <p className="not">Entegratör: {sec.entegratorMesaj}</p>}
+            {!detay.veri ? <p className="bos">Yükleniyor…</p> : (
+              <table className="veri-izgara kucuk-izgara">
+                <thead><tr><th>Kod</th><th>Ürün</th><th className="s">Miktar</th><th className="s">Birim fiyat</th><th className="s">İsk.</th><th className="s">KDV</th><th className="s">Tutar</th></tr></thead>
+                <tbody>{detay.veri.satirlar.map((x) => (
+                  <tr key={x.id}><td className="kod">{x.urunKodu}</td><td>{x.urunAdi}</td><td className="s">{miktar(x.miktar)} {x.birim}</td>
+                    <td className="s">{tl(x.birimFiyat)}</td><td className="s">{x.iskontoOrani ? `%${x.iskontoOrani}` : ''}</td><td className="s">%{x.kdvOrani}</td><td className="s"><b>{tl(x.tutar)}</b></td></tr>
+                ))}</tbody>
+              </table>
             )}
-          </section>
-        </>
-      )}
+          </AltPanel>
+        )}
+        <ListeSecenekleri>
+          <SecenekKutusu etiket="İptal faturaları göster" deger={iptaller} degistir={setIptaller} />
+          <SecenekKutusu etiket="Fatura satırlarını göster" deger={altGoster} degistir={setAltGoster} />
+        </ListeSecenekleri>
+      </ListeDuzeni>
       <FaturaAyarlari acik={ayarAcik} kapat={() => setAyarAcik(false)} />
     </>
   );

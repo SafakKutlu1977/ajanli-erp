@@ -21,13 +21,12 @@ export const EKRANLAR: Record<string, EkranBilgisi> = {
     ],
   },
   cariler: {
-    baslik: 'Cariler',
+    baslik: 'Cari listesi',
     adimlar: [
-      { metin: 'Cariler ekranı müşteri ve tedarikçilerinizin listesidir. Bakiye sütunu kimden alacaklı, kime borçlu olduğunuzu gösterir.' },
-      { metin: 'Sütunlar düğmesiyle istemediğiniz sütunu gizler, vergi dairesi, e-posta, ilçe, risk limiti gibi sütunları ekler ve sıralarsınız. Seçiminiz hatırlanır.', hedef: '.sutun-dugme' },
-      { metin: 'Sütun altındaki kutuya yazarak süzün; huniden aynı sütunda birden çok değer seçebilirsiniz, ör. İl sütununda hem İstanbul hem Ankara. Aktif kutusu pasif carileri de gösterir.', hedef: 'tr.suzgec' },
-      { metin: 'Yeni cari düğmesiyle kart açarsınız. Cari e-Fatura mükellefiyse kartta işaretleyin; faturayı ona göre keserim.', hedef: '.baslik .dugmeler' },
-      { metin: 'Bir satıra tıklayınca cari ekstresi açılır: tüm borç, alacak ve yürüyen bakiye orada.' },
+      { metin: 'Cari listesinde müşteri ve tedarikçileriniz bakiyeleriyle birlikte. (B) borçlu, (A) alacaklı bakiye.' },
+      { metin: 'Soldaki panel üç gruptur, başlığa tıklayınca açılır kapanır: İşlemler, Silme işlemleri ve Yardımcı işlemler. Önce listeden satırı seçin, sonra işlemi seçin. Yeni cari Ins, Aç F4, Pasife al Shift+A.', hedef: '.islemler' },
+      { metin: 'Başlıkların altındaki kutuya yazarak süzersiniz; huniden aynı sütunda birden çok değer seçebilirsiniz. Sütunlar düğmesiyle sütun ekleyip çıkarırsınız. Ok tuşlarıyla gezinir, çift tık ya da Enter ile açarsınız.', hedef: 'tr.suzgec' },
+      { metin: 'Alttaki panel seçili carinin iletişim bilgilerini ve son hareketlerini gösterir. En alttaki kutularla pasifleri listeye katarsınız.', hedef: '.depo-alt' },
     ],
   },
   cariDetay: {
@@ -41,10 +40,10 @@ export const EKRANLAR: Record<string, EkranBilgisi> = {
   teklifler: {
     baslik: 'Satış teklifleri',
     adimlar: [
-      { metin: 'Teklifler ekranında müşterilerinize verdiğiniz fiyat tekliflerini izlersiniz.' },
-      { metin: 'Yeni teklif ile müşteri, ürünler ve geçerlilik tarihini girin. Fiyat carinin fiyat grubundan kendiliğinden gelir.', hedef: '.baslik .dugmeler' },
-      { metin: 'Bu kutular açık tekliflerin tutarını, bu ay siparişe dönenleri ve kazanma oranınızı gösterir.', hedef: '.rakamlar' },
-      { metin: 'Açık, siparişe dönen ve reddedilen teklifler arasında geçin ya da numara ve müşteriyle arayın.', hedef: '.teklif-arac' },
+      { metin: 'Teklifler ekranında müşterilerinize verdiğiniz fiyat tekliflerini izlersiniz. Üstteki özet açık tutarı ve kazanma oranını gösterir.', hedef: '.ozet-serit' },
+      { metin: 'Açık, siparişe dönen ve reddedilen teklifler arasında üstteki sekmelerle geçin.', hedef: '.serit-sag' },
+      { metin: 'Soldaki panel üç gruptur, başlığa tıklayınca açılır kapanır: İşlemler, Silme işlemleri ve Yardımcı işlemler. Önce listeden satırı seçin, sonra işlemi seçin. Onayla, siparişe dönüştür aynı fiyatlarla onaylı satış siparişi açar.', hedef: '.islemler' },
+      { metin: 'Alttaki panel seçili teklifin satırlarını gösterir; e-postayla göndermek için teklifi açın.', hedef: '.depo-alt' },
     ],
   },
   teklifDetay: {
@@ -58,10 +57,10 @@ export const EKRANLAR: Record<string, EkranBilgisi> = {
   siparisler: {
     baslik: 'Siparişler',
     adimlar: [
-      { metin: 'Siparişler ekranında satış ve satınalma siparişlerinizi yönetirsiniz.' },
-      { metin: 'Bu sekmelerle satış ve satınalma siparişleri arasında geçin.', hedef: '.secmeli.sekme' },
-      { metin: 'Yeni sipariş düğmesiyle cari, depo ve satırları girerek sipariş açarsınız. Taslak olarak kaydedilir.', hedef: '.baslik .dugmeler' },
-      { metin: 'Bir siparişe tıklayınca detayı açılır: onaylama, sevk ya da mal kabul ve faturalama oradan yapılır.' },
+      { metin: 'Siparişler ekranında satış ve satınalma siparişlerinizi yönetirsiniz; üstteki sekmelerle türler arasında geçin.', hedef: '.serit-sag' },
+      { metin: 'Soldaki panel üç gruptur, başlığa tıklayınca açılır kapanır: İşlemler, Silme işlemleri ve Yardımcı işlemler. Önce listeden satırı seçin, sonra işlemi seçin. Yeni sipariş Ins, Aç F4; Onayla ve İptal et doğrudan listeden yapılır.', hedef: '.islemler' },
+      { metin: 'Başlıkların altındaki kutuya yazarak süzersiniz; huniden aynı sütunda birden çok değer seçebilirsiniz. Sütunlar düğmesiyle sütun ekleyip çıkarırsınız. Ok tuşlarıyla gezinir, çift tık ya da Enter ile açarsınız.', hedef: 'tr.suzgec' },
+      { metin: 'Alttaki panel seçili siparişin satırlarını, teslim edilen ve kalan miktarlarla gösterir.', hedef: '.depo-alt' },
     ],
   },
   siparisDetay: {
@@ -109,11 +108,10 @@ export const EKRANLAR: Record<string, EkranBilgisi> = {
   irsaliyeler: {
     baslik: 'İrsaliyeler',
     adimlar: [
-      { metin: 'İrsaliyeler ekranında siparişlerden kesilen sevk ve mal kabul irsaliyelerinin hepsini görürsünüz. Sevkiyat yola çıkınca da buraya düşer.' },
-      { metin: 'Satış ve alış irsaliyeleri ayrı sekmelerde durur.', hedef: '.secmeli.sekme' },
-      { metin: 'Bu kutular faturalanmayı bekleyen irsaliye sayısını ve tutarını gösterir. Ay sonunda boş kalmasına dikkat edin.', hedef: '.rakamlar' },
-      { metin: 'Fatura durumuna göre süzün, numara, cari, sipariş ya da plaka ile arayın, tarih aralığı verin.', hedef: '.irs-filtre' },
-      { metin: 'Aynı carinin birden çok irsaliyesini işaretleyip Seçilenleri faturala ile tek faturada birleştirebilirsiniz. Başka carinin irsaliyesi o an seçilemez.', hedef: '.baslik .dugmeler' },
+      { metin: 'İrsaliyeler ekranında siparişlerden kesilen sevk ve mal kabul irsaliyelerinin hepsini görürsünüz. Sekmeler satış/alış ve fatura durumunu seçer.', hedef: '.serit-sag' },
+      { metin: 'Özet, faturalanmayı bekleyen irsaliye sayısını ve tutarını gösterir. Ay sonunda boş kalmasına dikkat edin.', hedef: '.ozet-serit' },
+      { metin: 'Aynı carinin birden çok irsaliyesini Seç sütunundan işaretleyip Seçilenleri faturala ile tek faturada birleştirebilirsiniz.', hedef: '.islemler' },
+      { metin: 'Alttaki panel seçili irsaliyenin satırlarını ve faturalanan miktarı gösterir; en altta tarih aralığı verirsiniz.', hedef: '.depo-alt' },
     ],
   },
   irsaliyeDetay: {
@@ -128,10 +126,10 @@ export const EKRANLAR: Record<string, EkranBilgisi> = {
   faturalar: {
     baslik: 'Faturalar',
     adimlar: [
-      { metin: 'Faturalar ekranında siparişlerden ve irsaliyelerden kesilen satış ve alış faturalarını görürsünüz.' },
-      { metin: 'Bu kutular bu ayın fatura toplamını, KDV\'sini ve bekleyen gönderimleri gösterir.', hedef: '.rakamlar' },
-      { metin: 'Fatura ayarlarına EDM ya da İzibiz bilgilerinizi ve fatura ön ekinizi girin. Parolanız şifreli saklanır.', hedef: '.baslik .dugmeler' },
-      { metin: 'Bir faturaya tıklayıp entegratöre gönderebilir, durumunu sorgulayabilir ve XML\'ini indirebilirsiniz.' },
+      { metin: "Faturalar ekranında satış ve alış faturalarınızı görürsünüz. Özet bu ayın tutarını, KDV'sini ve gönderim bekleyenleri sayar.", hedef: '.ozet-serit' },
+      { metin: "Soldaki panel üç gruptur, başlığa tıklayınca açılır kapanır: İşlemler, Silme işlemleri ve Yardımcı işlemler. Önce listeden satırı seçin, sonra işlemi seçin. Entegratöre gönder seçili e-Fatura ya da e-Arşivi EDM / İzibiz'e yollar; Fatura ayarları Yardımcı işlemlerde.", hedef: '.islemler' },
+      { metin: 'Başlıkların altındaki kutuya yazarak süzersiniz; huniden aynı sütunda birden çok değer seçebilirsiniz. Sütunlar düğmesiyle sütun ekleyip çıkarırsınız. Ok tuşlarıyla gezinir, çift tık ya da Enter ile açarsınız.', hedef: 'tr.suzgec' },
+      { metin: 'Alttaki panel seçili faturanın satırlarını ve entegratör mesajını gösterir.', hedef: '.depo-alt' },
     ],
   },
   faturaDetay: {
@@ -174,10 +172,10 @@ export const EKRANLAR: Record<string, EkranBilgisi> = {
   stokevraklari: {
     baslik: 'Stok evrakları',
     adimlar: [
-      { metin: 'Stok evrakları listesi: açılış, giriş, çıkış, fire, sayım ve transfer fişleriniz burada numarasıyla durur.' },
-      { metin: 'Tür, depo, stok, tarih ya da metinle süzün.', hedef: '.filtre' },
-      { metin: 'Bir evrakı açıp satırlarını düzeltebilir ya da silebilirsiniz. Sipariş ve sevkiyattan gelen kayıtlar kendi belgesinden düzenlenir; tıklayınca oraya giderim.' },
-      { metin: 'Yeni evrak düğmeleriyle giriş, çıkış, sayım ya da transfer fişi açarsınız.', hedef: '.baslik .dugmeler' },
+      { metin: 'Giriş, çıkış, fire, sayım, transfer ve açılış evrakları; sipariş ve sevkiyat hareketleri de burada listelenir.' },
+      { metin: 'Soldaki panel üç gruptur, başlığa tıklayınca açılır kapanır: İşlemler, Silme işlemleri ve Yardımcı işlemler. Önce listeden satırı seçin, sonra işlemi seçin. Yeni evrak türlerinden birini seçin; Sil (Ctrl+Del) evrakı ve hareketlerini kaldırır.', hedef: '.islemler' },
+      { metin: 'Başlıkların altındaki kutuya yazarak süzersiniz; huniden aynı sütunda birden çok değer seçebilirsiniz. Sütunlar düğmesiyle sütun ekleyip çıkarırsınız. Ok tuşlarıyla gezinir, çift tık ya da Enter ile açarsınız.', hedef: 'tr.suzgec' },
+      { metin: 'Alttaki panel seçili evrakın satırlarını gösterir; en altta tarih aralığı verirsiniz.', hedef: '.depo-alt' },
     ],
   },
   evrak: {
@@ -243,8 +241,9 @@ export const EKRANLAR: Record<string, EkranBilgisi> = {
   depolar: {
     baslik: 'Depolar',
     adimlar: [
-      { metin: 'Depolar ekranında firmanızın depolarını ve hangi şubeye bağlı olduklarını görürsünüz.' },
-      { metin: 'Yeni depo ile depo açın. Bir depoya tıklarsanız o deponun stok durumu açılır.', hedef: '.baslik .dugmeler' },
+      { metin: 'Merkez depo, şube mutfakları ve soğuk odalar.' },
+      { metin: 'Soldaki panel üç gruptur, başlığa tıklayınca açılır kapanır: İşlemler, Silme işlemleri ve Yardımcı işlemler. Önce listeden satırı seçin, sonra işlemi seçin. Yeni depo Ins; Depo stoğu F4 o deponun stok durumunu açar.', hedef: '.islemler' },
+      { metin: 'Alttaki panel seçili depodaki ürünleri ve kritik durumunu gösterir.', hedef: '.depo-alt' },
     ],
   },
   raporlar: {

@@ -2,7 +2,8 @@ import { CariSekmeleri } from './Ekstreler';
 import { Ikon } from '../bilesenler/Ikon';
 import { useState } from 'react';
 import type { BelgeTuru, Cari, CariTuru, FiyatGrubu } from '../api/tipler';
-import { DegerSuzgeci, SutunSecici, SuzgecCipleri, useIzgaraSuzgeci, useSutunAyari, type IzgaraSutunu, type SutunAyari } from '../bilesenler/IzgaraAraclari';
+import type { IzgaraSutunu } from '../bilesenler/IzgaraAraclari';
+import { AltPanel, Islem, IslemGrubu, ListeDuzeni, ListeSecenekleri, SayfaSerit, SecenekKutusu, useKalici, useKisayollar, useListeIzgarasi } from '../bilesenler/ListeDuzeni';
 import { useBaglam } from '../baglam';
 import { Baslik, Durum, Pencere, bugun, hataMesaji, tarih, tl, useForm, useVeri } from '../bilesenler/ortak';
 
@@ -21,7 +22,7 @@ const CARI_GIZLI = ['alisFiyatGrubu', 'vergiDairesi', 'eposta', 'ilce', 'adres',
 export function Cariler() {
   const { api, firmaId, git, izin } = useBaglam();
   const [acik, setAcik] = useState(false);
-  const [pasif, setPasif] = useState(false);
+  const [pasif, setPasif] = useKalici('erp.cariliste.pasif', false);
   const { veri, hata, yenile } = useVeri(() => api.cariler(firmaId), [firmaId]);
   const gruplar = useVeri(() => (acik ? api.fiyatGruplari(firmaId) : Promise.resolve(undefined)), [firmaId, acik]);
   const form = useForm({ kod: '', tur: 'musteri', unvan: '', vergiNo: '', vergiDairesi: '', telefon: '', eposta: '', riskLimiti: '', adres: '', il: '', ilce: '', efaturaMukellefi: false, efaturaEtiket: '', eirsaliyeEtiket: '', satisFiyatGrubuId: '', alisFiyatGrubuId: '' });
@@ -44,61 +45,76 @@ export function Cariler() {
     { ad: 'bakiye', baslik: 'Bakiye', s: true, deger: (c) => c.bakiye,
       metin: (c) => (c.bakiye === 0 ? tl(0) : `${tl(Math.abs(c.bakiye))} ${c.bakiye > 0 ? '(B)' : '(A)'}`), goster: (c) => <Bakiye n={c.bakiye} /> },
   ];
-  const varsayilan: SutunAyari[] = sutunlar.map((s) => ({ ad: s.ad, gorunur: !CARI_GIZLI.includes(s.ad) }));
-  const [ayar, setAyar] = useSutunAyari('erp.cariliste.sutunlar', varsayilan);
-  const gorunur = ayar.filter((a) => a.gorunur).map((a) => sutunlar.find((s) => s.ad === a.ad)!).filter(Boolean);
-  const sz = useIzgaraSuzgeci(veri ?? [], sutunlar, (c) => pasif || c.aktif);
-  const toplam = sz.liste.reduce((t, c) => t + c.bakiye, 0);
+  const [altGoster, setAltGoster] = useKalici('erp.cariliste.alt', true);
+  const [mesaj, setMesaj] = useState<{ hata?: boolean; metin: string }>();
+  const iz = useListeIzgarasi<Cari>({
+    ad: 'cariliste', satirlar: veri, sutunlar, gizli: CARI_GIZLI, kimlik: (c) => c.id, ac: (c) => git(`cari-${c.id}`),
+    aktif: { deger: (c) => c.aktif, pasifGoster: pasif, setPasifGoster: setPasif },
+    altBilgi: (l) => <>Toplam bakiye <b><Bakiye n={l.reduce((t, c) => t + c.bakiye, 0)} /></b></>,
+  });
+  const sec = iz.sec;
+  const yazabilir = izin('cari.yaz');
+  const detay = useVeri(() => (sec && altGoster ? api.cari(firmaId, sec.id) : Promise.resolve(undefined)), [firmaId, sec?.id, altGoster, veri]);
+  const aktiflik = async () => {
+    if (!sec) return;
+    if (sec.aktif && !confirm(`${sec.unvan} pasife alınsın mı?`)) return;
+    setMesaj(undefined);
+    try { await api.cariAktiflik(firmaId, sec.id, !sec.aktif); setMesaj({ metin: `${sec.unvan} ${sec.aktif ? 'pasife alındı' : 'yeniden aktif edildi'}.` }); if (sec.aktif) setPasif(true); yenile(); }
+    catch (e) { setMesaj({ hata: true, metin: hataMesaji(e) }); }
+  };
+
+  useKisayollar({ Insert: yazabilir && (() => { form.sifirla(); setAcik(true); }), F5: yenile, F4: !!sec && (() => git(`cari-${sec.id}`)), 'Shift+A': yazabilir && !!sec && aktiflik });
 
   return (
     <>
-      <Baslik ikon="cariler" baslik="Cariler" aciklama="Müşteri ve tedarikçi hesapları. (B) borçlu, (A) alacaklı bakiye. Sütun altına yazarak ya da huniden birden çok değer seçerek süzün.">
-        {izin('cari.yaz') && <button className="ana" onClick={() => { form.sifirla(); setAcik(true); }}><Ikon ad="arti" />Yeni cari</button>}
-      </Baslik>
-      <CariSekmeleri aktif="liste" />
-      <section className="panel izgara-panel cari-izgara">
+      <SayfaSerit ikon="cariler" baslik="Cari listesi" sayi={`${iz.liste.length} kayıt`}><CariSekmeleri aktif="liste" /></SayfaSerit>
+      <ListeDuzeni panel={<>
+        <IslemGrubu anahtar="cari.islem" baslik="İşlemler">
+          {yazabilir && <Islem ikon="arti" yazi="Yeni cari" kisayol="Ins" onClick={() => { form.sifirla(); setAcik(true); }} />}
+          <Islem ikon="not" yazi="Aç" kisayol="F4" disabled={!sec} onClick={() => sec && git(`cari-${sec.id}`)} />
+          <Islem ikon="rapor" yazi="Cari ekstresi" disabled={!sec} onClick={() => sec && git(`cariekstre-${sec.id}`)} />
+          <Islem ikon="hareket" yazi="Cari hareketleri" onClick={() => git('carihareketler')} />
+          <Islem ikon="yenile" yazi="Tazele" kisayol="F5" onClick={yenile} />
+        </IslemGrubu>
+        {yazabilir && <IslemGrubu anahtar="cari.silme" baslik="Silme işlemleri">
+          <Islem ikon={sec && !sec.aktif ? 'onay' : 'kapat'} yazi={sec && !sec.aktif ? 'Aktifleştir' : 'Pasife al'} disabled={!sec} onClick={aktiflik} kisayol="Shift+A"
+            title="Bakiyesi sıfır ve açık siparişi olmayan cari pasife alınır" />
+        </IslemGrubu>}
+        <IslemGrubu anahtar="cari.yardimci" baslik="Yardımcı işlemler">
+          <Islem ikon="etiket" yazi="Fiyat grupları" onClick={() => git('fiyatgruplari')} />
+          <Islem ikon="teklif" yazi="Teklif ver" disabled={!sec || sec.tur === 'tedarikci'} onClick={() => git('teklifler')} />
+          <Islem ikon="siparisler" yazi="Siparişler" onClick={() => git('siparisler')} />
+          <Islem ikon="fatura" yazi="Faturalar" onClick={() => git('faturalar')} />
+        </IslemGrubu>
+      </>}>
+        {mesaj && <div className={mesaj.hata ? 'hata' : 'basari'} role="status">{!mesaj.hata && <Ikon ad="onay" />}{mesaj.metin}</div>}
         <Durum hata={hata} yukleniyor={!veri} />
-        {veri && (
-          <>
-            <div className="izgara-ust">
-              <SutunSecici sutunlar={sutunlar} ayar={ayar} degistir={setAyar} varsayilan={varsayilan} />
-              <SuzgecCipleri sutunlar={sutunlar} gorunur={gorunur} secimler={sz.secimler} kaldir={(ad) => sz.setSecimler((m) => ({ ...m, [ad]: undefined }))} />
+        {veri && iz.izgara}
+        {altGoster && sec && (
+          <AltPanel ikon="cariler" baslik={<>{sec.kod} · {sec.unvan} <small>son hareketler</small></>}>
+            <div className="alt-kunye">
+              <span>Bakiye <b><Bakiye n={sec.bakiye} /></b></span>
+              {sec.riskLimiti != null && <span>Risk limiti <b>{tl(sec.riskLimiti)}</b></span>}
+              <span>Telefon <b>{sec.telefon ?? '–'}</b></span>
+              <span>E-posta <b>{sec.eposta ?? '–'}</b></span>
+              <span>Adres <b>{[sec.adres, sec.ilce, sec.il].filter(Boolean).join(', ') || '–'}</b></span>
             </div>
-            <div className="scroll izgara-kaydir">
-              <table className="veri-izgara">
-                <thead>
-                  <tr><th className="no">#</th><th className="orta">Aktif</th>{gorunur.map((s) => <th key={s.ad} className={s.s ? 's' : ''}>{s.baslik}</th>)}</tr>
-                  <tr className="suzgec">
-                    <th className="no"><Ikon ad="ara" boyut={14} /></th>
-                    <th><input type="checkbox" aria-label="Pasifleri de göster" title="Pasifleri de göster" checked={pasif} onChange={(e) => setPasif(e.target.checked)} /></th>
-                    {gorunur.map((s) => (
-                      <th key={s.ad}><div className="suzgec-hucre">
-                        <input aria-label={`${s.baslik} süz`} id={`cari-suz-${s.ad}`} value={sz.filtre[s.ad] ?? ''} onChange={(e) => sz.setFiltre({ ...sz.filtre, [s.ad]: e.target.value })} />
-                        <DegerSuzgeci baslik={s.baslik} secim={sz.secimler[s.ad]} degerleriGetir={() => sz.degerler(s)}
-                          degistir={(x) => sz.setSecimler((m) => ({ ...m, [s.ad]: x }))} />
-                      </div></th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {sz.liste.map((c, i) => (
-                    <tr key={c.id} className={`tik ${c.aktif ? '' : 'soluk'}`} onClick={() => git(`cari-${c.id}`)}>
-                      <td className="no">{i + 1}</td>
-                      <td className="orta">{c.aktif ? <Ikon ad="onay" boyut={16} /> : ''}</td>
-                      {gorunur.map((s) => <td key={s.ad} className={s.s ? 's' : ''}>{s.goster ? s.goster(c) : String(s.deger(c) ?? '')}</td>)}
-                    </tr>
-                  ))}
-                  {sz.liste.length === 0 && <tr><td colSpan={gorunur.length + 2} className="bos">Kayıt bulunamadı.</td></tr>}
-                </tbody>
+            {!detay.veri ? <p className="bos">Yükleniyor…</p> : detay.veri.hareketler.length === 0 ? <p className="bos">Bu carinin hareketi yok.</p> : (
+              <table className="veri-izgara kucuk-izgara">
+                <thead><tr><th>Tarih</th><th>Belge</th><th>Belge no</th><th>Açıklama</th><th className="s">Borç</th><th className="s">Alacak</th></tr></thead>
+                <tbody>{detay.veri.hareketler.slice(-5).reverse().map((h) => (
+                  <tr key={h.id}><td>{tarih(h.tarih)}</td><td>{BELGE_TURLERI[h.belgeTuru]}</td><td className="kod">{h.belgeNo ?? ''}</td><td>{h.aciklama ?? ''}</td>
+                    <td className="s">{h.borc ? tl(h.borc) : ''}</td><td className="s">{h.alacak ? tl(h.alacak) : ''}</td></tr>
+                ))}</tbody>
               </table>
-            </div>
-            <div className="izgara-alt">
-              <span>{sz.liste.length} / {veri.length} kayıt · Toplam bakiye <b><Bakiye n={toplam} /></b></span>
-              {sz.suzguVar && <button className="sade" onClick={sz.temizle}>Süzgeçleri temizle</button>}
-            </div>
-          </>
+            )}
+          </AltPanel>
         )}
-      </section>
+        <ListeSecenekleri>
+          <SecenekKutusu etiket="Pasif carileri göster" deger={pasif} degistir={setPasif} />
+          <SecenekKutusu etiket="Son hareketleri göster" deger={altGoster} degistir={setAltGoster} />
+        </ListeSecenekleri>
+      </ListeDuzeni>
       <Pencere baslik="Yeni cari" acik={acik} kapat={() => setAcik(false)} onKaydet={async () => {
         const f = form.f;
         await api.cariEkle(firmaId, {

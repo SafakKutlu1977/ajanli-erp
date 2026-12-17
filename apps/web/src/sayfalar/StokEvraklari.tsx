@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useBaglam } from '../baglam';
 import { Ikon } from '../bilesenler/Ikon';
+import type { IzgaraSutunu } from '../bilesenler/IzgaraAraclari';
+import { AltPanel, Islem, IslemGrubu, ListeDuzeni, ListeSecenekleri, SayfaSerit, SecenekKutusu, useKalici, useKisayollar, useListeIzgarasi } from '../bilesenler/ListeDuzeni';
 import { Baslik, Durum, bugun, hataMesaji, miktar, tarih, tl, useVeri } from '../bilesenler/ortak';
 import { SayiKutusu } from '../bilesenler/kartAraclari';
 import { StokSekmeleri } from '../bilesenler/StokSekmeleri';
@@ -19,47 +21,79 @@ const evrakAdresi = (e: StokEvrakOzeti) => (e.kaynak === 'evrak' ? `evrak-${e.id
 /** Stok evrakları listesi: elle girilenler düzenlenebilir; sipariş ve sevkiyat belgeleri kaynağına gider. */
 export function StokEvraklari() {
   const { api, firmaId, git, izin } = useBaglam();
-  const [f, setF] = useState<{ ara?: string; tur?: string; depoId?: string; baslangic?: string; bitis?: string }>({});
-  const depolar = useVeri(() => api.depolar(firmaId), [firmaId]);
-  const { veri, hata } = useVeri(() => api.evraklar(firmaId, f), [firmaId, f]);
+  const [tarihAraligi, setTarihAraligi] = useState<{ baslangic?: string; bitis?: string }>({});
+  const [altGoster, setAltGoster] = useKalici('erp.evrakliste.alt', true);
+  const [mesaj, setMesaj] = useState<{ hata?: boolean; metin: string }>();
+  const { veri, hata, yenile } = useVeri(() => api.evraklar(firmaId, tarihAraligi), [firmaId, tarihAraligi]);
+  const yazabilir = izin('stok.yaz');
+  const sutunlar: IzgaraSutunu<StokEvrakOzeti>[] = [
+    { ad: 'tarih', baslik: 'Tarih', deger: (e) => e.tarih, metin: (e) => tarih(e.tarih), goster: (e) => tarih(e.tarih) },
+    { ad: 'no', baslik: 'Evrak no', deger: (e) => e.no, goster: (e) => <span className="kod">{e.no}</span> },
+    { ad: 'tur', baslik: 'Tür', deger: (e) => EVRAK_ADLARI[e.tur] ?? e.tur,
+      goster: (e) => <span className={`etiket durum ${['giris', 'acilis', 'kabul'].includes(e.tur) ? 'yesil' : e.tur === 'transfer' ? 'mavi' : e.tur === 'sayim' ? 'sari' : 'v'}`}>{EVRAK_ADLARI[e.tur] ?? e.tur}</span> },
+    { ad: 'depo', baslik: 'Depo', deger: (e) => e.depoAdi },
+    { ad: 'hedef', baslik: 'Hedef depo', deger: (e) => e.hedefDepoAdi },
+    { ad: 'belgeNo', baslik: 'Belge no', deger: (e) => e.belgeNo, goster: (e) => <span className="kod">{e.belgeNo ?? ''}</span> },
+    { ad: 'aciklama', baslik: 'Açıklama', deger: (e) => e.aciklama },
+    { ad: 'satir', baslik: 'Satır', s: true, deger: (e) => e.satirSayisi },
+    { ad: 'miktar', baslik: 'Miktar', s: true, deger: (e) => e.toplamMiktar, metin: (e) => miktar(e.toplamMiktar), goster: (e) => miktar(e.toplamMiktar) },
+    { ad: 'kaynak', baslik: 'Kaynak', deger: (e) => KAYNAK_ADI[e.kaynak],
+      goster: (e) => (e.duzenlenebilir ? <span className="kaynak">{KAYNAK_ADI[e.kaynak]}</span> : <span className="kaynak sistem" title="Kaynak belgesinden yönetilir">{KAYNAK_ADI[e.kaynak]} ›</span>) },
+  ];
+  const iz = useListeIzgarasi<StokEvrakOzeti>({
+    ad: 'evrakliste', satirlar: veri, sutunlar, kimlik: (e) => `${e.kaynak}-${e.id}`, ac: (e) => git(evrakAdresi(e)), bosMetin: 'Evrak bulunamadı.',
+  });
+  const sec = iz.sec;
+  const detay = useVeri(() => (sec && altGoster && sec.kaynak === 'evrak' ? api.evrak(firmaId, sec.id) : Promise.resolve(undefined)), [firmaId, sec?.id, altGoster, veri]);
+  const sil = async () => {
+    if (!sec || !sec.duzenlenebilir || !confirm(`${sec.no} evrakı silinsin mi? Stok hareketleri geri alınır.`)) return;
+    setMesaj(undefined);
+    try { await api.evrakSil(firmaId, sec.id); setMesaj({ metin: `${sec.no} silindi.` }); yenile(); } catch (e) { setMesaj({ hata: true, metin: hataMesaji(e) }); olayYay({ tur: 'hata', mesaj: hataMesaji(e) }); }
+  };
+  useKisayollar({ Insert: yazabilir && (() => git('evrak-yeni-giris')), F5: yenile, F4: !!sec && (() => git(evrakAdresi(sec))), 'Ctrl+Delete': yazabilir && sil });
+
   return (
     <>
-      <Baslik ikon="stok" baslik="Stok" aciklama="Giriş, çıkış, fire, sayım, transfer ve açılış evrakları. Evrakı açıp düzenleyebilir ya da silebilirsiniz.">
-        {izin('stok.yaz') && <button className="ana" onClick={() => git('evrak-yeni-giris')}><Ikon ad="arti" />Yeni evrak</button>}
-      </Baslik>
-      <StokSekmeleri aktif="evraklar" />
-      <div className="filtre">
-        <label>Ara<input id="evrak-ara" placeholder="Evrak no, belge no, açıklama" value={f.ara ?? ''} onChange={(e) => setF({ ...f, ara: e.target.value || undefined })} /></label>
-        <label>Tür<select id="evrak-tur" value={f.tur ?? ''} onChange={(e) => setF({ ...f, tur: e.target.value || undefined })}>
-          <option value="">Tümü</option>{Object.entries(EVRAK_ADLARI).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-        </select></label>
-        <label>Depo<select value={f.depoId ?? ''} onChange={(e) => setF({ ...f, depoId: e.target.value || undefined })}>
-          <option value="">Tüm depolar</option>{(depolar.veri ?? []).map((d) => <option key={d.id} value={d.id}>{d.ad}</option>)}
-        </select></label>
-        <label>Başlangıç<input type="date" value={f.baslangic ?? ''} onChange={(e) => setF({ ...f, baslangic: e.target.value || undefined })} /></label>
-        <label>Bitiş<input type="date" value={f.bitis ?? ''} onChange={(e) => setF({ ...f, bitis: e.target.value || undefined })} /></label>
-      </div>
-      <section className="panel">
+      <SayfaSerit ikon="not" baslik="Stok evrakları" sayi={`${iz.liste.length} kayıt`}><StokSekmeleri aktif="evraklar" /></SayfaSerit>
+      <ListeDuzeni panel={<>
+        <IslemGrubu anahtar="evrak.islem" baslik="İşlemler">
+          {yazabilir && EVRAK_TURLERI.map((t) => <Islem key={t} ikon="arti" yazi={`Yeni ${EVRAK_ADLARI[t].toLocaleLowerCase('tr')} evrakı`} kisayol={t === 'giris' ? 'Ins' : undefined} onClick={() => git(`evrak-yeni-${t}`)} />)}
+          <Islem ikon="not" yazi="Aç" kisayol="F4" disabled={!sec} onClick={() => sec && git(evrakAdresi(sec))} />
+          <Islem ikon="yenile" yazi="Tazele" kisayol="F5" onClick={yenile} />
+        </IslemGrubu>
+        {yazabilir && <IslemGrubu anahtar="evrak.silme" baslik="Silme işlemleri">
+          <Islem ikon="sil" yazi="Sil" kisayol="Ctrl+Del" tehlike disabled={!sec?.duzenlenebilir} onClick={sil}
+            title={sec && !sec.duzenlenebilir ? 'Sipariş ve sevkiyat belgeleri kaynağından yönetilir' : undefined} />
+        </IslemGrubu>}
+        <IslemGrubu anahtar="evrak.yardimci" baslik="Yardımcı işlemler">
+          <Islem ikon="urunler" yazi="Stok listesi" onClick={() => git('stokkartlari')} />
+          <Islem ikon="stok" yazi="Depo stok durumu" onClick={() => git('stok')} />
+          <Islem ikon="rapor" yazi="Envanter raporu" onClick={() => git('rapor-envanter')} />
+        </IslemGrubu>
+      </>}>
+        {mesaj && <div className={mesaj.hata ? 'hata' : 'basari'} role="status">{!mesaj.hata && <Ikon ad="onay" />}{mesaj.metin}</div>}
         <Durum hata={hata} yukleniyor={!veri} />
-        {veri && (veri.length === 0 ? <p className="bos">Evrak bulunamadı.</p> : (
-          <div className="scroll"><table className="stack evrak-liste">
-            <thead><tr><th>Tarih</th><th>Evrak no</th><th>Tür</th><th>Depo</th><th>Belge no</th><th>Açıklama</th><th className="s">Satır</th><th className="s">Miktar</th><th>Kaynak</th></tr></thead>
-            <tbody>{veri.map((e) => (
-              <tr key={e.id} className="tik" onClick={() => git(evrakAdresi(e))}>
-                <td data-l="Tarih">{tarih(e.tarih)}</td>
-                <td data-l="Evrak no" className="kod"><a href={`#${evrakAdresi(e)}`} onClick={(x) => x.stopPropagation()}>{e.no}</a></td>
-                <td data-l="Tür"><span className={`etiket durum ${['giris', 'acilis', 'kabul'].includes(e.tur) ? 'yesil' : e.tur === 'transfer' ? 'mavi' : e.tur === 'sayim' ? 'sari' : 'v'}`}>{EVRAK_ADLARI[e.tur] ?? e.tur}</span></td>
-                <td data-l="Depo">{e.depoAdi}{e.hedefDepoAdi && <> → {e.hedefDepoAdi}</>}</td>
-                <td data-l="Belge no" className="kod">{e.belgeNo ?? ''}</td>
-                <td data-l="Açıklama" className="acik">{e.aciklama ?? ''}</td>
-                <td data-l="Satır" className="s">{e.satirSayisi}</td>
-                <td data-l="Miktar" className="s">{miktar(e.toplamMiktar)}</td>
-                <td data-l="Kaynak">{e.duzenlenebilir ? <span className="kaynak">{KAYNAK_ADI[e.kaynak]}</span> : <span className="kaynak sistem" title="Kaynak belgesinden yönetilir">{KAYNAK_ADI[e.kaynak]} ›</span>}</td>
-              </tr>
-            ))}</tbody>
-          </table></div>
-        ))}
-      </section>
+        {veri && iz.izgara}
+        {altGoster && sec && (
+          <AltPanel ikon="not" baslik={<>{sec.no} <small>{sec.kaynak === 'evrak' ? 'evrak satırları' : `${KAYNAK_ADI[sec.kaynak].toLocaleLowerCase('tr')} belgesi`}</small></>}>
+            {sec.kaynak !== 'evrak' ? <p className="bos">Bu hareket {KAYNAK_ADI[sec.kaynak].toLocaleLowerCase('tr')} belgesinden geliyor; satırlarını görmek için açın.</p>
+              : !detay.veri ? <p className="bos">Yükleniyor…</p> : (
+              <table className="veri-izgara kucuk-izgara">
+                <thead><tr><th>Kod</th><th>Ürün</th><th className="s">Miktar</th><th className="s">Birim maliyet</th><th>Lot</th><th>Açıklama</th></tr></thead>
+                <tbody>{detay.veri.satirlar.map((x, i) => (
+                  <tr key={i}><td className="kod">{x.urunKodu}</td><td>{x.urunAdi}</td><td className="s">{x.yon === -1 ? '−' : ''}{miktar(x.miktar)} {x.birim}</td>
+                    <td className="s">{x.birimMaliyet != null ? tl(x.birimMaliyet) : ''}</td><td className="kod">{x.lotNo ?? ''}</td><td>{x.aciklama ?? ''}</td></tr>
+                ))}</tbody>
+              </table>
+            )}
+          </AltPanel>
+        )}
+        <ListeSecenekleri>
+          <label className="kutu tarih-secenek">Başlangıç<input type="date" value={tarihAraligi.baslangic ?? ''} onChange={(e) => setTarihAraligi((x) => ({ ...x, baslangic: e.target.value || undefined }))} /></label>
+          <label className="kutu tarih-secenek">Bitiş<input type="date" value={tarihAraligi.bitis ?? ''} onChange={(e) => setTarihAraligi((x) => ({ ...x, bitis: e.target.value || undefined }))} /></label>
+          <SecenekKutusu etiket="Evrak satırlarını göster" deger={altGoster} degistir={setAltGoster} />
+        </ListeSecenekleri>
+      </ListeDuzeni>
     </>
   );
 }
