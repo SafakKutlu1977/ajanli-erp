@@ -648,3 +648,86 @@ td.satir-islem{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
 .alanlar .cipler{grid-template-columns:1fr;gap:4px}
 .alanlar .cip{min-height:30px}
 .kitaplik h3:first-child{border-top:0;padding-top:0;margin-top:0}
+
+/* Yönetim özeti */
+.yonetim{display:grid;gap:16px}
+.yonetim h2{display:flex;align-items:center;gap:8px;font-size:16px;margin:0 0 12px}
+.yonetim h2 svg{color:var(--vurgu)}
+.yonetim-ust{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 14px;border-radius:12px;background:var(--panel);box-shadow:var(--golge);font-size:14px;color:var(--soluk)}
+.yonetim-ust b{color:var(--ink)}
+.yonetim-ust label.kur{display:flex;align-items:center;gap:8px;font-size:13px}
+.yonetim-ust label.kur input{width:110px;min-height:34px;padding:4px 10px;text-align:right}
+.yonetim-kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.kpi{display:grid;gap:2px;padding:14px 16px;border-radius:var(--r);background:var(--panel);box-shadow:var(--golge);border-top:4px solid var(--cizgi);position:relative}
+.kpi.iyi{border-top-color:var(--iyi)}.kpi.kotu{border-top-color:var(--vurgu)}
+.kpi.vurgu{background:var(--ink);color:var(--bg)}
+.kpi.vurgu .kpi-ad,.kpi.vurgu small{color:color-mix(in srgb,var(--bg) 75%,transparent)}
+.kpi-ikon{position:absolute;right:14px;top:14px;color:var(--soluk);opacity:.7}
+.kpi-ad{font-size:13px;color:var(--soluk);font-weight:600}
+.kpi b{font-size:clamp(18px,1.8vw,22px);font-variant-numeric:tabular-nums;white-space:nowrap}
+.kpi small{color:var(--soluk);font-size:12.5px}
+.ab-tablolar{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:16px}
+.ab-tablo{background:var(--panel);border-radius:var(--r);overflow:hidden;box-shadow:var(--golge)}
+.ab-tablo th{font-size:14px;color:#fff;padding:10px 14px;text-transform:uppercase;letter-spacing:.04em}
+.ab-tablo.alacak th{background:#2f6b4f}.ab-tablo.borc th{background:#8a2f1c}
+.ab-tablo td{padding:9px 14px;vertical-align:middle;font-variant-numeric:tabular-nums}
+.ab-tablo .adet{display:inline-block;min-width:22px;padding:0 6px;margin-left:4px;border-radius:99px;background:var(--bg);color:var(--soluk);font-size:12px;text-align:center}
+.ab-tablo tfoot td{font-weight:700;border-top:1.5px solid var(--ink);border-bottom:0}
+.ab-tablo.alacak tfoot td:not(:first-child){color:var(--iyi)}.ab-tablo.borc tfoot td:not(:first-child){color:var(--vurgu)}
+.yonetim-iki{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px;align-items:start}
+.yonetim-tablo td{padding:8px 10px;vertical-align:middle;font-variant-numeric:tabular-nums}
+.yonetim-tablo .arti{color:var(--iyi);font-weight:600}.yonetim-tablo .eksi{color:var(--vurgu);font-weight:600}
+.yonetim-tablo tr.ara-toplam td{background:var(--bg);font-weight:600}
+.yonetim-tablo tr.secili td{background:var(--vurgu-acik)}
+.yonetim-tablo tfoot td{font-weight:700;border-top:1.5px solid var(--ink);border-bottom:0}
+.yonetim-tablo .kod{color:var(--soluk);font-size:12.5px}
+.yaslandirma{display:grid;gap:18px}
+.yas-ust{display:flex;justify-content:space-between;font-size:14px;margin-bottom:6px}
+.yas-ust span{font-weight:700;font-variant-numeric:tabular-nums}
+.yas-cubuk{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--bg);gap:2px}
+.yas-cubuk span{min-width:4px}
+.k0{background:#3f9a6e}.k1{background:#e0b341}.k2{background:#e07b39}.k3{background:#c23a22}
+.yas-kovalar{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px}
+.yas-kovalar div{display:grid;font-variant-numeric:tabular-nums;font-size:13.5px}
+.yas-kovalar small{display:flex;align-items:center;gap:5px;color:var(--soluk);font-size:12px}
+.yas-kovalar i{width:9px;height:9px;border-radius:2px;display:inline-block}
+.is-kutulari{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.is-kutu{display:grid;justify-items:start;align-content:start;gap:1px;text-align:left;padding:12px 14px;border-radius:12px;border:1.5px solid var(--cizgi);background:var(--panel);color:var(--ink);font-weight:400;min-height:0}
+button.is-kutu:hover:not(:disabled){border-color:var(--vurgu)}
+.is-kutu b{font-size:24px;line-height:1.1}
+.is-ikon{color:var(--soluk);margin-bottom:4px}
+.is-ad{font-weight:600;font-size:14px}
+.is-kutu small{color:var(--soluk);font-size:12.5px}
+.is-kutu em{font-style:normal;font-size:12px;font-weight:600;color:var(--vurgu);margin-top:4px}
+.is-kutu.dikkat{border-color:color-mix(in srgb,var(--vurgu) 45%,var(--cizgi));background:color-mix(in srgb,var(--vurgu-acik) 45%,var(--panel))}
+.is-kutu.dikkat .is-ikon{color:var(--vurgu)}
+.yonetim-ara-baslik{margin:6px 0 -4px;font-size:18px}
+.detay-iki{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px;align-items:start}
+.detay-kolon{display:grid;gap:12px}
+.detay-grup{background:var(--panel);border-radius:var(--r);box-shadow:var(--golge);overflow:hidden}
+.detay-grup header{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:9px 14px;font-weight:700;text-transform:uppercase;font-size:13.5px;letter-spacing:.03em}
+.detay-grup.alacak header{background:color-mix(in srgb,#3f9a6e 16%,var(--panel));color:var(--iyi)}
+.detay-grup.borc header{background:var(--vurgu-acik);color:var(--vurgu)}
+.detay-grup header em{font-style:normal;margin-left:4px}
+.detay-grup header b{font-variant-numeric:tabular-nums;color:var(--ink)}
+.detay-grup table{font-size:13.5px}
+.detay-grup td{padding:6px 12px;vertical-align:middle}
+.detay-grup td.no{width:56px;color:var(--soluk);font-size:12px;white-space:nowrap}
+.detay-grup td b{display:block;font-weight:600}
+.detay-grup .kod{font-size:12px;color:var(--soluk)}
+.detay-grup td.s{font-variant-numeric:tabular-nums;font-weight:600}
+.detay-grup td.s small{display:block;font-weight:400;color:var(--soluk);font-size:12px}
+.detay-grup .bos{padding:12px}
+@media(max-width:640px){
+  .yas-kovalar{grid-template-columns:1fr 1fr}
+  .yonetim-ust label.kur{width:100%}
+  .yonetim-ust label.kur input{flex:1}
+}
+@media print{
+  .yonetim-ust label.kur{display:none}
+  .kpi,.ab-tablo,.detay-grup{box-shadow:none;border:1px solid #ccc}
+  .yonetim{gap:10px}
+  .detay-grup,.ab-tablo,.panel{break-inside:avoid}
+}
+.detay-grup .bos{padding:10px 14px;font-size:13px;text-align:left}
+@media(max-width:640px){.yonetim-kpi{grid-template-columns:1fr 1fr}.yonetim-kpi .kpi.vurgu{grid-column:1/-1}.kpi b{font-size:16px}.is-kutulari{grid-template-columns:1fr 1fr}.yonetim-tablo tfoot{display:none}}

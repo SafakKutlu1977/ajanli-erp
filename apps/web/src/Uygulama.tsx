@@ -2,6 +2,7 @@ import { FiyatGruplari } from './sayfalar/FiyatGruplari';
 import { EvrakSayfasi, StokEvraklari } from './sayfalar/StokEvraklari';
 import { CariEkstresiSayfasi, CariHareketleri, StokEkstresiSayfasi } from './sayfalar/Ekstreler';
 import { StokEnvanteri } from './sayfalar/Envanter';
+import { Yonetim } from './sayfalar/Yonetim';
 import { useEffect, useMemo, useState } from 'react';
 import type { Api, Ben } from './api/tipler';
 import { Baglam } from './baglam';
@@ -32,6 +33,7 @@ const MENU: { rota: string; ad: string; izin: string; ikon: IkonAdi; hedef?: str
   { rota: 'faturalar', ad: 'Faturalar', izin: 'fatura.oku', ikon: 'fatura' },
   { rota: 'depolar', ad: 'Depolar', izin: 'stok.oku', ikon: 'depolar' },
   { rota: 'stok', ad: 'Stok', izin: 'stok.oku', ikon: 'stok', hedef: 'stokkartlari' },
+  { rota: 'yonetim', ad: 'Yönetim', izin: 'cari.oku', ikon: 'yonetim' },
   { rota: 'raporlar', ad: 'Raporlar', izin: 'cari.oku|stok.oku', ikon: 'raporlar' },
   { rota: 'aktarim', ad: 'Veri aktarımı', izin: 'cari.yaz|stok.yaz', ikon: 'aktarim' },
 ];
@@ -106,6 +108,7 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
   else if (rota === 'stok') sayfa = <Stok key="stok" />;
   else if (rota === 'aktarim') sayfa = <Aktarim />;
   else if (rota === 'raporlar') sayfa = <Raporlar />;
+  else if (rota === 'yonetim') sayfa = <Yonetim />;
   else if (rota === 'asistan') sayfa = <Asistan />;
   else sayfa = <Panel />;
 

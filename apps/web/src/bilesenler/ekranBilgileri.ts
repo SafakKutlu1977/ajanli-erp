@@ -149,6 +149,16 @@ export const EKRANLAR: Record<string, EkranBilgisi> = {
       { metin: 'F2 ile kaydedersiniz. Sil evrakı ve tüm hareketlerini kaldırır; Yazdır fişi çıktı alır.', hedef: '.baslik .dugmeler' },
     ],
   },
+  yonetim: {
+    baslik: 'Yönetim',
+    adimlar: [
+      { metin: 'Yönetim ekranı firmanın finansal resmini tek sayfada verir: alacak, borç, fark, stok değeri ve net durum.', hedef: '.yonetim-kpi' },
+      { metin: 'USD kuru yazarsanız tüm tutarların dolar karşılığı da görünür; kur bu tarayıcıda hatırlanır.', hedef: '.yonetim-ust' },
+      { metin: 'Alacaklarımız ve Borçlarımız tabloları müşteri, tedarikçi ve avansları ayrı gösterir. Ayrıntılar bölümünde her cari tek tek listelenir; tıklayınca ekstresi açılır.', hedef: '.ab-tablolar' },
+      { metin: 'Dönem karşılaştırması bu ayı geçen ayla kıyaslar; vade yaşlandırması açık bakiyelerin kaç gündür beklediğini gösterir.', hedef: '.yonetim-iki' },
+      { metin: 'Bekleyen işler: açık ve geciken siparişler, sevkiyatlar, e-Fatura sorunları, kritik ve eksi stoklar. Kutuya tıklayınca ilgili ekrana gidersiniz.', hedef: '.is-kutulari' },
+    ],
+  },
   envanter: {
     baslik: 'Stok envanter raporu',
     adimlar: [

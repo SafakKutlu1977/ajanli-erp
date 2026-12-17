@@ -3,6 +3,7 @@
  * (firma görünürlüğü, ortak ürünler, eksi stok engeli) uygular. Veriler bu
  * tarayıcıda saklanır; başka kimse görmez.
  */
+import { yonetimOzeti as ozetHesapla, type YonetimOzeti } from '@erp/ortak';
 import { ALIS_HAREKETLERI, envanterHesapla, fiyatCoz, ortalamaBaslangici, type EnvanterUrunu } from '@erp/ortak';
 import { irsaliyeNo, plakaDuzenle, sevkiyatNo, tcknGecerli, toplamaListesi, ublIrsaliyeXml, SEVKIYAT_DURUMLARI } from '@erp/ortak';
 import { ETIKETLER, HAZIR_RAPORLAR, faturaNo, ublFaturaXml, satirTutari, siparisNo, siparisToplamlari, teslimSonrasiDurum, SIPARIS_DURUMLARI, SIPARIS_TURLERI, type SiparisTuru, aktarimPlanla, cariSatiriDogrula, raporTanimiDenetle, raporuBellekteCalistir, urunSatiriDogrula, veriSeti, type RaporTanimi } from '@erp/ortak';
@@ -1331,6 +1332,47 @@ export function demoApi(): Api & { sifirla(): void } {
       });
       kaydet();
       await bekle(null);
+    },
+    async yonetimOzeti(firmaId) {
+      izin(firmaId, 'cari.oku');
+      const bugun = gunOnce(0);
+      const stokIzni = oturum!.izinler.includes('*') || oturum!.izinler.includes('stok.oku');
+      const hesapla = async (fid: string): Promise<YonetimOzeti> => {
+        let stok = null;
+        if (stokIzni) {
+          const env = await this.stokEnvanteri(fid, { tarih: bugun, maliyet: 'ortalama' });
+          const st = await this.stok(fid);
+          stok = { deger: env.toplam.ortalamaTutar, kalem: env.satirlar.filter((x) => x.miktar !== 0).length,
+            kritik: st.filter((x) => x.kritik).length, eksi: st.filter((x) => x.miktar < 0).length };
+        }
+        const cariler = d.cariler.filter((c) => c.firmaId === fid);
+        const hs = d.cariHareketler.filter((h) => cariler.some((c) => c.id === h.cariId));
+        return ozetHesapla({
+          bugun,
+          cariler: cariler.map((c) => {
+            const l = hs.filter((h) => h.cariId === c.id);
+            return { id: c.id, kod: c.kod, unvan: c.unvan, tur: c.tur, riskLimiti: c.riskLimiti ?? null,
+              borc: l.reduce((t, h) => t + h.borc, 0), alacak: l.reduce((t, h) => t + h.alacak, 0) };
+          }),
+          cariHareketler: hs.map((h) => ({ cariId: h.cariId, tarih: h.tarih, belgeTuru: h.belgeTuru, borc: h.borc, alacak: h.alacak })),
+          faturalar: d.faturalar.filter((f) => f.firmaId === fid).map((f) => ({ yon: f.yon, tip: f.tip, tarih: f.tarih, araToplam: f.araToplam, durum: f.durum })),
+          siparisSatirlari: d.siparisler.filter((x) => x.firmaId === fid).flatMap((x) => x.satirlar.map((ss) => ({
+            siparisId: x.id, tur: x.tur, durum: x.durum, teslimTarihi: x.teslimTarihi, tutar: ss.tutar, miktar: ss.miktar, teslimMiktar: ss.teslimMiktar }))),
+          sevkiyatDurumlari: d.sevkiyatlar.filter((x) => x.firmaId === fid).map((x) => x.durum),
+          stok,
+        });
+      };
+      const ozet = await hesapla(firmaId);
+      const ids = firmaIdler();
+      const ag = [];
+      if (ids.length > 1) {
+        for (const f of d.firmalar.filter((x) => ids.includes(x.id))) {
+          const o = f.id === firmaId ? ozet : await hesapla(f.id);
+          ag.push({ firmaId: f.id, unvan: f.unvan, alacak: o.alacaklar.toplam, borc: o.borclar.toplam, fark: o.fark,
+            stokDegeri: o.stok?.deger ?? null, buAySatis: o.donem.buAy.satis, netDurum: o.netDurum });
+        }
+      }
+      return bekle({ ...ozet, ag });
     },
     async stokEnvanteri(firmaId, q) {
       izin(firmaId, 'stok.oku');
