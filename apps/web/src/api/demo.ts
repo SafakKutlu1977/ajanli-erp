@@ -3,7 +3,7 @@
  * (firma görünürlüğü, ortak ürünler, eksi stok engeli) uygular. Veriler bu
  * tarayıcıda saklanır; başka kimse görmez.
  */
-import { fiyatCoz } from '@erp/ortak';
+import { ALIS_HAREKETLERI, envanterHesapla, fiyatCoz, ortalamaBaslangici, type EnvanterUrunu } from '@erp/ortak';
 import { irsaliyeNo, plakaDuzenle, sevkiyatNo, tcknGecerli, toplamaListesi, ublIrsaliyeXml, SEVKIYAT_DURUMLARI } from '@erp/ortak';
 import { ETIKETLER, HAZIR_RAPORLAR, faturaNo, ublFaturaXml, satirTutari, siparisNo, siparisToplamlari, teslimSonrasiDurum, SIPARIS_DURUMLARI, SIPARIS_TURLERI, type SiparisTuru, aktarimPlanla, cariSatiriDogrula, raporTanimiDenetle, raporuBellekteCalistir, urunSatiriDogrula, veriSeti, type RaporTanimi } from '@erp/ortak';
 import { ApiHatasi, type Arac, type SevkiyatDetay, type FaturaAyarGirdisi, type FaturaDetay, type FaturaSenaryo, type SiparisDetay, type SiparisSatir, type AjanAdimi, type AjanYaniti, type StokUyarisi, type KayitliRapor, type Api, type Ben, type Cari, type CariHareket, type Depo, type EvrakTuru, type StokEvrak, type StokEvrakGirdisi, type FiyatAyar, type FiyatGrubu, type FirmaTuru, type StokHareket, type Sube, type Urun, type UrunDokuman, type UrunFiyat, type UrunKartGirdisi, type UrunKarti } from './tipler';
@@ -375,9 +375,9 @@ export function demoApi(): Api & { sifirla(): void } {
     }
   };
   /** Sunucudaki fiyatBul ile aynı kural: carinin grubu → genel fiyat → kartın varsayılan fiyatı. */
-  const fiyatBul = (firmaId: string, s: { urunId: string; cariId?: string; tur: 'satis' | 'alis'; birim?: string; miktar?: number; tarih?: string }) => {
+  const fiyatBul = (firmaId: string, s: { urunId: string; cariId?: string; grupId?: string | null; tur: 'satis' | 'alis'; birim?: string; miktar?: number; tarih?: string }) => {
     const u = gorunurUrun(firmaId, s.urunId);
-    let grupId: string | null = null; let grupAdi: string | null = null;
+    let grupId: string | null = s.grupId ?? null; let grupAdi: string | null = null;
     if (s.cariId) {
       const c = d.cariler.find((x) => x.id === s.cariId && x.firmaId === firmaId);
       if (!c) throw hata(404, 'bulunamadi', 'Cari bulunamadı.');
@@ -1331,6 +1331,46 @@ export function demoApi(): Api & { sifirla(): void } {
       });
       kaydet();
       await bekle(null);
+    },
+    async stokEnvanteri(firmaId, q) {
+      izin(firmaId, 'stok.oku');
+      const tarih = q.tarih ?? gunOnce(0);
+      const ortBas = ortalamaBaslangici(tarih, q.ortalamaDonemi ?? '1y');
+      let fiyatGrubuAdi: string | null = null;
+      if (q.fiyatGrubu && q.fiyatGrubu !== 'genel') {
+        const g = d.fiyatGruplari.find((x) => x.id === q.fiyatGrubu && x.firmaId === firmaId && x.tur === 'satis');
+        if (!g) throw hata(404, 'bulunamadi', 'Fiyat grubu bulunamadı.');
+        fiyatGrubuAdi = g.ad;
+      } else if (q.fiyatGrubu) fiyatGrubuAdi = 'Genel fiyat';
+      const gun = (x: { tarih: string }) => x.tarih.slice(0, 10);
+      const hs = d.hareketler.filter((x) => x.firmaId === firmaId && gun(x) <= tarih);
+      const miktar = new Map<string, { urunId: string; depoId: string | null; miktar: number }>();
+      for (const h of hs) {
+        if ((q.depoId && h.depoId !== q.depoId) || (q.haricDepoId && h.depoId === q.haricDepoId)) continue;
+        const depoId = q.depoGruplu ? h.depoId : null;
+        const a = `${h.urunId}|${depoId}`;
+        const m = miktar.get(a) ?? { urunId: h.urunId, depoId, miktar: 0 };
+        m.miktar += h.yon * h.miktar; miktar.set(a, m);
+      }
+      const maliyet = new Map<string, { urunId: string; girisMiktar: number; girisTutar: number; sonAlis: number | null; son: string }>();
+      for (const h of hs) {
+        if (h.yon !== 1 || h.birimMaliyet == null || !(ALIS_HAREKETLERI as readonly string[]).includes(h.tur)) continue;
+        const m = maliyet.get(h.urunId) ?? { urunId: h.urunId, girisMiktar: 0, girisTutar: 0, sonAlis: null, son: '' };
+        if (!ortBas || gun(h) >= ortBas) { m.girisMiktar += h.miktar; m.girisTutar += h.miktar * h.birimMaliyet; }
+        const anahtar = `${h.tarih}|${String(h.zaman ?? 0).padStart(15, '0')}`;
+        if (anahtar >= m.son) { m.son = anahtar; m.sonAlis = h.birimMaliyet; }
+        maliyet.set(h.urunId, m);
+      }
+      const urunler: EnvanterUrunu[] = d.urunler.filter((u) => u.ortak || u.sahipFirmaId === firmaId).map((u) => ({
+        id: u.id, kod: u.kod, ad: u.ad, birim: u.birim, aktif: u.aktif, hesapTuru: u.hesapTuru ?? null, kategori: u.kategori1 ?? null, marka: u.marka ?? null,
+        satisFiyati: q.fiyatGrubu ? (() => {
+          const { sonuc } = fiyatBul(firmaId, { urunId: u.id, grupId: q.fiyatGrubu === 'genel' ? null : q.fiyatGrubu, tur: 'satis', tarih });
+          return sonuc && sonuc.paraBirimi === 'TRY' ? Math.round(sonuc.birimFiyat * (1 - sonuc.iskontoOrani / 100) * 10000) / 10000 : null;
+        })() : undefined,
+      }));
+      const sonuc = envanterHesapla({ urunler, miktarlar: [...miktar.values()], maliyetler: [...maliyet.values()],
+        depoAdlari: Object.fromEntries(d.depolar.filter((x) => x.firmaId === firmaId).map((x) => [x.id, x.ad])), secenekler: { ...q, tarih } });
+      return bekle({ tarih, ortalamaBaslangici: ortBas, fiyatGrubuAdi, ...sonuc });
     },
     async stokEkstresi(firmaId, urunId, q = {}) {
       izin(firmaId, 'stok.oku');

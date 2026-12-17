@@ -149,6 +149,15 @@ export const EKRANLAR: Record<string, EkranBilgisi> = {
       { metin: 'F2 ile kaydedersiniz. Sil evrakı ve tüm hareketlerini kaldırır; Yazdır fişi çıktı alır.', hedef: '.baslik .dugmeler' },
     ],
   },
+  envanter: {
+    baslik: 'Stok envanter raporu',
+    adimlar: [
+      { metin: 'Stok envanter raporu seçtiğiniz tarihteki stok miktarını ve değerini verir. Rapor menüsünde stok, cari ve kendi raporlarınız ayrı gruplarda.', hedef: '.rapor-menu' },
+      { metin: 'Soldan envanter tarihini, depoyu, maliyet yöntemini ve süzgeçleri seçin. Ortalama maliyet seçtiğiniz dönemdeki alışların ağırlıklı ortalamasıdır.', hedef: '.rapor-parametre' },
+      { metin: 'Çalıştır ya da F5 ile rapor yenilenir; seçimleriniz bir sonraki açılışta hatırlanır.', hedef: '.baslik .dugmeler' },
+      { metin: 'Değişim sütunu son alışın ortalamaya göre ne kadar arttığını gösterir. Satıra tıklayınca stoğun ekstresi açılır; Yazdır ile çıktı alırsınız.', hedef: '.rapor-kagit' },
+    ],
+  },
   stokekstre: {
     baslik: 'Stok ekstresi',
     adimlar: [
@@ -220,6 +229,7 @@ export function ekranAnahtari(rota: string): string {
   if (rota === 'urunler' || rota === 'stokkartlari') return 'stokkartlari';
   if (rota.startsWith('evrak-')) return 'evrak';
   if (rota === 'stokevraklari') return 'stokevraklari';
+  if (rota === 'rapor-envanter') return 'envanter';
   if (rota.startsWith('stokekstre') || rota.startsWith('rapor-stokekstre')) return 'stokekstre';
   if (rota.startsWith('cariekstre') || rota.startsWith('rapor-cariekstre')) return 'cariekstre';
   if (rota.startsWith('stok')) return 'stok';

@@ -10,17 +10,30 @@ import type { EkstreSorgusu, StokEkstresi } from '../api/tipler';
 /** Ekstreler hem kendi bölümünde (Stok / Cariler) hem Raporlar'da açılır; hangisinde olduğu sekmeleri ve adresi belirler. */
 export type EkstreBolumu = 'rapor' | 'stok' | 'cari';
 
-export function RaporSekmeleri({ aktif }: { aktif: 'tasarim' | 'stok' | 'cari' }) {
-  const { git } = useBaglam();
-  const s: { ad: typeof aktif; yazi: string; ikon: IkonAdi; rota: string }[] = [
-    { ad: 'tasarim', yazi: 'Rapor tasarımcısı', ikon: 'raporlar', rota: 'raporlar' },
+type RaporAdi = 'tasarim' | 'envanter' | 'stok' | 'cari';
+const RAPOR_GRUPLARI: { baslik: string; raporlar: { ad: RaporAdi; yazi: string; ikon: IkonAdi; rota: string }[] }[] = [
+  { baslik: 'Stok raporları', raporlar: [
+    { ad: 'envanter', yazi: 'Stok envanteri', ikon: 'depolar', rota: 'rapor-envanter' },
     { ad: 'stok', yazi: 'Stok ekstresi', ikon: 'stok', rota: 'rapor-stokekstre' },
-    { ad: 'cari', yazi: 'Cari ekstresi', ikon: 'cariler', rota: 'rapor-cariekstre' },
-  ];
+  ] },
+  { baslik: 'Cari raporları', raporlar: [{ ad: 'cari', yazi: 'Cari ekstresi', ikon: 'cariler', rota: 'rapor-cariekstre' }] },
+  { baslik: 'Kendi raporlarınız', raporlar: [{ ad: 'tasarim', yazi: 'Rapor tasarımcısı', ikon: 'raporlar', rota: 'raporlar' }] },
+];
+
+/** Raporlar bölümünün gruplu menüsü: stok, cari ve kendi tasarladığınız raporlar. */
+export function RaporSekmeleri({ aktif }: { aktif: RaporAdi }) {
+  const { git } = useBaglam();
   return (
-    <div className="secmeli sekme" role="tablist" aria-label="Rapor türleri">
-      {s.map((x) => <button key={x.ad} role="tab" aria-selected={aktif === x.ad} className={aktif === x.ad ? 'secili' : ''} onClick={() => git(x.rota)}><Ikon ad={x.ikon} />{x.yazi}</button>)}
-    </div>
+    <nav className="rapor-menu" aria-label="Rapor türleri">
+      {RAPOR_GRUPLARI.map((g) => (
+        <div key={g.baslik} className="rapor-grup">
+          <span>{g.baslik}</span>
+          <div className="secmeli sekme" role="tablist" aria-label={g.baslik}>
+            {g.raporlar.map((x) => <button key={x.ad} role="tab" aria-selected={aktif === x.ad} className={aktif === x.ad ? 'secili' : ''} onClick={() => git(x.rota)}><Ikon ad={x.ikon} />{x.yazi}</button>)}
+          </div>
+        </div>
+      ))}
+    </nav>
   );
 }
 

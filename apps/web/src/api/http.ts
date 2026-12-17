@@ -100,6 +100,7 @@ export function httpApi(taban = ''): Api {
     evrak: (f, id) => istek('GET', `/firmalar/${f}/stok/evraklar/${id}`),
     evrakKaydet: (f, g, id) => istek(id ? 'PUT' : 'POST', `/firmalar/${f}/stok/evraklar${id ? `/${id}` : ''}`, g),
     evrakSil: (f, id) => istek('DELETE', `/firmalar/${f}/stok/evraklar/${id}`),
+    stokEnvanteri: (f, s) => istek('GET', `/firmalar/${f}/raporlar/stok-envanteri${q({ ...s, depoGruplu: s.depoGruplu ? 'true' : undefined, ortalamaYoksaSonAlis: s.ortalamaYoksaSonAlis === false ? 'false' : undefined })}`),
     stokEkstresi: (f, id, s) => istek('GET', `/firmalar/${f}/urunler/${id}/ekstre${q({ ...s })}`),
     cariEkstresi: (f, id, s) => istek('GET', `/firmalar/${f}/cariler/${id}/ekstre${q({ ...s })}`),
     cariHareketleri: (f, filtre) => istek('GET', `/firmalar/${f}/cari-hareketler${q({ ...filtre })}`),

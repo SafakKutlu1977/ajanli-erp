@@ -1,6 +1,7 @@
 import { FiyatGruplari } from './sayfalar/FiyatGruplari';
 import { EvrakSayfasi, StokEvraklari } from './sayfalar/StokEvraklari';
 import { CariEkstresiSayfasi, CariHareketleri, StokEkstresiSayfasi } from './sayfalar/Ekstreler';
+import { StokEnvanteri } from './sayfalar/Envanter';
 import { useEffect, useMemo, useState } from 'react';
 import type { Api, Ben } from './api/tipler';
 import { Baglam } from './baglam';
@@ -87,6 +88,7 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
   else if (rota.startsWith('evrak-')) sayfa = <EvrakSayfasi key={rota} id={rota.slice(6)} />;
   else if (rota === 'stokevraklari') sayfa = <StokEvraklari />;
   else if (rota === 'stokekstre' || rota.startsWith('stokekstre-')) sayfa = <StokEkstresiSayfasi key={rota} urunId={ek('stokekstre')} bolum="stok" />;
+  else if (rota === 'rapor-envanter') sayfa = <StokEnvanteri />;
   else if (rota === 'rapor-stokekstre' || rota.startsWith('rapor-stokekstre-')) sayfa = <StokEkstresiSayfasi key={rota} urunId={ek('rapor-stokekstre')} bolum="rapor" />;
   else if (rota === 'cariekstre' || rota.startsWith('cariekstre-')) sayfa = <CariEkstresiSayfasi key={rota} cariId={ek('cariekstre')} bolum="cari" />;
   else if (rota === 'rapor-cariekstre' || rota.startsWith('rapor-cariekstre-')) sayfa = <CariEkstresiSayfasi key={rota} cariId={ek('rapor-cariekstre')} bolum="rapor" />;

@@ -150,6 +150,15 @@ export interface StokEvrakGirdisi {
   satirlar: { urunId: string; miktar: number; yon?: 1 | -1; birimMaliyet?: number; lotNo?: string; skt?: string; aciklama?: string }[];
 }
 export interface EkstreSorgusu { baslangic?: string; bitis?: string; depoId?: string }
+export interface EnvanterSorgusu {
+  tarih?: string; depoId?: string; haricDepoId?: string; depoGruplu?: boolean;
+  maliyet?: MaliyetYontemi; ortalamaDonemi?: OrtalamaDonemi; ortalamaYoksaSonAlis?: boolean;
+  /** 'genel' ya da satış fiyat grubu id'si; boşsa fiyat sütunu gelmez. */
+  fiyatGrubu?: string;
+  bakiye?: BakiyeDurumu; aktiflik?: Aktiflik; kodBas?: string; kodBit?: string;
+  hesapTuru?: string; kategori?: string; marka?: string; ara?: string; siralama?: EnvanterSiralamasi;
+}
+export interface StokEnvanteri { tarih: string; ortalamaBaslangici: string | null; fiyatGrubuAdi: string | null; satirlar: EnvanterSatiri[]; toplam: EnvanterToplami }
 export interface StokEkstresi {
   urun: { id: string; kod: string; ad: string; birim: Birim }; devir: number; toplamGiris: number; toplamCikis: number; sonBakiye: number;
   satirlar: { id: string; tarih: string; tur: StokHareketTuru; yon: 1 | -1; miktar: number; giris: number; cikis: number; bakiye: number;
@@ -164,6 +173,7 @@ export interface CariEkstresi {
 export type CariHareketSatiri = CariHareket & { faturaId: string | null; cariId: string; cariKod: string; cariUnvan: string };
 export interface TransferGirdisi { kaynakDepoId: string; hedefDepoId: string; urunId: string; miktar: number; aciklama?: string }
 
+import type { Aktiflik, BakiyeDurumu, EnvanterSatiri, EnvanterSiralamasi, EnvanterToplami, MaliyetYontemi, OrtalamaDonemi } from '@erp/ortak';
 import type { AktarimSonucu, AktarimTuru, HamSatir, RaporSonucu, RaporTanimi } from '@erp/ortak';
 export type { AktarimSonucu, AktarimTuru, HamSatir, RaporSonucu, RaporTanimi };
 export interface KayitliRapor { id: string; ad: string; tanim: RaporTanimi; paylasim: 'kisisel' | 'ag'; benim: boolean; olusturanAdi?: string }
@@ -311,6 +321,7 @@ export interface Api {
   evrakKaydet(firmaId: string, g: StokEvrakGirdisi, id?: string): Promise<StokEvrak>;
   evrakSil(firmaId: string, id: string): Promise<void>;
   stokEkstresi(firmaId: string, urunId: string, q?: EkstreSorgusu): Promise<StokEkstresi>;
+  stokEnvanteri(firmaId: string, q: EnvanterSorgusu): Promise<StokEnvanteri>;
   cariEkstresi(firmaId: string, cariId: string, q?: EkstreSorgusu): Promise<CariEkstresi>;
   cariHareketleri(firmaId: string, f?: { cariId?: string; belgeTuru?: string; baslangic?: string; bitis?: string; ara?: string }): Promise<CariHareketSatiri[]>;
   fiyatGruplari(firmaId: string): Promise<FiyatGrubu[]>;
