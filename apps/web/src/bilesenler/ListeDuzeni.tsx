@@ -225,3 +225,13 @@ export function useKisayollar(tuslar: Record<string, (() => void) | false | unde
     return () => removeEventListener('keydown', dinle);
   }, []);
 }
+
+/** Tek kayıt ekranlarının üstündeki sık, salt okunur künye alanları. Boş değerler gösterilmez. */
+export function Kunye({ ogeler, children }: { ogeler: [string, ReactNode][]; children?: ReactNode }) {
+  return (
+    <section className="panel form-kunye salt" aria-label="Künye">
+      {ogeler.filter(([, v]) => v != null && v !== '' && v !== false).map(([a, v]) => <div key={a}><span>{a}</span><b>{v}</b></div>)}
+      {children}
+    </section>
+  );
+}

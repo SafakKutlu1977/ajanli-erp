@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useBaglam } from '../baglam';
 import { Baslik, Durum, Pencere, bugun, hataMesaji, miktar, tarih, tl, useVeri } from '../bilesenler/ortak';
+import { onayla } from '../bilesenler/Onay';
 import { Ikon } from '../bilesenler/Ikon';
 import type { IzgaraSutunu } from '../bilesenler/IzgaraAraclari';
 import { AltPanel, Islem, IslemGrubu, ListeDuzeni, ListeSecenekleri, OzetSerit, SayfaSerit, SecenekKutusu, useKalici, useKisayollar, useListeIzgarasi } from '../bilesenler/ListeDuzeni';
@@ -66,7 +67,7 @@ export function Irsaliyeler() {
   const detay = useVeri(() => (sec && altGoster ? api.irsaliye(firmaId, sec.id) : Promise.resolve(undefined)), [firmaId, sec?.id, altGoster, veri]);
   const iptalEdilebilir = !!sec && !sec.iptal && !sec.sevkiyatId && sec.durum === 'acik' && izin('siparis.yaz') && izin('stok.yaz');
   const iptal = async () => {
-    if (!sec || !confirm(`${sec.no} iptal edilsin mi? Stok hareketleri geri alınır.`)) return;
+    if (!sec || !(await onayla(`${sec.no} iptal edilsin mi? Stok hareketleri geri alınır.`, { tehlike: true }))) return;
     setMesaj(undefined);
     try { await api.irsaliyeIptal(firmaId, sec.id); setMesaj({ metin: `${sec.no} iptal edildi.` }); yenile(); } catch (e) { setMesaj({ hata: true, metin: hataMesaji(e) }); }
   };
@@ -199,6 +200,7 @@ export function IrsaliyeDetaySayfasi({ id }: { id: string }) {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
   const satis = i?.yon === 'satis';
+  useKisayollar({ Escape: () => git('irsaliyeler') });
   const iptalEdilebilir = i && !i.iptal && !i.sevkiyatId && i.durum === 'acik' && izin('siparis.yaz') && izin('stok.yaz');
   const bant = !i ? '' : i.iptal ? 'Bu irsaliye iptal edildi; stok hareketleri geri alındı.'
     : i.durum === 'faturalandi' ? 'Tüm satırlar faturalandı.'
@@ -207,18 +209,28 @@ export function IrsaliyeDetaySayfasi({ id }: { id: string }) {
 
   return (
     <>
-      <button className="sade geri" onClick={() => git('irsaliyeler')}>← İrsaliyeler</button>
-      <Durum hata={hata} yukleniyor={!i} />
+      <SayfaSerit ikon="irsaliye" baslik={i?.no ?? 'İrsaliye'} sayi={i && (satis ? 'Satış (sevk) irsaliyesi' : 'Alış (mal kabul) irsaliyesi')}>
+        <button className="sade" onClick={() => git('irsaliyeler')}>← İrsaliyeler</button>
+      </SayfaSerit>
+      <Durum hata={hata} yukleniyor={!i && !hata} />
       {i && (
-        <>
-          <Baslik ikon="irsaliye" baslik={i.no}
-            aciklama={<>{satis ? 'Satış (sevk) irsaliyesi' : 'Alış (mal kabul) irsaliyesi'} · {i.cariUnvan} · {tarih(i.tarih)}</>}>
-            {izin('fatura.yaz') && faturalanabilir(i) && <button className="ana" onClick={() => setFaturaAcik(true)}><Ikon ad="fatura" />Faturala</button>}
-            <button onClick={() => print()}><Ikon ad="yazdir" />Yazdır</button>
-            {i.xmlVar && <button disabled={mesgul} onClick={xmlIndir}><Ikon ad="indir" />XML</button>}
-            {iptalEdilebilir && <button disabled={mesgul} onClick={() => { if (confirm(`${i.no} iptal edilsin mi? Stok hareketleri geri alınır.`)) islem(() => api.irsaliyeIptal(firmaId, id)); }}>
-              <Ikon ad="kapat" />İptal et</button>}
-          </Baslik>
+        <ListeDuzeni panel={<>
+          <IslemGrubu anahtar="irsaliyedetay.islem" baslik="İşlemler">
+            {izin('fatura.yaz') && faturalanabilir(i) && <Islem ikon="fatura" yazi="Faturala" onClick={() => setFaturaAcik(true)} />}
+            <Islem ikon="yazdir" yazi="Yazdır" kisayol="Ctrl+P" onClick={() => print()} />
+            {i.xmlVar && <Islem ikon="indir" yazi="e-İrsaliye XML indir" disabled={mesgul} onClick={xmlIndir} />}
+            <Islem ikon="kapat" yazi="Listeye dön" kisayol="Esc" onClick={() => git('irsaliyeler')} />
+          </IslemGrubu>
+          {iptalEdilebilir && <IslemGrubu anahtar="irsaliyedetay.silme" baslik="Silme işlemleri">
+            <Islem ikon="sil" yazi="İrsaliyeyi iptal et" tehlike disabled={mesgul} onClick={async () => { if (await onayla(`${i.no} iptal edilsin mi? Stok hareketleri geri alınır.`, { tehlike: true })) islem(() => api.irsaliyeIptal(firmaId, id)); }} />
+          </IslemGrubu>}
+          <IslemGrubu anahtar="irsaliyedetay.yardimci" baslik="Yardımcı işlemler">
+            <Islem ikon="siparisler" yazi={`${i.siparisNo} siparişi`} onClick={() => git(`siparis-${i.siparisId}`)} />
+            {i.sevkiyatId && <Islem ikon="kamyon" yazi={`${i.sevkiyatNo} sevkiyatı`} onClick={() => git(`sevk-${i.sevkiyatId}`)} />}
+            <Islem ikon="cariler" yazi="Cari kartı" onClick={() => git(`cari-${i.cariId}`)} />
+            <Islem ikon="rapor" yazi="Cari ekstresi" onClick={() => git(`cariekstre-${i.cariId}`)} />
+          </IslemGrubu>
+        </>}>
           {islemHata && <div className="hata" role="alert">{islemHata}</div>}
           <div className={`durum-bandi ${i.iptal ? '' : i.durum === 'faturalandi' ? 'yesil' : i.durum === 'kismi' ? 'mavi' : 'v'}`}>
             <IrsaliyeDurumEtiketi durum={i.durum} />
@@ -239,7 +251,7 @@ export function IrsaliyeDetaySayfasi({ id }: { id: string }) {
               {(i.plaka || i.soforAd) && <div><small>Araç / şoför</small><b>{[i.plaka, i.soforAd].filter(Boolean).join(' · ')}</b></div>}
               {i.teslimAdresi && <div className="genis"><small>Teslim adresi</small><span>{i.teslimAdresi}</span></div>}
             </div>
-            <div className="scroll"><table className="stack">
+            <div className="scroll"><table className="stack veri-izgara sik">
               <thead><tr><th>#</th><th>Ürün</th><th className="s">Miktar</th><th className="s">Faturalanan</th><th className="s">Birim fiyat</th><th className="s">Tutar</th></tr></thead>
               <tbody>{i.satirlar.map((s) => (
                 <tr key={s.id}>
@@ -274,7 +286,7 @@ export function IrsaliyeDetaySayfasi({ id }: { id: string }) {
             )}
           </section>
           <IrsaliyeFaturalaPenceresi irsaliyeler={[i]} yon={i.yon} acik={faturaAcik} kapat={() => setFaturaAcik(false)} />
-        </>
+        </ListeDuzeni>
       )}
     </>
   );

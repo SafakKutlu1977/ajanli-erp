@@ -4,6 +4,7 @@ import { Ikon } from '../bilesenler/Ikon';
 import type { IzgaraSutunu } from '../bilesenler/IzgaraAraclari';
 import { AltPanel, Islem, IslemGrubu, ListeDuzeni, ListeSecenekleri, SayfaSerit, SecenekKutusu, useKalici, useKisayollar, useListeIzgarasi } from '../bilesenler/ListeDuzeni';
 import { Baslik, Durum, bugun, hataMesaji, miktar, tarih, tl, useVeri } from '../bilesenler/ortak';
+import { onayla } from '../bilesenler/Onay';
 import { SayiKutusu } from '../bilesenler/kartAraclari';
 import { StokSekmeleri } from '../bilesenler/StokSekmeleri';
 import { olayYay } from '../bilesenler/olaylar';
@@ -46,7 +47,7 @@ export function StokEvraklari() {
   const sec = iz.sec;
   const detay = useVeri(() => (sec && altGoster && sec.kaynak === 'evrak' ? api.evrak(firmaId, sec.id) : Promise.resolve(undefined)), [firmaId, sec?.id, altGoster, veri]);
   const sil = async () => {
-    if (!sec || !sec.duzenlenebilir || !confirm(`${sec.no} evrakı silinsin mi? Stok hareketleri geri alınır.`)) return;
+    if (!sec || !sec.duzenlenebilir || !(await onayla(`${sec.no} evrakı silinsin mi? Stok hareketleri geri alınır.`, { tehlike: true }))) return;
     setMesaj(undefined);
     try { await api.evrakSil(firmaId, sec.id); setMesaj({ metin: `${sec.no} silindi.` }); yenile(); } catch (e) { setMesaj({ hata: true, metin: hataMesaji(e) }); olayYay({ tur: 'hata', mesaj: hataMesaji(e) }); }
   };
@@ -187,33 +188,42 @@ export function EvrakSayfasi({ id }: { id: string }) {
     } finally { setMesgul(false); }
   }
   async function sil() {
-    if (!evrak || !confirm(`${evrak.no} evrakı ve stok hareketleri silinsin mi?`)) return;
+    if (!evrak || !(await onayla(`${evrak.no} evrakı ve stok hareketleri silinsin mi?`, { tehlike: true }))) return;
     setMesgul(true); setHata(undefined);
     try { await api.evrakSil(firmaId, evrak.id); git('stokevraklari'); } catch (e) { setHata(hataMesaji(e)); olayYay({ tur: 'hata', mesaj: hataMesaji(e) }); setMesgul(false); }
   }
-  const kisayol = useRef({ kaydet });
-  kisayol.current = { kaydet };
-  useEffect(() => {
-    const dinle = (e: KeyboardEvent) => { if (e.key === 'F2') { e.preventDefault(); kisayol.current.kaydet(); } };
-    addEventListener('keydown', dinle);
-    return () => removeEventListener('keydown', dinle);
-  }, []);
+  const geri = async () => { if (!degisti || (await onayla('Kaydedilmemiş değişiklikler silinecek. Çıkılsın mı?'))) git('stokevraklari'); };
+  const satirEkle = () => setSatirlar((x) => [...x, bosSatir()]);
+  useKisayollar({ F2: yazabilir && kaydet, Insert: yazabilir && satirEkle, 'Ctrl+Delete': !yeni && yazabilir && sil, Escape: geri });
   const urunSecenekleri = useMemo(() => urunler.map((u: Urun) => <option key={u.id} value={u.id}>{u.kod} · {u.ad}</option>), [urunler]);
 
-  if (yukHata) return <><div className="geri"><button className="sade" onClick={() => git('stokevraklari')}>← Stok evrakları</button></div><div className="hata">{yukHata}</div></>;
+  if (yukHata) return <><SayfaSerit ikon="not" baslik="Stok evrakı"><button className="sade" onClick={() => git('stokevraklari')}>← Stok evrakları</button></SayfaSerit><div className="hata">{yukHata}</div></>;
   if (!yeni && !evrak) return <Durum yukleniyor />;
+  const depolar = yardimci.veri?.depolar ?? [];
   return (
     <>
-      <div className="geri"><button className="sade" onClick={() => (degisti && !confirm('Kaydedilmemiş değişiklikler silinecek. Çıkılsın mı?') ? null : git('stokevraklari'))}>← Stok evrakları</button></div>
-      <Baslik ikon="not" baslik={yeni ? `Yeni ${EVRAK_ADLARI[b.tur].toLocaleLowerCase('tr')} evrakı` : `${evrak!.no}`}
-        aciklama={yeni ? 'Satırları girip kaydedin; stok hemen güncellenir. Barkod okutarak da satır ekleyebilirsiniz.' : `${EVRAK_ADLARI[b.tur]} evrakı · ${tarih(b.tarih)} · değişiklikler kaydedilince stok yeniden hesaplanır.`}>
-        {!yeni && <button onClick={() => print()}><Ikon ad="yazdir" />Yazdır</button>}
-        {!yeni && yazabilir && <button onClick={sil} disabled={mesgul}><Ikon ad="sil" />Sil</button>}
-        {yazabilir && <button className="ana" onClick={kaydet} disabled={mesgul || (!yeni && !degisti)}><Ikon ad="kaydet" />{mesgul ? 'Kaydediliyor…' : 'Kaydet (F2)'}</button>}
-      </Baslik>
-
-      <section className="panel evrak-ust">
-        <div className="izgara">
+      <SayfaSerit ikon="not" baslik={yeni ? `Yeni ${EVRAK_ADLARI[b.tur].toLocaleLowerCase('tr')} evrakı` : evrak!.no}
+        sayi={yeni ? 'Kaydedilmedi' : degisti ? 'Değişiklik var' : `${EVRAK_ADLARI[b.tur]} · ${tarih(b.tarih)}`}>
+        <button className="sade" onClick={geri}>← Stok evrakları</button>
+        {yazabilir && <button className="ana yalniz-mobil" onClick={kaydet} disabled={mesgul || (!yeni && !degisti)}><Ikon ad="kaydet" />Kaydet</button>}
+      </SayfaSerit>
+      <ListeDuzeni panel={<>
+        <IslemGrubu anahtar="evrak.islem" baslik="İşlemler">
+          {yazabilir && <Islem ikon="kaydet" yazi={mesgul ? 'Kaydediliyor…' : 'Kaydet'} kisayol="F2" disabled={mesgul || (!yeni && !degisti)} onClick={kaydet} />}
+          {yazabilir && <Islem ikon="arti" yazi="Satır ekle" kisayol="Ins" onClick={satirEkle} />}
+          {!yeni && <Islem ikon="yazdir" yazi="Yazdır" kisayol="Ctrl+P" onClick={() => print()} />}
+          <Islem ikon="kapat" yazi="Listeye dön" kisayol="Esc" onClick={geri} />
+        </IslemGrubu>
+        {!yeni && yazabilir && <IslemGrubu anahtar="evrak.silme" baslik="Silme işlemleri">
+          <Islem ikon="sil" yazi="Evrakı sil" kisayol="Ctrl+Del" tehlike disabled={mesgul} onClick={sil} />
+        </IslemGrubu>}
+        <IslemGrubu anahtar="evrak.yardimci" baslik="Yardımcı işlemler">
+          <Islem ikon="urunler" yazi="Stok listesi" onClick={() => git('stokkartlari')} />
+          <Islem ikon="depo" yazi="Depo stok durumu" onClick={() => git('stok')} />
+          {yazabilir && !yeni && <Islem ikon="kopyala" yazi="Yeni evrak (aynı tür)" onClick={() => git(`evrak-yeni-${b.tur}`)} />}
+        </IslemGrubu>
+      </>}>
+        <section className="panel form-kunye" aria-label="Evrak bilgileri">
           <label>Evrak türü
             <select id="ev-tur" value={b.tur} disabled={!yeni} onChange={(e) => setB({ ...b, tur: e.target.value as EvrakTuru })}>
               {EVRAK_TURLERI.map((t) => <option key={t} value={t}>{EVRAK_ADLARI[t]}</option>)}
@@ -222,69 +232,71 @@ export function EvrakSayfasi({ id }: { id: string }) {
           <label>Tarih<input id="ev-tarih" type="date" max={bugun()} value={b.tarih} disabled={!yazabilir} onChange={(e) => setB({ ...b, tarih: e.target.value })} /></label>
           <label>{b.tur === 'transfer' ? 'Çıkış deposu' : 'Depo'}
             <select id="ev-depo" value={b.depoId} disabled={!yazabilir} onChange={(e) => setB({ ...b, depoId: e.target.value })}>
-              {(yardimci.veri?.depolar ?? []).map((d) => <option key={d.id} value={d.id}>{d.ad}</option>)}
+              {depolar.map((d) => <option key={d.id} value={d.id}>{d.ad}</option>)}
             </select>
           </label>
           {b.tur === 'transfer' && (
             <label>Giriş deposu
               <select id="ev-hedef" value={b.hedefDepoId} disabled={!yazabilir} onChange={(e) => setB({ ...b, hedefDepoId: e.target.value })}>
                 <option value="">Seçin</option>
-                {(yardimci.veri?.depolar ?? []).filter((d) => d.id !== b.depoId).map((d) => <option key={d.id} value={d.id}>{d.ad}</option>)}
+                {depolar.filter((d) => d.id !== b.depoId).map((d) => <option key={d.id} value={d.id}>{d.ad}</option>)}
               </select>
             </label>
           )}
           <label>Belge no<input id="ev-belge" maxLength={50} placeholder="İrsaliye, fiş no" value={b.belgeNo} disabled={!yazabilir} onChange={(e) => setB({ ...b, belgeNo: e.target.value })} /></label>
-        </div>
-        <label>Açıklama<input id="ev-aciklama" maxLength={500} value={b.aciklama} disabled={!yazabilir} onChange={(e) => setB({ ...b, aciklama: e.target.value })} /></label>
-      </section>
+          <label className="genis">Açıklama<input id="ev-aciklama" maxLength={500} value={b.aciklama} disabled={!yazabilir} onChange={(e) => setB({ ...b, aciklama: e.target.value })} /></label>
+        </section>
 
-      <section className="panel">
-        <div className="panel-ust">
-          <h2>Satırlar</h2>
-          {yazabilir && (
-            <form className="barkod-okut" onSubmit={(e) => { e.preventDefault(); barkodla(okut); }}>
-              <Ikon ad="barkod" />
-              <input id="ev-okut" placeholder="Barkod ya da stok kodu okutun, Enter" value={okut} onChange={(e) => setOkut(e.target.value)} />
-            </form>
-          )}
+        <section className="panel evrak-satirlar">
+          <div className="panel-ust">
+            <h2><Ikon ad="stok" boyut={18} />Satırlar</h2>
+            {yazabilir && (
+              <form className="barkod-okut" onSubmit={(e) => { e.preventDefault(); barkodla(okut); }}>
+                <Ikon ad="barkod" />
+                <input id="ev-okut" placeholder="Barkod ya da stok kodu okutun, Enter" value={okut} onChange={(e) => setOkut(e.target.value)} />
+              </form>
+            )}
+          </div>
+          <div className="izgara-kaydir"><table className="veri-izgara sik evrak-tablo">
+            <thead><tr>
+              <th className="no">#</th><th>Stok</th>{b.tur === 'sayim' && <th>Sayım</th>}<th className="s">Miktar</th><th>Birim</th>
+              {girisli && <th className="s">Birim maliyet</th>}<th>Lot no</th><th>SKT</th><th>Açıklama</th>
+              <th className="s" title="Seçili depodaki güncel stok">Depoda</th>{yazabilir && <th aria-label="Sil" />}
+            </tr></thead>
+            <tbody>{satirlar.map((s, i) => {
+              const u = urunBul(s.urunId);
+              return (
+                <tr key={s.anahtar}>
+                  <td className="no">{i + 1}</td>
+                  <td data-l="Stok">
+                    <select aria-label="Stok" id={`ev-urun-${i}`} value={s.urunId} disabled={!yazabilir} onChange={(e) => yaz(s.anahtar, { urunId: e.target.value })}>
+                      <option value="">Stok seçin</option>{urunSecenekleri}
+                    </select>
+                  </td>
+                  {b.tur === 'sayim' && <td data-l="Sayım"><select aria-label="Sayım yönü" value={s.yon} disabled={!yazabilir} onChange={(e) => yaz(s.anahtar, { yon: Number(e.target.value) as 1 | -1 })}>
+                    <option value={1}>Fazla (+)</option><option value={-1}>Eksik (−)</option></select></td>}
+                  <td data-l="Miktar" className="s"><SayiKutusu aria-label="Miktar" id={`ev-miktar-${i}`} className="kisa" deger={s.miktar} disabled={!yazabilir} degistir={(n) => yaz(s.anahtar, { miktar: n })} /></td>
+                  <td data-l="Birim">{u?.birim ?? ''}</td>
+                  {girisli && <td data-l="Birim maliyet" className="s">{(b.tur !== 'sayim' || s.yon === 1) && <SayiKutusu aria-label="Birim maliyet" className="kisa" deger={s.birimMaliyet} disabled={!yazabilir} degistir={(n) => yaz(s.anahtar, { birimMaliyet: n })} />}</td>}
+                  <td data-l="Lot no"><input aria-label="Lot no" className="kisa-metin" value={s.lotNo} disabled={!yazabilir} maxLength={50} onChange={(e) => yaz(s.anahtar, { lotNo: e.target.value })} /></td>
+                  <td data-l="SKT"><input aria-label="Son kullanma tarihi" type="date" value={s.skt} disabled={!yazabilir} onChange={(e) => yaz(s.anahtar, { skt: e.target.value })} /></td>
+                  <td data-l="Açıklama"><input aria-label="Satır açıklaması" className="aciklama" value={s.aciklama} disabled={!yazabilir} maxLength={500} onChange={(e) => yaz(s.anahtar, { aciklama: e.target.value })} /></td>
+                  <td data-l="Depoda" className="s kod">{s.urunId ? miktar(bakiye(s.urunId)) : ''}</td>
+                  {yazabilir && <td><button type="button" className="ikon-dugme" aria-label="Satırı sil" title="Satırı sil" onClick={() => setSatirlar((x) => (x.length === 1 ? [bosSatir()] : x.filter((y) => y.anahtar !== s.anahtar)))}><Ikon ad="sil" /></button></td>}
+                </tr>
+              );
+            })}</tbody>
+          </table></div>
+          {yazabilir && <button type="button" className="satir-ekle" onClick={satirEkle}><Ikon ad="arti" />Satır ekle <kbd>Ins</kbd></button>}
+        </section>
+        <div className="ozet-serit">
+          <span><Ikon ad="not" boyut={16} /><b>{dolu.length}</b>satır</span>
+          <span><Ikon ad="stok" boyut={16} /><b>{miktar(toplamMiktar)}</b>toplam miktar</span>
+          {girisli && toplamTutar > 0 && <span><Ikon ad="para" boyut={16} /><b>{tl(toplamTutar)}</b>toplam maliyet</span>}
         </div>
-        <div className="scroll"><table className="evrak-tablo">
-          <thead><tr>
-            <th>Stok</th>{b.tur === 'sayim' && <th>Sayım</th>}<th className="s">Miktar</th><th>Birim</th>
-            {girisli && <th className="s">Birim maliyet</th>}<th>Lot no</th><th>SKT</th><th>Açıklama</th>
-            <th className="s" title="Seçili depodaki güncel stok">Depoda</th>{yazabilir && <th />}
-          </tr></thead>
-          <tbody>{satirlar.map((s, i) => {
-            const u = urunBul(s.urunId);
-            return (
-              <tr key={s.anahtar}>
-                <td data-l="Stok">
-                  <select aria-label="Stok" id={`ev-urun-${i}`} value={s.urunId} disabled={!yazabilir} onChange={(e) => yaz(s.anahtar, { urunId: e.target.value })}>
-                    <option value="">Stok seçin</option>{urunSecenekleri}
-                  </select>
-                </td>
-                {b.tur === 'sayim' && <td data-l="Sayım"><select aria-label="Sayım yönü" value={s.yon} disabled={!yazabilir} onChange={(e) => yaz(s.anahtar, { yon: Number(e.target.value) as 1 | -1 })}>
-                  <option value={1}>Fazla (+)</option><option value={-1}>Eksik (−)</option></select></td>}
-                <td data-l="Miktar" className="s"><SayiKutusu aria-label="Miktar" id={`ev-miktar-${i}`} className="kisa" deger={s.miktar} disabled={!yazabilir} degistir={(n) => yaz(s.anahtar, { miktar: n })} /></td>
-                <td data-l="Birim">{u?.birim ?? ''}</td>
-                {girisli && <td data-l="Birim maliyet" className="s">{(b.tur !== 'sayim' || s.yon === 1) && <SayiKutusu aria-label="Birim maliyet" className="kisa" deger={s.birimMaliyet} disabled={!yazabilir} degistir={(n) => yaz(s.anahtar, { birimMaliyet: n })} />}</td>}
-                <td data-l="Lot no"><input aria-label="Lot no" className="kisa-metin" value={s.lotNo} disabled={!yazabilir} maxLength={50} onChange={(e) => yaz(s.anahtar, { lotNo: e.target.value })} /></td>
-                <td data-l="SKT"><input aria-label="Son kullanma tarihi" type="date" value={s.skt} disabled={!yazabilir} onChange={(e) => yaz(s.anahtar, { skt: e.target.value })} /></td>
-                <td data-l="Açıklama"><input aria-label="Satır açıklaması" value={s.aciklama} disabled={!yazabilir} maxLength={500} onChange={(e) => yaz(s.anahtar, { aciklama: e.target.value })} /></td>
-                <td data-l="Depoda" className="s kod">{s.urunId ? miktar(bakiye(s.urunId)) : ''}</td>
-                {yazabilir && <td><button type="button" className="ikon-dugme" aria-label="Satırı sil" title="Satırı sil" onClick={() => setSatirlar((x) => (x.length === 1 ? [bosSatir()] : x.filter((y) => y.anahtar !== s.anahtar)))}><Ikon ad="sil" /></button></td>}
-              </tr>
-            );
-          })}</tbody>
-        </table></div>
-        {yazabilir && <button type="button" onClick={() => setSatirlar((x) => [...x, bosSatir()])}><Ikon ad="arti" />Satır ekle</button>}
-        <div className="toplamlar">
-          <span>Satır <b>{dolu.length}</b></span><span>Toplam miktar <b>{miktar(toplamMiktar)}</b></span>
-          {girisli && toplamTutar > 0 && <span className="genel">Toplam maliyet <b>{tl(toplamTutar)}</b></span>}
-        </div>
-      </section>
-      {hata && <div className="hata" role="alert">{hata}</div>}
-      {bilgi && !hata && <div className="basari" role="status"><Ikon ad="onay" />{bilgi}</div>}
+        {hata && <div className="hata" role="alert">{hata}</div>}
+        {bilgi && !hata && <div className="basari" role="status"><Ikon ad="onay" />{bilgi}</div>}
+      </ListeDuzeni>
     </>
   );
 }

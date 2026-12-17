@@ -32,8 +32,9 @@ export const EKRANLAR: Record<string, EkranBilgisi> = {
   cariDetay: {
     baslik: 'Cari ekstresi',
     adimlar: [
-      { metin: 'Bu ekran carinin ekstresidir. Faturalar, ödemeler ve tahsilatlar tarih sırasıyla, yürüyen bakiyeyle listelenir.' },
-      { metin: 'Hareket ekle ile tahsilat, ödeme ya da açılış kaydı girersiniz. Satış faturaları buraya kendiliğinden düşer.', hedef: '.baslik .dugmeler' },
+      { metin: 'Üstteki künyede carinin kodu, vergi bilgileri, iletişimi ve fiyat grubu; altındaki şeritte bakiye, toplam borç, alacak ve risk limiti var.', hedef: '.form-kunye' },
+      { metin: 'Hesap hareketleri faturaları, ödemeleri ve tahsilatları tarih sırasıyla, yürüyen bakiyeyle listeler.' },
+      { metin: 'Soldaki İşlemler grubunda Hareket ekle (Ins) ile tahsilat, ödeme ya da açılış kaydı girersiniz; Cari ekstresi Alt+H, listeye dönüş Esc. Satış faturaları buraya kendiliğinden düşer.', hedef: '.islemler' },
       { metin: 'Pasife al, bakiyesi sıfır ve açık siparişi olmayan cariyi kullanımdan kaldırır. Bakiye varsa önce tahsilat, ödeme ya da düzeltme fişiyle sıfıra çekin.' },
     ],
   },
@@ -42,7 +43,7 @@ export const EKRANLAR: Record<string, EkranBilgisi> = {
     adimlar: [
       { metin: 'Teklifler ekranında müşterilerinize verdiğiniz fiyat tekliflerini izlersiniz. Üstteki özet açık tutarı ve kazanma oranını gösterir.', hedef: '.ozet-serit' },
       { metin: 'Açık, siparişe dönen ve reddedilen teklifler arasında üstteki sekmelerle geçin.', hedef: '.serit-sag' },
-      { metin: 'Soldaki panel üç gruptur, başlığa tıklayınca açılır kapanır: İşlemler, Silme işlemleri ve Yardımcı işlemler. Önce listeden satırı seçin, sonra işlemi seçin. Onayla, siparişe dönüştür aynı fiyatlarla onaylı satış siparişi açar.', hedef: '.islemler' },
+      { metin: 'Soldaki panel üç gruptur, başlığa tıklayınca açılır kapanır: İşlemler, Silme işlemleri ve Yardımcı işlemler. Önce listeden satırı seçin, sonra işlemi seçin. Siparişe dönüştür aynı fiyatlarla onaylı satış siparişi açar.', hedef: '.islemler' },
       { metin: 'Alttaki panel seçili teklifin satırlarını gösterir; e-postayla göndermek için teklifi açın.', hedef: '.depo-alt' },
     ],
   },
@@ -50,8 +51,8 @@ export const EKRANLAR: Record<string, EkranBilgisi> = {
     baslik: 'Teklif detayı',
     adimlar: [
       { metin: 'Teklifin hangi aşamada olduğunu bu çizgi gösterir: hazırlandı, gönderildi, siparişe döndü ya da reddedildi.', hedef: '.akis' },
-      { metin: 'E-postayla gönder, teklifi carinin kayıtlı e-posta adresine yollar; mesajı düzenleyip önizleyebilirsiniz. Müşteri yanıtlayınca e-posta size gelir.', hedef: '.baslik .dugmeler' },
-      { metin: 'Müşteri kabul edince Onayla, siparişe dönüştür deyin: aynı fiyatlarla onaylı satış siparişi açılır ve sevkiyat oradan devam eder.' },
+      { metin: 'E-postayla gönder, teklifi carinin kayıtlı e-posta adresine yollar; mesajı düzenleyip önizleyebilirsiniz. Müşteri yanıtlayınca e-posta size gelir.', hedef: '.islemler' },
+      { metin: 'Müşteri kabul edince Siparişe dönüştür deyin: aynı fiyatlarla onaylı satış siparişi açılır ve sevkiyat oradan devam eder.' },
     ],
   },
   siparisler: {
@@ -67,7 +68,7 @@ export const EKRANLAR: Record<string, EkranBilgisi> = {
     baslik: 'Sipariş detayı',
     adimlar: [
       { metin: 'Siparişin hangi aşamada olduğunu bu çizgi gösterir: taslak, onaylandı, kısmi teslim, tamamlandı.', hedef: '.akis' },
-      { metin: 'Önce Onayla. Satışta Sevkiyat planla ile depoya toplama işi açılır; İrsaliye oluştur ise toplama ve araç adımı olmadan irsaliye keser ve stoktan düşer. Satınalmada Mal kabul irsaliyesi ile stoğa girer.', hedef: '.baslik .dugmeler' },
+      { metin: 'Önce Onayla. Satışta Sevkiyat planla ile depoya toplama işi açılır; İrsaliye oluştur ise toplama ve araç adımı olmadan irsaliye keser ve stoktan düşer. Satınalmada Mal kabul irsaliyesi ile stoğa girer.', hedef: '.islemler' },
       { metin: 'Siparişi parça parça teslim edebilirsiniz; her teslimat ayrı bir irsaliye olur ve aşağıdaki İrsaliyeler listesinde görünür.' },
       { metin: 'İrsaliyesi kesilmiş ama faturalanmamış miktarlar için Faturala düğmesi çıkar. Fatura açık irsaliyeleri kapatır ve cari hesaba kendiliğinden işlenir.' },
     ],
@@ -101,7 +102,7 @@ export const EKRANLAR: Record<string, EkranBilgisi> = {
     adimlar: [
       { metin: 'Sevkiyatın aşamasını bu çizgi gösterir. Stok yalnızca araç yola çıktığında düşer.', hedef: '.akis' },
       { metin: 'Toplarken barkodu buraya okutun; her okutma ilgili satırı bir artırır. Yanlış ürünü okutursanız hemen söylerim.', hedef: '.barkod-okut' },
-      { metin: 'Toplamayı bitirince Yola çıkar ile araç ve şoförü seçin. O an irsaliye numarası verilir ve stoktan düşülür.', hedef: '.baslik .dugmeler' },
+      { metin: 'Toplamayı bitirince Yola çıkar ile araç ve şoförü seçin. O an irsaliye numarası verilir ve stoktan düşülür.', hedef: '.islemler' },
       { metin: 'Alıcı e-İrsaliye kullanıyorsa irsaliyeyi buradan entegratöre (EDM ya da İzibiz) gönderirsiniz. Teslimde teslim alan kişiyi yazıp sevkiyatı kapatın.' },
     ],
   },
@@ -118,7 +119,7 @@ export const EKRANLAR: Record<string, EkranBilgisi> = {
     baslik: 'İrsaliye',
     adimlar: [
       { metin: 'Bu bant irsaliyenin fatura durumunu gösterir: faturalanmadı, kısmen faturalandı ya da faturalandı.', hedef: '.durum-bandi' },
-      { metin: 'Faturala ile irsaliyeyi faturaya çevirin. Yazdır kâğıt irsaliye çıkarır, XML e-İrsaliye dosyasını indirir.', hedef: '.baslik .dugmeler' },
+      { metin: 'Faturala ile irsaliyeyi faturaya çevirin. Yazdır kâğıt irsaliye çıkarır, XML e-İrsaliye dosyasını indirir.', hedef: '.islemler' },
       { metin: 'Faturalanmamış ve sevkiyattan gelmeyen irsaliyeyi iptal edebilirsiniz; stok hareketleri geri alınır, sipariş yeniden teslim bekler.' },
       { metin: 'Aşağıda sipariş, depo, araç bilgileri, satırlar ve bu irsaliyeden kesilen faturalar yer alır.', hedef: '.irs-taraflar' },
     ],
@@ -136,7 +137,7 @@ export const EKRANLAR: Record<string, EkranBilgisi> = {
     baslik: 'Fatura detayı',
     adimlar: [
       { metin: 'Bu bant faturanın entegratördeki durumunu gösterir: kesildi, gönderildi, kabul, red ya da hata.', hedef: '.durum-bandi' },
-      { metin: 'Entegratöre gönder, Durumu sorgula ve XML indir düğmeleri burada.', hedef: '.baslik .dugmeler' },
+      { metin: 'Entegratöre gönder, Durumu sorgula ve XML indir düğmeleri burada.', hedef: '.islemler' },
       { metin: 'Alıcı e-Fatura mükellefiyse e-Fatura, değilse e-Arşiv olarak gider. Satırlar ve KDV dökümü aşağıdadır.' },
     ],
   },
@@ -181,10 +182,10 @@ export const EKRANLAR: Record<string, EkranBilgisi> = {
   evrak: {
     baslik: 'Stok evrakı',
     adimlar: [
-      { metin: 'Bu bir stok evrakı. Üstte tür, tarih, depo ve belge numarası var.', hedef: '.evrak-ust' },
+      { metin: 'Bu bir stok evrakı. Üstte tür, tarih, depo ve belge numarası var.', hedef: '.form-kunye' },
       { metin: 'Satırlara stok seçip miktar yazın. Barkod ya da stok kodu okutursanız satır kendiliğinden eklenir.', hedef: '.barkod-okut' },
       { metin: 'Depoda sütunu seçili depodaki güncel miktarı gösterir. Kaydederken stok eksiye düşecekse uyarırım.' },
-      { metin: 'F2 ile kaydedersiniz. Sil evrakı ve tüm hareketlerini kaldırır; Yazdır fişi çıktı alır.', hedef: '.baslik .dugmeler' },
+      { metin: 'Soldaki panelde Kaydet (F2), Satır ekle (Ins), Yazdır ve Listeye dön (Esc) var. Evrakı sil (Ctrl+Del) evrakı ve tüm hareketlerini kaldırır. Kaydetmeden çıkarsanız sayfada onay sorulur.', hedef: '.islemler' },
     ],
   },
   yonetim: {
@@ -202,7 +203,7 @@ export const EKRANLAR: Record<string, EkranBilgisi> = {
     adimlar: [
       { metin: 'Stok envanter raporu seçtiğiniz tarihteki stok miktarını ve değerini verir. Rapor menüsünde stok, cari ve kendi raporlarınız ayrı gruplarda.', hedef: '.rapor-menu' },
       { metin: 'Soldan envanter tarihini, depoyu, maliyet yöntemini ve süzgeçleri seçin. Ortalama maliyet seçtiğiniz dönemdeki alışların ağırlıklı ortalamasıdır.', hedef: '.rapor-parametre' },
-      { metin: 'Çalıştır ya da F5 ile rapor yenilenir; seçimleriniz bir sonraki açılışta hatırlanır.', hedef: '.baslik .dugmeler' },
+      { metin: 'Çalıştır ya da F5 ile rapor yenilenir; seçimleriniz bir sonraki açılışta hatırlanır.', hedef: '.islemler' },
       { metin: 'Değişim sütunu son alışın ortalamaya göre ne kadar arttığını gösterir. Satıra tıklayınca stoğun ekstresi açılır; Yazdır ile çıktı alırsınız.', hedef: '.rapor-kagit' },
     ],
   },
@@ -234,7 +235,7 @@ export const EKRANLAR: Record<string, EkranBilgisi> = {
     baslik: 'Stok durumu ve hareketler',
     adimlar: [
       { metin: 'Bu sekme depo bazında anlık stok miktarlarını ve son hareketleri gösterir. Çubuk, kritik seviyeye ne kadar yakın olduğunuzu anlatır.' },
-      { metin: 'Stok hareketi ile giriş, çıkış, fire ya da sayım farkı girersiniz; transfer ile depolar arası aktarım yaparsınız.', hedef: '.baslik .dugmeler' },
+      { metin: 'Stok hareketi ile giriş, çıkış, fire ya da sayım farkı girersiniz; transfer ile depolar arası aktarım yaparsınız.', hedef: '.islemler' },
       { metin: 'Depo seçerek listeyi süzün.', hedef: '.filtre' },
     ],
   },

@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { TEKLIF_DURUMLARI, epostaGecerliMi, teklifEpostaKonusu, teklifHtml, type TeklifDurumu } from '@erp/ortak';
 import { useBaglam } from '../baglam';
 import { Baslik, Durum, Pencere, bugun, miktar, tarih, tl, useVeri } from '../bilesenler/ortak';
+import { onayla, metinIste } from '../bilesenler/Onay';
 import { Ikon } from '../bilesenler/Ikon';
 import type { IzgaraSutunu } from '../bilesenler/IzgaraAraclari';
-import { AltPanel, Islem, IslemGrubu, ListeDuzeni, ListeSecenekleri, OzetSerit, SayfaSerit, SecenekKutusu, useKalici, useKisayollar, useListeIzgarasi } from '../bilesenler/ListeDuzeni';
+import { AltPanel, Islem, IslemGrubu, Kunye, ListeDuzeni, ListeSecenekleri, OzetSerit, SayfaSerit, SecenekKutusu, useKalici, useKisayollar, useListeIzgarasi } from '../bilesenler/ListeDuzeni';
 import { SatirlarAlani, Toplamlar, formSatiri, formToplamlari, useSatirlar } from './Siparisler';
 import type { Cari, Depo, Teklif, TeklifDetay, Urun } from '../api/tipler';
 
@@ -65,14 +66,14 @@ export function Teklifler() {
     setMesaj(undefined);
     try { await fn(); setMesaj({ metin }); yenile(); } catch (e) { setMesaj({ hata: true, metin: e instanceof Error ? e.message : 'İşlem başarısız.' }); }
   };
-  const onayla = () => sec && acikMi(sec) && confirm(`${sec.no} onaylansın mı? Aynı fiyatlarla onaylı satış siparişi açılır.`)
+  const onayVer = async () => sec && acikMi(sec) && (await onayla(`${sec.no} onaylansın mı? Aynı fiyatlarla onaylı satış siparişi açılır.`, { evet: 'Onayla' }))
     && islem(async () => { const t = await api.teklifOnayla(firmaId, sec.id); setMesaj({ metin: `${t.siparisNo} siparişi oluşturuldu.` }); }, `${sec.no} onaylandı, satış siparişi oluşturuldu.`);
-  const reddet = () => {
+  const reddet = async () => {
     if (!sec || !acikMi(sec)) return;
-    const neden = prompt(`${sec.no} reddedildi olarak işaretlensin. Ret nedeni (isteğe bağlı):`);
+    const neden = await metinIste(`${sec.no} reddedildi olarak işaretlensin.`, 'Ret nedeni (isteğe bağlı)', { evet: 'Reddet', tehlike: true });
     if (neden !== null) islem(() => api.teklifReddet(firmaId, sec.id, neden.trim() || undefined), `${sec.no} reddedildi olarak kaydedildi.`);
   };
-  const iptal = () => sec && acikMi(sec) && confirm(`${sec.no} iptal edilsin mi?`) && islem(() => api.teklifIptal(firmaId, sec.id), `${sec.no} iptal edildi.`);
+  const iptal = async () => sec && acikMi(sec) && (await onayla(`${sec.no} iptal edilsin mi?`, { tehlike: true })) && islem(() => api.teklifIptal(firmaId, sec.id), `${sec.no} iptal edildi.`);
   useKisayollar({ Insert: yazabilir && (() => setYeniAcik(true)), F5: yenile, F4: !!sec && (() => git(`teklif-${sec.id}`)) });
 
   const acik = veri?.filter(acikMi) ?? [];
@@ -101,7 +102,7 @@ export function Teklifler() {
           {yazabilir && <Islem ikon="arti" yazi="Yeni teklif" kisayol="Ins" onClick={() => setYeniAcik(true)} />}
           <Islem ikon="not" yazi="Aç" kisayol="F4" disabled={!sec} onClick={() => sec && git(`teklif-${sec.id}`)} />
           {yazabilir && <Islem ikon="eposta" yazi="E-postayla gönder" disabled={!sec || sec.durum === 'iptal' || sec.durum === 'reddedildi'} onClick={() => sec && git(`teklif-${sec.id}`)} title="Teklifi açar; gönder düğmesiyle e-posta yazılır" />}
-          {yazabilir && <Islem ikon="onay" yazi="Onayla, siparişe dönüştür" disabled={!secAcik} onClick={onayla} />}
+          {yazabilir && <Islem ikon="onay" yazi="Siparişe dönüştür" disabled={!secAcik} onClick={onayVer} />}
           {sec?.siparisId && <Islem ikon="siparisler" yazi="Siparişe git" onClick={() => git(`siparis-${sec.siparisId}`)} />}
           <Islem ikon="yenile" yazi="Tazele" kisayol="F5" onClick={yenile} />
         </IslemGrubu>
@@ -230,6 +231,7 @@ export function TeklifDetaySayfasi({ id }: { id: string }) {
   const [eposta, setEposta] = useState({ kime: '', bilgi: '', not: '' });
   const yazabilir = izin('siparis.yaz');
   const acik = veri && (veri.durum === 'taslak' || veri.durum === 'gonderildi');
+  useKisayollar({ Escape: () => git('teklifler'), F4: !!(yazabilir && acik) && (() => setDuzenle(true)) });
 
   const islem = async (fn: () => Promise<unknown>, mesaj?: string) => {
     setIslemHata(undefined); setBilgi(undefined);
@@ -246,19 +248,35 @@ export function TeklifDetaySayfasi({ id }: { id: string }) {
 
   return (
     <>
-      <button className="sade geri" onClick={() => git('teklifler')}>← Teklifler</button>
-      <Durum hata={hata} yukleniyor={!veri} />
+      <SayfaSerit ikon="teklif" baslik={veri?.no ?? 'Teklif'} sayi="Satış teklifi">
+        <button className="sade" onClick={() => git('teklifler')}>← Teklifler</button>
+      </SayfaSerit>
+      <Durum hata={hata} yukleniyor={!veri && !hata} />
       {veri && (
-        <>
-          <Baslik ikon="teklif" baslik={veri.no}
-            aciklama={<>Satış teklifi · {veri.cariUnvan} · {tarih(veri.tarih)}{veri.gecerlilikTarihi && ` · ${tarih(veri.gecerlilikTarihi)} tarihine kadar geçerli`}</>}>
-            {yazabilir && acik && <button className="ana" onClick={() => setOnay(true)}><Ikon ad="onay" />Onayla, siparişe dönüştür</button>}
-            {yazabilir && veri.durum !== 'iptal' && veri.durum !== 'reddedildi' && <button className={acik ? '' : 'ana'} onClick={mailAc}><Ikon ad="eposta" />E-postayla gönder</button>}
-            <button onClick={() => yazdir(teklifHtml(belge(veri), veri.firma))}><Ikon ad="yazdir" />Yazdır</button>
-            {yazabilir && acik && <button onClick={() => setDuzenle(true)}><Ikon ad="not" />Düzenle</button>}
-            {yazabilir && acik && <button onClick={() => { setRedNeden(''); setRed(true); }}><Ikon ad="kapat" />Reddedildi</button>}
-            {yazabilir && acik && <button className="sade" onClick={() => { if (confirm(`${veri.no} iptal edilsin mi?`)) islem(() => api.teklifIptal(firmaId, id)); }}>İptal et</button>}
-          </Baslik>
+        <ListeDuzeni panel={<>
+          <IslemGrubu anahtar="teklifdetay.islem" baslik="İşlemler">
+            {yazabilir && acik && <Islem ikon="onay" yazi="Siparişe dönüştür" onClick={() => setOnay(true)} />}
+            {yazabilir && veri.durum !== 'iptal' && veri.durum !== 'reddedildi' && <Islem ikon="eposta" yazi="E-postayla gönder" onClick={mailAc} />}
+            {yazabilir && acik && <Islem ikon="not" yazi="Düzenle" kisayol="F4" onClick={() => setDuzenle(true)} />}
+            <Islem ikon="yazdir" yazi="Yazdır" onClick={() => yazdir(teklifHtml(belge(veri), veri.firma))} />
+            <Islem ikon="kapat" yazi="Listeye dön" kisayol="Esc" onClick={() => git('teklifler')} />
+          </IslemGrubu>
+          {yazabilir && acik && <IslemGrubu anahtar="teklifdetay.silme" baslik="Sonuç ve iptal">
+            <Islem ikon="kapat" yazi="Reddedildi" onClick={() => { setRedNeden(''); setRed(true); }} />
+            <Islem ikon="sil" yazi="Teklifi iptal et" tehlike onClick={async () => { if (await onayla(`${veri.no} iptal edilsin mi?`, { tehlike: true })) islem(() => api.teklifIptal(firmaId, id)); }} />
+          </IslemGrubu>}
+          <IslemGrubu anahtar="teklifdetay.yardimci" baslik="Yardımcı işlemler">
+            <Islem ikon="cariler" yazi="Cari kartı" onClick={() => git(`cari-${veri.cariId}`)} />
+            <Islem ikon="rapor" yazi="Cari ekstresi" onClick={() => git(`cariekstre-${veri.cariId}`)} />
+            {veri.siparisId && <Islem ikon="siparisler" yazi={`${veri.siparisNo} siparişi`} onClick={() => git(`siparis-${veri.siparisId}`)} />}
+          </IslemGrubu>
+        </>}>
+          <Kunye ogeler={[
+            ['Durum', <TeklifDurumEtiketi durum={veri.durum} />], ['Tarih', tarih(veri.tarih)],
+            ['Müşteri', <a href={`#cari-${veri.cariId}`}>{veri.cariUnvan}</a>], ['E-posta', veri.cariEposta ?? 'Kayıtlı değil'],
+            ['Geçerlilik', veri.gecerlilikTarihi ? tarih(veri.gecerlilikTarihi) : '–'], ['Teslim', veri.teslimTarihi ? tarih(veri.teslimTarihi) : '–'],
+            ['Depo', veri.depoAdi], ['Genel toplam', tl(veri.genelToplam)],
+          ]} />
           {islemHata && <div className="hata" role="alert">{islemHata}</div>}
           {bilgi && <div className="bilgi-kutu" role="status"><Ikon ad="onay" />{bilgi}</div>}
           {veri.suresiDoldu && acik && <div className="uyari-kutu" role="status"><Ikon ad="uyari" />Bu teklifin geçerlilik süresi doldu. Yine de onaylayabilir ya da tarihi uzatıp yeniden gönderebilirsiniz.</div>}
@@ -272,13 +290,7 @@ export function TeklifDetaySayfasi({ id }: { id: string }) {
           )}
           {veri.durum === 'reddedildi' && <div className="hata">Müşteri bu teklifi reddetti{veri.redNedeni ? `: ${veri.redNedeni}` : '.'}</div>}
           <section className="panel">
-            <div className="teklif-kunye">
-              <div><span>Müşteri</span><b><a href={`#cari-${veri.cariId}`}>{veri.cariUnvan}</a></b><small>{veri.cariEposta ?? 'E-posta kayıtlı değil'}</small></div>
-              <div><span>Depo</span><b>{veri.depoAdi}</b></div>
-              <div><span>Teslim</span><b>{veri.teslimTarihi ? tarih(veri.teslimTarihi) : '–'}</b></div>
-              <div><span>Durum</span><b><TeklifDurumEtiketi durum={veri.durum} /></b></div>
-            </div>
-            <div className="scroll"><table className="stack">
+            <div className="scroll"><table className="stack veri-izgara sik">
               <thead><tr><th>Ürün</th><th className="s">Miktar</th><th className="s">Birim fiyat</th><th className="s">İsk.</th><th className="s">KDV</th><th className="s">Tutar</th></tr></thead>
               <tbody>{veri.satirlar.map((s) => (
                 <tr key={s.id}>
@@ -341,7 +353,7 @@ export function TeklifDetaySayfasi({ id }: { id: string }) {
             onKaydet={async () => { await api.teklifReddet(firmaId, id, redNeden.trim() || undefined); setYenile((x) => x + 1); }}>
             <label>Ret nedeni<input id="tk-red" maxLength={500} placeholder="Ör. Fiyat yüksek bulundu" value={redNeden} onChange={(e) => setRedNeden(e.target.value)} /></label>
           </Pencere>
-        </>
+        </ListeDuzeni>
       )}
     </>
   );

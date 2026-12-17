@@ -3,6 +3,7 @@ import { magazaIciBarkod } from '@erp/ortak';
 import { useBaglam } from '../baglam';
 import { Ikon, type IkonAdi } from '../bilesenler/Ikon';
 import { Durum, hataMesaji, miktar, tarih, tl, useVeri } from '../bilesenler/ortak';
+import { onayla } from '../bilesenler/Onay';
 import type { Birim, Cari, Depo, StokHareket, Urun, UrunFiyat, UrunKartGirdisi, UrunKarti } from '../api/tipler';
 import { BIRIMLER, HESAP_TURLERI, KDV_ORANLARI, bosKart, kartGirdisi, temizle } from '../api/urunKarti';
 import { HAREKET_ADLARI } from './Stok';
@@ -112,17 +113,17 @@ export function UrunKartiSayfasi({ id }: { id: string }) {
     }
   }
   async function sil() {
-    if (!kart || !confirm(`${kart.kod} · ${kart.ad} stok kartı silinsin mi? Hareketi olan kart silinemez.`)) return;
+    if (!kart || !(await onayla(`${kart.kod} · ${kart.ad} stok kartı silinsin mi? Hareketi olan kart silinemez.`, { tehlike: true }))) return;
     setMesgul(true); setHata(undefined);
     try { await api.urunSil(firmaId, kart.id); git('stokkartlari'); }
     catch (e) { setHata(hataMesaji(e)); olayYay({ tur: 'hata', mesaj: hataMesaji(e) }); setMesgul(false); }
   }
-  const vazgec = () => {
-    if (degisti && !confirm('Kaydedilmemiş değişiklikler silinecek. Çıkılsın mı?')) return;
+  const vazgec = async () => {
+    if (degisti && !(await onayla('Kaydedilmemiş değişiklikler silinecek. Çıkılsın mı?'))) return;
     git('stokkartlari');
   };
-  const kopyala = () => {
-    if (degisti && !confirm('Kaydedilmemiş değişiklikler kopyaya taşınır ama bu kart kaydedilmez. Devam edilsin mi?')) return;
+  const kopyala = async () => {
+    if (degisti && !(await onayla('Kaydedilmemiş değişiklikler kopyaya taşınır ama bu kart kaydedilmez. Devam edilsin mi?'))) return;
     kopyaHazirla(g);
     if (yeni) location.reload(); else git('urun-yeni');
   };

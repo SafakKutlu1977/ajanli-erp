@@ -3,6 +3,7 @@ import { magazaIciBarkod } from '@erp/ortak';
 import { useBaglam } from '../baglam';
 import { Ikon } from '../bilesenler/Ikon';
 import { hataMesaji, miktar, tarih, tl } from '../bilesenler/ortak';
+import { onayla } from '../bilesenler/Onay';
 import { BarkodDurumu, Grup, Liste, SayiKutusu } from '../bilesenler/kartAraclari';
 import type { Urun, UrunDokuman, UrunEticaret, UrunKartGirdisi, UrunKarti } from '../api/tipler';
 import { birlesimler, varyantKodu } from '../api/urunKarti';
@@ -251,7 +252,7 @@ export function Dokumanlar({ kart, yazabilir, merkez, resimler, degisti }: {
     } catch (e) { setHata(hataMesaji(e)); }
   }
   async function sil(d: UrunDokuman) {
-    if (!confirm(`"${d.ad}" silinsin mi?`)) return;
+    if (!(await onayla(`"${d.ad}" silinsin mi?`, { tehlike: true }))) return;
     try { await api.dokumanSil(firmaId, kart!.id, d.id); degisti(kart!.dokumanlar.filter((x) => x.id !== d.id)); } catch (e) { setHata(hataMesaji(e)); }
   }
 

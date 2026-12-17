@@ -968,3 +968,63 @@ small.soluk,.soluk small{color:var(--soluk);font-weight:400}
 .liste-secenek label.kutu.tarih-secenek input{width:150px;min-height:32px;padding:3px 8px}
 .veri-izgara td input[type=checkbox]{width:18px;height:18px;min-height:18px;min-width:0;padding:0;margin:0 auto;display:block;accent-color:var(--vurgu)}
 @media(max-width:900px){.stok-liste-duzen:has(.acik-panel)>.islemler{order:2}.ozet-serit span{font-size:12px;padding:2px 10px}}
+
+/* Sayfa içi onay penceresi (confirm/prompt yerine) */
+dialog.onay-kutusu{width:min(440px,calc(100vw - 24px))}
+dialog.onay-kutusu form{padding:20px 22px;gap:16px}
+.onay-govde{display:flex;gap:14px;align-items:flex-start}
+.onay-govde p{margin:4px 0 0;font-size:15px;line-height:1.5}
+.onay-ikon{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--vurgu-acik,#fff1ea);color:var(--vurgu)}
+.onay-ikon.tehlike{background:#fde8e4;color:#c0392b}
+button.ana.tehlike{background:#c0392b;border-color:#c0392b}
+
+/* Desen tarzı form ekranları: sık künye alanları ve satır ızgarası */
+.form-kunye{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:6px 20px;padding:12px 16px}
+.form-kunye label{display:grid;grid-template-columns:104px minmax(0,1fr);align-items:center;gap:8px;margin:0;font-size:13px;font-weight:600;color:var(--soluk)}
+.form-kunye label.genis{grid-column:1/-1}
+.form-kunye input,.form-kunye select{min-height:34px;padding:5px 9px;font-size:14px;color:var(--ink)}
+.evrak-satirlar{padding:10px 12px;display:grid;gap:8px}
+.evrak-satirlar .panel-ust{margin:0}
+.evrak-satirlar .panel-ust h2{display:flex;align-items:center;gap:8px;font-size:16px;margin:0}
+.evrak-satirlar .panel-ust h2 .ikon{color:var(--vurgu)}
+.veri-izgara.evrak-tablo{width:100%}
+.veri-izgara.evrak-tablo td{padding:3px 5px}
+.veri-izgara.evrak-tablo td.no,.veri-izgara.evrak-tablo th.no{width:30px;text-align:center;color:var(--soluk);font-size:12px}
+.veri-izgara.evrak-tablo select,.veri-izgara.evrak-tablo input{min-height:32px;padding:4px 7px;font-size:13.5px;border-radius:7px}
+.veri-izgara.evrak-tablo td:nth-child(2) select{min-width:200px;width:100%}
+.veri-izgara.evrak-tablo input.kisa{width:84px}
+.veri-izgara.evrak-tablo input.kisa-metin{width:92px}
+.veri-izgara.evrak-tablo input[type=date]{width:132px}
+.veri-izgara.evrak-tablo input.aciklama{min-width:110px;width:100%}
+.veri-izgara.evrak-tablo .ikon-dugme{min-height:30px;min-width:30px;width:30px}
+.evrak-satirlar .satir-ekle{justify-self:start;min-height:34px;padding:5px 12px;font-size:14px}
+.evrak-satirlar .satir-ekle kbd{font-size:11px;opacity:.7}
+@media(max-width:900px){.form-kunye label{grid-template-columns:minmax(0,1fr);gap:3px}}
+@media(max-width:700px){.veri-izgara.evrak-tablo td.no,.veri-izgara.evrak-tablo th.no{display:none}}
+.veri-izgara.evrak-tablo td input.aciklama{min-width:90px}
+.veri-izgara.evrak-tablo td:nth-child(2) select{min-width:170px}
+.veri-izgara.evrak-tablo input.kisa-metin{width:80px}
+.veri-izgara.evrak-tablo input[type=date]{width:124px;padding-right:4px}
+.veri-izgara.evrak-tablo input.kisa{width:76px}
+.veri-izgara.evrak-tablo th{padding:6px 5px}
+@media(max-width:700px){.veri-izgara.evrak-tablo td[data-l=Stok]{grid-column:1/-1}.veri-izgara.evrak-tablo td[data-l=Stok] select{min-width:0}.veri-izgara.evrak-tablo td{white-space:normal;background:none!important}}
+.veri-izgara.evrak-tablo td:nth-child(2) select{min-width:150px}
+.veri-izgara.evrak-tablo input[type=date]{width:118px}
+.veri-izgara.evrak-tablo td input.aciklama{min-width:70px}
+.veri-izgara.evrak-tablo input.kisa-metin{width:72px}
+.yalniz-mobil{display:none!important}
+@media(max-width:900px){.yalniz-mobil{display:inline-flex!important}}
+@media(max-width:700px){.veri-izgara.evrak-tablo td{border-right:0}}
+.form-kunye.salt{gap:4px 20px;padding:10px 16px}
+.form-kunye.salt>div{display:grid;grid-template-columns:104px minmax(0,1fr);gap:8px;align-items:baseline;font-size:13px;padding:3px 0;border-bottom:1px dashed color-mix(in srgb,var(--cizgi) 70%,transparent)}
+.form-kunye.salt>div>span{color:var(--soluk);font-weight:600}
+.form-kunye.salt>div>b{font-weight:600;color:var(--ink);overflow-wrap:anywhere}
+.form-kunye.salt>.genis{grid-column:1/-1}
+.detay-govde{display:grid;gap:12px;min-width:0}
+.stok-liste-govde>.panel>h2,.stok-liste-govde>section>.panel-ust>h2{font-size:16px}
+@media(max-width:900px){.form-kunye.salt>div{grid-template-columns:96px minmax(0,1fr)}}
+.veri-izgara.sik td.sar,.stok-liste-govde .veri-izgara.sik.stack td:not(.s){white-space:normal}
+@media(max-width:600px){.veri-izgara.sik.stack td{border-right:0;background:none!important}.veri-izgara.sik.stack tr{background:none!important}}
+@media(max-width:600px){.veri-izgara.sik.stack td{display:flow-root;padding:3px 0;padding-inline-start:8em;text-align:start;white-space:normal}.veri-izgara.sik.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--soluk)}}
+.islemler.acik-panel button span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.islemler.acik-panel button{min-width:0}.islemler.acik-panel button span{white-space:nowrap}

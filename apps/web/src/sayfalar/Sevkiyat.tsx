@@ -2,6 +2,8 @@ import { useMemo, useRef, useState } from 'react';
 import { SEVKIYAT_DURUMLARI } from '@erp/ortak';
 import { useBaglam } from '../baglam';
 import { Baslik, Durum, Pencere, bugun, hataMesaji, miktar, tarih, useVeri } from '../bilesenler/ortak';
+import { Islem, IslemGrubu, ListeDuzeni, SayfaSerit, useKisayollar } from '../bilesenler/ListeDuzeni';
+import { onayla } from '../bilesenler/Onay';
 import { Ikon, type IkonAdi } from '../bilesenler/Ikon';
 import { olayYay } from '../bilesenler/olaylar';
 import type { Arac, EIrsaliyeDurumu, Sevkiyat, SevkiyatDetay, SevkiyatDurumu, SiparisDetay } from '../api/tipler';
@@ -218,6 +220,7 @@ export function SevkiyatDetaySayfasi({ id }: { id: string }) {
     try { await fn(); setYenile((x) => x + 1); } catch (e) { setIslemHata(hataMesaji(e)); } finally { setMesgul(false); }
   };
   const yazabilir = izin('siparis.yaz');
+  useKisayollar({ Escape: () => git('sevkiyat') });
   const toplanabilir = s && yazabilir && (s.durum === 'planlandi' || s.durum === 'toplandi');
 
   const barkodOkut = (e: React.FormEvent) => {
@@ -251,25 +254,32 @@ export function SevkiyatDetaySayfasi({ id }: { id: string }) {
 
   return (
     <>
-      <button className="sade geri" onClick={() => git('sevkiyat')}>← Sevkiyat</button>
-      <Durum hata={hata} yukleniyor={!s} />
+      <SayfaSerit ikon="kamyon" baslik={s?.no ?? 'Sevkiyat'} sayi={s && `plan ${tarih(s.planTarihi)} · ${s.depoAdi}`}>
+        <button className="sade" onClick={() => git('sevkiyat')}>← Sevkiyat</button>
+      </SayfaSerit>
+      <Durum hata={hata} yukleniyor={!s && !hata} />
       {s && (
-        <>
-          <Baslik ikon="kamyon" baslik={s.no}
-            aciklama={<>{s.cariUnvan} · <a href={`#siparis-${s.siparisId}`}>{s.siparisNo}</a> · {s.depoAdi} · plan {tarih(s.planTarihi)}</>}>
-            {toplanabilir && <button className={s.durum === 'planlandi' ? 'ana' : ''} disabled={mesgul} onClick={() => islem(() => api.sevkiyatTopla(firmaId, id,
-              s.satirlar.map((x) => ({ satirId: x.id, toplanan: toplanan[x.id] === '' ? x.miktar : sayiOku(toplanan[x.id]) }))))}>
-              <Ikon ad="toplama" />{s.durum === 'planlandi' ? 'Toplamayı bitir' : 'Toplamayı güncelle'}</button>}
-            {yazabilir && izin('stok.yaz') && s.durum === 'toplandi' && <button className="ana" disabled={mesgul} onClick={() => setPencere('yola')}><Ikon ad="kamyon" />Yola çıkar</button>}
-            {yazabilir && s.durum === 'yolda' && <button className="ana" disabled={mesgul} onClick={() => setPencere('teslim')}><Ikon ad="onay" />Teslim edildi</button>}
-            {yazabilir && (s.eDurum === 'hazir' || s.eDurum === 'hata') && <button className="ana" disabled={mesgul} onClick={() => islem(() => api.irsaliyeGonder(firmaId, id))}><Ikon ad="gonder" />{mesgul ? 'Gönderiliyor…' : 'e-İrsaliye gönder'}</button>}
-            {yazabilir && s.eDurum === 'gonderildi' && <button disabled={mesgul} onClick={() => islem(() => api.irsaliyeDurum(firmaId, id))}><Ikon ad="yenile" />Durumu sorgula</button>}
-            {s.irsaliyeNo && <button disabled={mesgul} onClick={xmlIndir}><Ikon ad="indir" />XML</button>}
-            {s.irsaliyeNo && <button onClick={() => print()}><Ikon ad="yazdir" />İrsaliye yazdır</button>}
-            {yazabilir && (s.durum === 'planlandi' || s.durum === 'toplandi') && (
-              <button disabled={mesgul} onClick={() => { if (confirm(`${s.no} iptal edilsin mi?`)) islem(() => api.sevkiyatIptal(firmaId, id)); }}><Ikon ad="kapat" />İptal et</button>
-            )}
-          </Baslik>
+        <ListeDuzeni panel={<>
+          <IslemGrubu anahtar="sevkdetay.islem" baslik="İşlemler">
+            {toplanabilir && <Islem ikon="toplama" yazi={s.durum === 'planlandi' ? 'Toplamayı bitir' : 'Toplamayı güncelle'} disabled={mesgul} onClick={() => islem(() => api.sevkiyatTopla(firmaId, id,
+              s.satirlar.map((x) => ({ satirId: x.id, toplanan: toplanan[x.id] === '' ? x.miktar : sayiOku(toplanan[x.id]) }))))} />}
+            {yazabilir && izin('stok.yaz') && s.durum === 'toplandi' && <Islem ikon="kamyon" yazi="Yola çıkar" disabled={mesgul} onClick={() => setPencere('yola')} />}
+            {yazabilir && s.durum === 'yolda' && <Islem ikon="onay" yazi="Teslim edildi" disabled={mesgul} onClick={() => setPencere('teslim')} />}
+            {yazabilir && (s.eDurum === 'hazir' || s.eDurum === 'hata') && <Islem ikon="gonder" yazi={mesgul ? 'Gönderiliyor…' : 'e-İrsaliye gönder'} disabled={mesgul} onClick={() => islem(() => api.irsaliyeGonder(firmaId, id))} />}
+            {yazabilir && s.eDurum === 'gonderildi' && <Islem ikon="yenile" yazi="Durumu sorgula" disabled={mesgul} onClick={() => islem(() => api.irsaliyeDurum(firmaId, id))} />}
+            {s.irsaliyeNo && <Islem ikon="indir" yazi="XML indir" disabled={mesgul} onClick={xmlIndir} />}
+            {s.irsaliyeNo && <Islem ikon="yazdir" yazi="İrsaliye yazdır" kisayol="Ctrl+P" onClick={() => print()} />}
+            <Islem ikon="kapat" yazi="Panoya dön" kisayol="Esc" onClick={() => git('sevkiyat')} />
+          </IslemGrubu>
+          {yazabilir && (s.durum === 'planlandi' || s.durum === 'toplandi') && <IslemGrubu anahtar="sevkdetay.silme" baslik="Silme işlemleri">
+            <Islem ikon="sil" yazi="Sevkiyatı iptal et" tehlike disabled={mesgul} onClick={async () => { if (await onayla(`${s.no} iptal edilsin mi?`, { tehlike: true })) islem(() => api.sevkiyatIptal(firmaId, id)); }} />
+          </IslemGrubu>}
+          <IslemGrubu anahtar="sevkdetay.yardimci" baslik="Yardımcı işlemler">
+            <Islem ikon="siparisler" yazi={`${s.siparisNo} siparişi`} onClick={() => git(`siparis-${s.siparisId}`)} />
+            {s.irsaliyeId && <Islem ikon="irsaliye" yazi="İrsaliye" onClick={() => git(`irsaliye-${s.irsaliyeId}`)} />}
+            <Islem ikon="toplama" yazi="Toplama listesi" onClick={() => git('sevkiyat-toplama')} />
+          </IslemGrubu>
+        </>}>
           {islemHata && <div className="hata" role="alert">{islemHata}</div>}
           <SevkiyatAkisi durum={s.durum} />
           {s.eDurum && (
@@ -293,7 +303,7 @@ export function SevkiyatDetaySayfasi({ id }: { id: string }) {
                 {barkodMesaj && <span className={barkodMesaj.tur === 'iyi' ? 'iyi' : 'kotu'} role="status">{barkodMesaj.metin}</span>}
               </form>
             )}
-            <div className="scroll"><table className="stack">
+            <div className="scroll"><table className="stack veri-izgara sik">
               <thead><tr><th>Raf</th><th>Ürün</th><th className="s">Miktar</th><th className="s">Depoda</th><th>{toplanabilir ? 'Toplanan' : 'Sevk edilen'}</th></tr></thead>
               <tbody>{[...s.satirlar].sort((a, b) => (a.rafReyon ?? '~').localeCompare(b.rafReyon ?? '~', 'tr', { numeric: true })).map((x) => {
                 const t = toplanan[x.id] === '' ? null : sayiOku(toplanan[x.id] ?? '');
@@ -323,7 +333,7 @@ export function SevkiyatDetaySayfasi({ id }: { id: string }) {
           </section>
           <YolaCikisPenceresi s={s} acik={pencere === 'yola'} kapat={() => setPencere(undefined)} tamam={() => setYenile((x) => x + 1)} />
           <TeslimPenceresi s={s} acik={pencere === 'teslim'} kapat={() => setPencere(undefined)} tamam={() => setYenile((x) => x + 1)} />
-        </>
+        </ListeDuzeni>
       )}
     </>
   );

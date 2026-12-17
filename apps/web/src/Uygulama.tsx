@@ -24,6 +24,7 @@ import { TeklifDetaySayfasi, Teklifler } from './sayfalar/Teklifler';
 import { SevkiyatDetaySayfasi, Sevkiyatlar } from './sayfalar/Sevkiyat';
 import { Ikon, Logo, type IkonAdi } from './bilesenler/Ikon';
 import { Maskot, TanHoca, useMaskotAyari } from './bilesenler/Maskot';
+import { OnayKutusu } from './bilesenler/Onay';
 import { ekranAnahtari } from './bilesenler/ekranBilgileri';
 
 const MENU: { rota: string; ad: string; izin: string; ikon: IkonAdi; hedef?: string }[] = [
@@ -151,6 +152,7 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
         </aside>
         <main key={firmaId}>{sayfa}</main>
       </div>
+      <OnayKutusu />
       <Maskot sayfa={anaRota} ekran={ekranAnahtari(rota)} asistanaGit={() => { location.hash = 'asistan'; }} />
     </Baglam.Provider>
   );

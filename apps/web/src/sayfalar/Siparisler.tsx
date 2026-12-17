@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { SIPARIS_DURUMLARI, satirTutari, siparisToplamlari, type SiparisDurumu } from '@erp/ortak';
 import { useBaglam } from '../baglam';
 import { Baslik, Durum, Pencere, bugun, miktar, tarih, tl, useVeri } from '../bilesenler/ortak';
+import { onayla } from '../bilesenler/Onay';
 import { Ikon } from '../bilesenler/Ikon';
 import type { IzgaraSutunu } from '../bilesenler/IzgaraAraclari';
-import { AltPanel, Islem, IslemGrubu, ListeDuzeni, ListeSecenekleri, OzetSerit, SayfaSerit, SecenekKutusu, useKalici, useKisayollar, useListeIzgarasi } from '../bilesenler/ListeDuzeni';
+import { AltPanel, Islem, IslemGrubu, Kunye, ListeDuzeni, ListeSecenekleri, OzetSerit, SayfaSerit, SecenekKutusu, useKalici, useKisayollar, useListeIzgarasi } from '../bilesenler/ListeDuzeni';
 import { SevkiyatPlanPenceresi, SiparisSevkiyatlari } from './Sevkiyat';
 import { FaturalaPenceresi } from './Faturalar';
 import { SiparisIrsaliyeleri } from './Irsaliyeler';
@@ -94,7 +95,7 @@ export function Siparisler() {
         </IslemGrubu>
         {yazabilir && <IslemGrubu anahtar="siparis.silme" baslik="Silme işlemleri">
           <Islem ikon="sil" yazi="İptal et" tehlike disabled={!sec || !['taslak', 'onaylandi'].includes(sec.durum)}
-            onClick={() => sec && confirm(`${sec.no} iptal edilsin mi?`) && islem(() => api.siparisIptal(firmaId, sec.id), `${sec.no} iptal edildi.`)} />
+            onClick={async () => sec && (await onayla(`${sec.no} iptal edilsin mi?`, { tehlike: true })) && islem(() => api.siparisIptal(firmaId, sec.id), `${sec.no} iptal edildi.`)} />
         </IslemGrubu>}
         <IslemGrubu anahtar="siparis.yardimci" baslik="Yardımcı işlemler">
           {satis && <Islem ikon="teklif" yazi="Teklifler" onClick={() => git('teklifler')} />}
@@ -277,47 +278,59 @@ export function SiparisDetaySayfasi({ id }: { id: string }) {
   };
   const satis = veri?.tur === 'satis';
   const yazabilir = izin('siparis.yaz');
+  useKisayollar({ Escape: () => git('siparisler') });
 
   return (
     <>
-      <button className="sade geri" onClick={() => git('siparisler')}>← Siparişler</button>
-      <Durum hata={hata} yukleniyor={!veri} />
+      <SayfaSerit ikon={veri && !satis ? 'satinalma' : 'satis'} baslik={veri?.no ?? 'Sipariş'} sayi={veri && `${TUR_ADI[veri.tur]} siparişi`}>
+        <button className="sade" onClick={() => git('siparisler')}>← Siparişler</button>
+      </SayfaSerit>
+      <Durum hata={hata} yukleniyor={!veri && !hata} />
       {veri && (
-        <>
-          <Baslik ikon={satis ? 'satis' : 'satinalma'} baslik={veri.no}
-            aciklama={<>{TUR_ADI[veri.tur]} siparişi · {veri.cariUnvan} · {tarih(veri.tarih)}{veri.teslimTarihi && ` · teslim ${tarih(veri.teslimTarihi)}`}{veri.teklif && <> · <a href={`#teklif-${veri.teklif.id}`}>{veri.teklif.no}</a> teklifinden</>}</>}>
-            {yazabilir && veri.durum === 'taslak' && <button className="ana" onClick={() => islem(() => api.siparisOnayla(firmaId, id))}><Ikon ad="onay" />Onayla</button>}
-            {yazabilir && satis && (veri.durum === 'onaylandi' || veri.durum === 'kismi') && (
-              <button className="ana" onClick={() => setPlanAcik(true)}><Ikon ad="kamyon" />Sevkiyat planla</button>
-            )}
+        <ListeDuzeni panel={<>
+          <IslemGrubu anahtar="siparisdetay.islem" baslik="İşlemler">
+            {yazabilir && veri.durum === 'taslak' && <Islem ikon="onay" yazi="Onayla" onClick={() => islem(() => api.siparisOnayla(firmaId, id))} />}
+            {yazabilir && satis && (veri.durum === 'onaylandi' || veri.durum === 'kismi') && <Islem ikon="kamyon" yazi="Sevkiyat planla" onClick={() => setPlanAcik(true)} />}
             {yazabilir && izin('stok.yaz') && (veri.durum === 'onaylandi' || veri.durum === 'kismi') && (
-              <button className={satis ? '' : 'ana'} title={satis ? 'Toplama ve araç adımı olmadan irsaliye keser, stoktan düşer' : 'Gelen malı irsaliyeyle stoğa alır'} onClick={() => {
-                setTeslim(Object.fromEntries(veri.satirlar.map((s) => [s.id, String(s.miktar - s.teslimMiktar)])));
-                setIrs({ tarih: bugun(), belgeNo: '', plaka: '', soforAd: '', aciklama: '' });
-                setTeslimAcik(true);
-              }}><Ikon ad="irsaliye" />{satis ? 'İrsaliye oluştur' : 'Mal kabul irsaliyesi'}</button>
+              <Islem ikon="irsaliye" yazi={satis ? 'İrsaliye oluştur' : 'Mal kabul irsaliyesi'}
+                title={satis ? 'Toplama ve araç adımı olmadan irsaliye keser, stoktan düşer' : 'Gelen malı irsaliyeyle stoğa alır'} onClick={() => {
+                  setTeslim(Object.fromEntries(veri.satirlar.map((s) => [s.id, String(s.miktar - s.teslimMiktar)])));
+                  setIrs({ tarih: bugun(), belgeNo: '', plaka: '', soforAd: '', aciklama: '' });
+                  setTeslimAcik(true);
+                }} />
             )}
-            {izin('fatura.yaz') && veri.satirlar.some((s) => s.teslimMiktar > (s.faturaMiktar ?? 0)) && (
-              <button onClick={() => setFaturaAcik(true)}><Ikon ad="fatura" />Faturala</button>
-            )}
-            {yazabilir && (veri.durum === 'taslak' || veri.durum === 'onaylandi') && (
-              <button onClick={() => { if (confirm(`${veri.no} iptal edilsin mi?`)) islem(() => api.siparisIptal(firmaId, id)); }}><Ikon ad="kapat" />İptal et</button>
-            )}
-          </Baslik>
+            {izin('fatura.yaz') && veri.satirlar.some((s) => s.teslimMiktar > (s.faturaMiktar ?? 0)) && <Islem ikon="fatura" yazi="Faturala" onClick={() => setFaturaAcik(true)} />}
+            <Islem ikon="yazdir" yazi="Yazdır" kisayol="Ctrl+P" onClick={() => print()} />
+            <Islem ikon="kapat" yazi="Listeye dön" kisayol="Esc" onClick={() => git('siparisler')} />
+          </IslemGrubu>
+          {yazabilir && (veri.durum === 'taslak' || veri.durum === 'onaylandi') && <IslemGrubu anahtar="siparisdetay.silme" baslik="Silme işlemleri">
+            <Islem ikon="sil" yazi="Siparişi iptal et" tehlike onClick={async () => { if (await onayla(`${veri.no} iptal edilsin mi?`, { tehlike: true })) islem(() => api.siparisIptal(firmaId, id)); }} />
+          </IslemGrubu>}
+          <IslemGrubu anahtar="siparisdetay.yardimci" baslik="Yardımcı işlemler">
+            <Islem ikon="cariler" yazi="Cari kartı" onClick={() => git(`cari-${veri.cariId}`)} />
+            <Islem ikon="rapor" yazi="Cari ekstresi" onClick={() => git(`cariekstre-${veri.cariId}`)} />
+            {veri.teklif && <Islem ikon="teklif" yazi={`${veri.teklif.no} teklifi`} onClick={() => git(`teklif-${veri.teklif!.id}`)} />}
+          </IslemGrubu>
+        </>}>
+          <Kunye ogeler={[
+            ['Durum', <DurumEtiketi durum={veri.durum} />], ['Tarih', tarih(veri.tarih)], ['Cari', veri.cariUnvan], ['Depo', veri.depoAdi],
+            ['Teslim tarihi', veri.teslimTarihi && tarih(veri.teslimTarihi)], ['Teklif', veri.teklif && <a href={`#teklif-${veri.teklif.id}`}>{veri.teklif.no}</a>],
+            ['Genel toplam', tl(veri.genelToplam)],
+          ]} />
           {islemHata && <div className="hata" role="alert">{islemHata}</div>}
           <AkisCizgisi durum={veri.durum} satis={satis} />
           <section className="panel">
-            <div className="scroll"><table className="stack">
+            <div className="scroll"><table className="stack veri-izgara sik">
               <thead><tr><th>Ürün</th><th className="s">Miktar</th><th className="s">Birim fiyat</th><th className="s">İsk.</th><th className="s">KDV</th><th className="s">Tutar</th><th>Teslim</th></tr></thead>
               <tbody>{veri.satirlar.map((s) => (
                 <tr key={s.id}>
-                  <td><b>{s.urunAdi}</b> <span className="kod">{s.urunKodu}</span></td>
-                  <td className="s">{miktar(s.miktar)} {s.birim}</td>
-                  <td className="s">{tl(s.birimFiyat)}</td>
-                  <td className="s">{s.iskontoOrani ? `%${s.iskontoOrani}` : '–'}</td>
-                  <td className="s">%{s.kdvOrani}</td>
-                  <td className="s"><b>{tl(s.tutar)}</b></td>
-                  <td><div className="teslim"><div className="cubuk"><i style={{ width: `${(s.teslimMiktar / s.miktar) * 100}%` }} /></div><small>{miktar(s.teslimMiktar)} / {miktar(s.miktar)}</small></div></td>
+                  <td data-l="Ürün"><b>{s.urunAdi}</b> <span className="kod">{s.urunKodu}</span></td>
+                  <td data-l="Miktar" className="s">{miktar(s.miktar)} {s.birim}</td>
+                  <td data-l="Birim fiyat" className="s">{tl(s.birimFiyat)}</td>
+                  <td data-l="İsk." className="s">{s.iskontoOrani ? `%${s.iskontoOrani}` : '–'}</td>
+                  <td data-l="KDV" className="s">%{s.kdvOrani}</td>
+                  <td data-l="Tutar" className="s"><b>{tl(s.tutar)}</b></td>
+                  <td data-l="Teslim"><div className="teslim"><div className="cubuk"><i style={{ width: `${(s.teslimMiktar / s.miktar) * 100}%` }} /></div><small>{miktar(s.teslimMiktar)} / {miktar(s.miktar)}</small></div></td>
                 </tr>))}</tbody>
             </table></div>
             <div className="toplamlar">
@@ -361,7 +374,7 @@ export function SiparisDetaySayfasi({ id }: { id: string }) {
             </table></div>
             <label>Açıklama<input maxLength={500} {...irsAlan('aciklama')} /></label>
           </Pencere>
-        </>
+        </ListeDuzeni>
       )}
     </>
   );

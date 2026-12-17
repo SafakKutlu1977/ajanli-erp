@@ -3,9 +3,10 @@ import { Ikon } from '../bilesenler/Ikon';
 import { useState } from 'react';
 import type { BelgeTuru, Cari, CariTuru, FiyatGrubu } from '../api/tipler';
 import type { IzgaraSutunu } from '../bilesenler/IzgaraAraclari';
-import { AltPanel, Islem, IslemGrubu, ListeDuzeni, ListeSecenekleri, SayfaSerit, SecenekKutusu, useKalici, useKisayollar, useListeIzgarasi } from '../bilesenler/ListeDuzeni';
+import { AltPanel, Islem, IslemGrubu, Kunye, ListeDuzeni, ListeSecenekleri, OzetSerit, SayfaSerit, SecenekKutusu, useKalici, useKisayollar, useListeIzgarasi } from '../bilesenler/ListeDuzeni';
 import { useBaglam } from '../baglam';
 import { Baslik, Durum, Pencere, bugun, hataMesaji, tarih, tl, useForm, useVeri } from '../bilesenler/ortak';
+import { onayla } from '../bilesenler/Onay';
 
 export const CARI_TURLERI: Record<CariTuru, string> = { musteri: 'Müşteri', tedarikci: 'Tedarikçi', her_ikisi: 'Müşteri ve tedarikçi' };
 export const BELGE_TURLERI: Record<BelgeTuru, string> = {
@@ -57,7 +58,7 @@ export function Cariler() {
   const detay = useVeri(() => (sec && altGoster ? api.cari(firmaId, sec.id) : Promise.resolve(undefined)), [firmaId, sec?.id, altGoster, veri]);
   const aktiflik = async () => {
     if (!sec) return;
-    if (sec.aktif && !confirm(`${sec.unvan} pasife alınsın mı?`)) return;
+    if (sec.aktif && !(await onayla(`${sec.unvan} pasife alınsın mı?`))) return;
     setMesaj(undefined);
     try { await api.cariAktiflik(firmaId, sec.id, !sec.aktif); setMesaj({ metin: `${sec.unvan} ${sec.aktif ? 'pasife alındı' : 'yeniden aktif edildi'}.` }); if (sec.aktif) setPasif(true); yenile(); }
     catch (e) { setMesaj({ hata: true, metin: hataMesaji(e) }); }
@@ -172,61 +173,73 @@ export function CariDetay({ cariId }: { cariId: string }) {
   const form = useForm({ tarih: bugun(), belgeTuru: 'fatura', belgeNo: '', aciklama: '', yon: 'borc', tutar: '' });
   const risk = veri?.riskLimiti && veri.bakiye > veri.riskLimiti;
   const [aktiflikHata, setAktiflikHata] = useState<string>();
+  const hareketAc = () => { form.sifirla(); setAcik(true); };
+  const grupAc = () => {
+    if (!veri) return;
+    grupForm.sifirla(); grupForm.setF({ satisFiyatGrubuId: veri.satisFiyatGrubuId ?? '', alisFiyatGrubuId: veri.alisFiyatGrubuId ?? '' }); setGrupAcik(true);
+  };
+  useKisayollar({ Escape: () => git('cariler'), Insert: !!(izin('cari.yaz') && veri?.aktif) && hareketAc, 'Alt+H': () => git(`cariekstre-${cariId}`) });
 
   return (
     <>
-      <div><button className="sade" onClick={() => git('cariler')}>← Cariler</button></div>
-      <Durum hata={hata} yukleniyor={!veri} />
+      <SayfaSerit ikon="cariler" baslik={veri?.unvan ?? 'Cari'} sayi={veri && `${veri.kod} · ${CARI_TURLERI[veri.tur]}${veri.aktif ? '' : ' · Pasif'}`}>
+        <button className="sade" onClick={() => git('cariler')}>← Cariler</button>
+      </SayfaSerit>
+      <Durum hata={hata} yukleniyor={!veri && !hata} />
       {veri && (
-        <>
-          <Baslik ikon="cariler" baslik={veri.unvan} aciklama={<>{!veri.aktif && <span className="etiket durum soluk">Pasif</span>} {veri.kod} · {CARI_TURLERI[veri.tur]}{veri.vergiNo && ` · VKN ${veri.vergiNo}`}{veri.telefon && ` · ${veri.telefon}`}</>}>
-            <button onClick={() => git(`cariekstre-${cariId}`)}><Ikon ad="rapor" />Cari ekstresi</button>
-            {izin('cari.yaz') && <button title={veri.aktif ? 'Bakiyesi sıfırsa ve açık siparişi yoksa pasife alınır' : 'Cariyi yeniden kullanıma açar'} onClick={async () => {
-              if (veri.aktif && !confirm(`${veri.unvan} pasife alınsın mı? Pasif cariye hareket ve sipariş girilemez.`)) return;
-              setAktiflikHata(undefined);
-              try { await api.cariAktiflik(firmaId, cariId, !veri.aktif); yenile(); } catch (e) { setAktiflikHata(hataMesaji(e)); }
-            }}><Ikon ad={veri.aktif ? 'kapat' : 'onay'} />{veri.aktif ? 'Pasife al' : 'Aktif et'}</button>}
-            {izin('cari.yaz') && veri.aktif && <button className="ana" onClick={() => { form.sifirla(); setAcik(true); }}><Ikon ad="arti" />Hareket ekle</button>}
-          </Baslik>
+        <ListeDuzeni panel={<>
+          <IslemGrubu anahtar="caridetay.islem" baslik="İşlemler">
+            {izin('cari.yaz') && veri.aktif && <Islem ikon="arti" yazi="Hareket ekle" kisayol="Ins" onClick={hareketAc} />}
+            {izin('siparis.yaz') && veri.aktif && veri.tur !== 'tedarikci' && <Islem ikon="teklif" yazi="Teklifler" onClick={() => git('teklifler')} />}
+            <Islem ikon="rapor" yazi="Cari ekstresi" kisayol="Alt+H" onClick={() => git(`cariekstre-${cariId}`)} />
+            {izin('cari.yaz') && <Islem ikon="etiket" yazi="Fiyat grubunu değiştir" onClick={grupAc} />}
+            <Islem ikon="kapat" yazi="Listeye dön" kisayol="Esc" onClick={() => git('cariler')} />
+          </IslemGrubu>
+          {izin('cari.yaz') && <IslemGrubu anahtar="caridetay.durum" baslik="Durum işlemleri">
+            <Islem ikon={veri.aktif ? 'kapat' : 'onay'} yazi={veri.aktif ? 'Pasife al' : 'Aktif et'} tehlike={veri.aktif}
+              title={veri.aktif ? 'Bakiyesi sıfırsa ve açık siparişi yoksa pasife alınır' : 'Cariyi yeniden kullanıma açar'} onClick={async () => {
+                if (veri.aktif && !(await onayla(`${veri.unvan} pasife alınsın mı? Pasif cariye hareket ve sipariş girilemez.`))) return;
+                setAktiflikHata(undefined);
+                try { await api.cariAktiflik(firmaId, cariId, !veri.aktif); yenile(); } catch (e) { setAktiflikHata(hataMesaji(e)); }
+              }} />
+          </IslemGrubu>}
+          <IslemGrubu anahtar="caridetay.yardimci" baslik="Yardımcı işlemler">
+            <Islem ikon="hareket" yazi="Tüm cari hareketleri" onClick={() => git('carihareketler')} />
+            <Islem ikon="siparisler" yazi="Siparişler" onClick={() => git('siparisler')} />
+            <Islem ikon="fatura" yazi="Faturalar" onClick={() => git('faturalar')} />
+          </IslemGrubu>
+        </>}>
+          <Kunye ogeler={[
+            ['Kod', veri.kod], ['Tür', CARI_TURLERI[veri.tur]], ['VKN / TCKN', veri.vergiNo], ['Vergi dairesi', veri.vergiDairesi],
+            ['Telefon', veri.telefon], ['E-posta', veri.eposta], ['İl / ilçe', [veri.ilce, veri.il].filter(Boolean).join(' / ')],
+            ['e-Fatura', veri.efaturaMukellefi ? 'Mükellef' : null],
+            ['Satış fiyat grubu', veri.tur !== 'tedarikci' && (veri.satisFiyatGrubu ?? 'Genel fiyat')], ['Alış fiyat grubu', veri.tur !== 'musteri' && (veri.alisFiyatGrubu ?? 'Genel fiyat')],
+            ['Adres', veri.adres],
+          ]} />
           {aktiflikHata && <div className="hata" role="alert">{aktiflikHata}</div>}
-          <div className="rakamlar">
-            <div className={risk ? 'uyari' : ''}><b><Bakiye n={veri.bakiye} /></b><span>Bakiye</span></div>
-            <div><b>{tl(veri.hareketler.reduce((t, h) => t + h.borc, 0))}</b><span>Toplam borç</span></div>
-            <div><b>{tl(veri.hareketler.reduce((t, h) => t + h.alacak, 0))}</b><span>Toplam alacak</span></div>
-            {veri.riskLimiti != null && <div className={risk ? 'uyari' : ''}><b>{tl(veri.riskLimiti)}</b><span>{risk ? 'Risk limiti aşıldı' : 'Risk limiti'}</span></div>}
-          </div>
-          <section className="panel cari-fiyat">
-            <div className="panel-ust">
-              <div>
-                <h2><Ikon ad="etiket" />Fiyat grubu</h2>
-                <p className="not">
-                  {veri.tur !== 'tedarikci' && <>Satış: <b>{veri.satisFiyatGrubu ?? 'Genel fiyat'}</b>{veri.tur === 'her_ikisi' && ' · '}</>}
-                  {veri.tur !== 'musteri' && <>Alış: <b>{veri.alisFiyatGrubu ?? 'Genel fiyat'}</b></>}
-                  {' '}— siparişlerde bu grubun fiyatları otomatik gelir.
-                </p>
-              </div>
-              {izin('cari.yaz') && <button id="cari-grup-degistir" onClick={() => {
-                grupForm.sifirla(); grupForm.setF({ satisFiyatGrubuId: veri.satisFiyatGrubuId ?? '', alisFiyatGrubuId: veri.alisFiyatGrubuId ?? '' }); setGrupAcik(true);
-              }}><Ikon ad="ayarlar" />Değiştir</button>}
-            </div>
-          </section>
+          <OzetSerit ogeler={[
+            { ikon: 'para', deger: <Bakiye n={veri.bakiye} />, ad: 'bakiye', uyari: !!risk },
+            { ikon: 'hareket', deger: tl(veri.hareketler.reduce((t, h) => t + h.borc, 0)), ad: 'toplam borç' },
+            { ikon: 'hareket', deger: tl(veri.hareketler.reduce((t, h) => t + h.alacak, 0)), ad: 'toplam alacak' },
+            ...(veri.riskLimiti != null ? [{ ikon: 'uyari' as const, deger: tl(veri.riskLimiti), ad: risk ? 'risk limiti aşıldı' : 'risk limiti', uyari: !!risk }] : []),
+          ]} />
           <section className="panel">
             <div className="panel-ust"><h2>Hesap hareketleri</h2><button className="sade" onClick={() => git(`cariekstre-${cariId}`)}>Tarih aralıklı ekstre ve yazdırma ›</button></div>
             {veri.hareketler.length === 0 ? <p className="bos">Henüz hareket yok.</p> : (
-              <div className="scroll"><table className="stack">
+              <div className="scroll"><table className="stack veri-izgara sik">
                 <thead><tr><th>Tarih</th><th>Belge</th><th>Açıklama</th><th className="s">Borç</th><th className="s">Alacak</th><th className="s">Bakiye</th></tr></thead>
                 <tbody>{veri.hareketler.map((h) => (
                   <tr key={h.id}>
-                    <td>{tarih(h.tarih)}</td>
-                    <td>{BELGE_TURLERI[h.belgeTuru]}{h.belgeNo && <div className="kod">{h.belgeNo}</div>}</td>
-                    <td>{h.aciklama ?? ''}</td>
-                    <td className="s">{h.borc ? tl(h.borc) : ''}</td><td className="s">{h.alacak ? tl(h.alacak) : ''}</td>
-                    <td className="s"><Bakiye n={h.bakiye ?? 0} /></td>
+                    <td data-l="Tarih">{tarih(h.tarih)}</td>
+                    <td data-l="Belge">{BELGE_TURLERI[h.belgeTuru]}{h.belgeNo && <div className="kod">{h.belgeNo}</div>}</td>
+                    <td data-l="Açıklama" className="sar">{h.aciklama ?? ''}</td>
+                    <td data-l="Borç" className="s">{h.borc ? tl(h.borc) : ''}</td><td data-l="Alacak" className="s">{h.alacak ? tl(h.alacak) : ''}</td>
+                    <td data-l="Bakiye" className="s"><Bakiye n={h.bakiye ?? 0} /></td>
                   </tr>))}</tbody>
               </table></div>
             )}
           </section>
-        </>
+        </ListeDuzeni>
       )}
       <Pencere baslik="Fiyat grubunu değiştir" acik={grupAcik} kapat={() => setGrupAcik(false)} onKaydet={async () => {
         await api.cariFiyatGrubuKaydet(firmaId, cariId, {

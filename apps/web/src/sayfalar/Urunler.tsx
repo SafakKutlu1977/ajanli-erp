@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Ikon } from '../bilesenler/Ikon';
 import { useBaglam } from '../baglam';
 import { Durum, hataMesaji, miktar, tl, useVeri } from '../bilesenler/ortak';
+import { onayla } from '../bilesenler/Onay';
 import { HESAP_TURLERI, kartGirdisi } from '../api/urunKarti';
 import { kopyaHazirla } from './UrunKarti';
 import { StokSekmeleri } from '../bilesenler/StokSekmeleri';
@@ -99,7 +100,7 @@ export function Urunler() {
 
   async function sil() {
     if (!sec || !silinebilir) return;
-    if (!confirm(`${sec.kod} · ${sec.ad} stok kartı silinsin mi? Bu işlem geri alınamaz.`)) return;
+    if (!(await onayla(`${sec.kod} · ${sec.ad} stok kartı silinsin mi? Bu işlem geri alınamaz.`, { tehlike: true }))) return;
     try {
       await api.urunSil(firmaId, sec.id);
       setMesaj({ tur: 'basari', metin: `${sec.kod} silindi.` });
@@ -118,7 +119,7 @@ export function Urunler() {
   async function aktiflikDegistir() {
     if (!sec || !kendiKarti) return;
     const aktif = !sec.aktif;
-    if (!aktif && !confirm(`${sec.kod} · ${sec.ad} pasife alınsın mı? Pasif karta stok hareketi ve sipariş girilemez.`)) return;
+    if (!aktif && !(await onayla(`${sec.kod} · ${sec.ad} pasife alınsın mı? Pasif karta stok hareketi ve sipariş girilemez.`))) return;
     try {
       await api.urunAktiflik(firmaId, sec.id, aktif);
       setMesaj({ tur: 'basari', metin: `${sec.kod} ${aktif ? 'yeniden aktif edildi' : 'pasife alındı'}.` });

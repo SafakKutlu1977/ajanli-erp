@@ -199,19 +199,31 @@ export function FaturaDetaySayfasi({ id }: { id: string }) {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
+  useKisayollar({ Escape: () => git('faturalar') });
   const gonderilebilir = f && f.yon === 'satis' && f.senaryo !== 'KAGIT' && (f.durum === 'kesildi' || f.durum === 'hata');
 
   return (
     <>
-      <button className="sade geri" onClick={() => git('faturalar')}>← Faturalar</button>
-      <Durum hata={hata} yukleniyor={!f} />
+      <SayfaSerit ikon="fatura" baslik={f?.no ?? 'Fatura'} sayi={f && `${f.yon === 'satis' ? 'Satış' : 'Alış'} faturası · ${SENARYO[f.senaryo]}`}>
+        <button className="sade" onClick={() => git('faturalar')}>← Faturalar</button>
+      </SayfaSerit>
+      <Durum hata={hata} yukleniyor={!f && !hata} />
       {f && (
-        <>
-          <Baslik ikon="fatura" baslik={f.no} aciklama={<>{f.yon === 'satis' ? 'Satış' : 'Alış'} faturası · {SENARYO[f.senaryo]} · {f.cariUnvan} · {tarih(f.tarih)}</>}>
-            {izin('fatura.yaz') && gonderilebilir && <button className="ana" disabled={mesgul} onClick={() => islem(() => api.faturaGonder(firmaId, id))}><Ikon ad="gonder" />{mesgul ? 'Gönderiliyor…' : 'Entegratöre gönder'}</button>}
-            {izin('fatura.yaz') && f.durum === 'gonderildi' && <button disabled={mesgul} onClick={() => islem(() => api.faturaDurum(firmaId, id))}><Ikon ad="yenile" />Durumu sorgula</button>}
-            {f.yon === 'satis' && f.senaryo !== 'KAGIT' && <button disabled={mesgul} onClick={xmlIndir}><Ikon ad="indir" />XML indir</button>}
-          </Baslik>
+        <ListeDuzeni panel={<>
+          <IslemGrubu anahtar="faturadetay.islem" baslik="İşlemler">
+            {izin('fatura.yaz') && gonderilebilir && <Islem ikon="gonder" yazi={mesgul ? 'Gönderiliyor…' : 'Entegratöre gönder'} disabled={mesgul} onClick={() => islem(() => api.faturaGonder(firmaId, id))} />}
+            {izin('fatura.yaz') && f.durum === 'gonderildi' && <Islem ikon="yenile" yazi="Durumu sorgula" disabled={mesgul} onClick={() => islem(() => api.faturaDurum(firmaId, id))} />}
+            {f.yon === 'satis' && f.senaryo !== 'KAGIT' && <Islem ikon="indir" yazi="XML indir" disabled={mesgul} onClick={xmlIndir} />}
+            <Islem ikon="yazdir" yazi="Yazdır" kisayol="Ctrl+P" onClick={() => print()} />
+            <Islem ikon="kapat" yazi="Listeye dön" kisayol="Esc" onClick={() => git('faturalar')} />
+          </IslemGrubu>
+          <IslemGrubu anahtar="faturadetay.yardimci" baslik="Yardımcı işlemler">
+            {f.siparisId && <Islem ikon="siparisler" yazi={`${f.siparisNo} siparişi`} onClick={() => git(`siparis-${f.siparisId}`)} />}
+            {(f.irsaliyeler ?? []).map((x) => <Islem key={x.id} ikon="irsaliye" yazi={`${x.no} irsaliyesi`} onClick={() => git(`irsaliye-${x.id}`)} />)}
+            <Islem ikon="cariler" yazi="Cari kartı" onClick={() => git(`cari-${f.cariId}`)} />
+            <Islem ikon="rapor" yazi="Cari ekstresi" onClick={() => git(`cariekstre-${f.cariId}`)} />
+          </IslemGrubu>
+        </>}>
           {islemHata && <div className="hata" role="alert">{islemHata}</div>}
           <div className={`durum-bandi ${DURUM[f.durum].sinif}`}>
             <FaturaDurumEtiketi durum={f.durum} />
@@ -225,14 +237,14 @@ export function FaturaDetaySayfasi({ id }: { id: string }) {
               {!!f.irsaliyeler?.length && <div><small>İrsaliye</small><span className="irs-baglar">{f.irsaliyeler.map((i) => <a key={i.id} href={`#irsaliye-${i.id}`}>{i.no}</a>)}</span></div>}
               <div><small>Tarih</small><b>{tarih(f.tarih)} {f.saat.slice(0, 5)}</b></div>
             </div>
-            <div className="scroll"><table className="stack">
+            <div className="scroll"><table className="stack veri-izgara sik">
               <thead><tr><th>Ürün</th><th className="s">Miktar</th><th className="s">Birim fiyat</th><th className="s">İsk.</th><th className="s">KDV</th><th className="s">Tutar</th></tr></thead>
               <tbody>{f.satirlar.map((s) => (
                 <tr key={s.id}>
-                  <td><b>{s.urunAdi}</b> <span className="kod">{s.urunKodu}</span></td>
-                  <td className="s">{miktar(s.miktar)} {s.birim}</td><td className="s">{tl(s.birimFiyat)}</td>
-                  <td className="s">{s.iskontoOrani ? `%${s.iskontoOrani}` : '–'}</td><td className="s">%{s.kdvOrani}</td>
-                  <td className="s"><b>{tl(s.tutar)}</b></td>
+                  <td data-l="Ürün"><b>{s.urunAdi}</b> <span className="kod">{s.urunKodu}</span></td>
+                  <td data-l="Miktar" className="s">{miktar(s.miktar)} {s.birim}</td><td data-l="Birim fiyat" className="s">{tl(s.birimFiyat)}</td>
+                  <td data-l="İsk." className="s">{s.iskontoOrani ? `%${s.iskontoOrani}` : '–'}</td><td data-l="KDV" className="s">%{s.kdvOrani}</td>
+                  <td data-l="Tutar" className="s"><b>{tl(s.tutar)}</b></td>
                 </tr>))}</tbody>
             </table></div>
             <div className="toplamlar">
@@ -240,7 +252,7 @@ export function FaturaDetaySayfasi({ id }: { id: string }) {
             </div>
             {f.aciklama && <p className="not">{f.aciklama}</p>}
           </section>
-        </>
+        </ListeDuzeni>
       )}
     </>
   );
