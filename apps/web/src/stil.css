@@ -297,7 +297,7 @@ fieldset.grup legend svg{color:var(--vurgu)}
   .duzen-tablo td input{min-width:0}
   .kart-sekmeler{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}
 }
-/* Asistan karakteri: WM */
+/* Asistan karakteri: Dawn */
 .maskot{position:fixed;left:0;top:0;z-index:40;transition:transform 3.2s cubic-bezier(.45,.05,.35,1);touch-action:none}
 .maskot.surukleniyor{transition:none}
 .maskot-karakter{display:block;width:100%;padding:0;border:0;background:none;min-height:0;border-radius:50%;cursor:grab;filter:drop-shadow(0 8px 14px rgb(29 23 41/.22))}
@@ -863,7 +863,7 @@ small.soluk,.soluk small{color:var(--soluk);font-weight:400}
 @media print{.izgara-ust,.huni{display:none!important}}
 .acilir{z-index:120}
 
-/* WM masasında: bilgisayar başında oturur, ara sıra ekranı gösterir */
+/* Dawn masasında: bilgisayar başında oturur, ara sıra ekranı gösterir */
 .tan-sahne .tan-kol{transform-box:view-box;transform-origin:70px 124.5px;transform:rotate(-20deg);opacity:0;transition:transform .5s cubic-bezier(.3,1.4,.5,1),opacity .15s}
 .tan-sahne.isaret .tan-kol{transform:rotate(30deg);opacity:1}
 .tan-sahne .tan-kol-dinlen{transition:opacity .15s .1s}

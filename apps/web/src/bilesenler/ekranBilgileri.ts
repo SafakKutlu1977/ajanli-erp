@@ -1,4 +1,4 @@
-/** WM'nin ekran tanıtımları. `hedef` verilen adımda o öğe vurgulanır. */
+/** Dawn'ın ekran tanıtımları. `hedef` verilen adımda o öğe vurgulanır. */
 export interface TanitimAdimi { metin: string; hedef?: string }
 export interface EkranBilgisi { baslik: string; adimlar: TanitimAdimi[] }
 

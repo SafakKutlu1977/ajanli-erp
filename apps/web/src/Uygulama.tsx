@@ -23,7 +23,7 @@ import { IrsaliyeDetaySayfasi, Irsaliyeler } from './sayfalar/Irsaliyeler';
 import { TeklifDetaySayfasi, Teklifler } from './sayfalar/Teklifler';
 import { SevkiyatDetaySayfasi, Sevkiyatlar } from './sayfalar/Sevkiyat';
 import { Ikon, Logo, type IkonAdi } from './bilesenler/Ikon';
-import { Maskot, TanHoca, useMaskotAyari } from './bilesenler/Maskot';
+import { Maskot, DawnKarakter, useMaskotAyari } from './bilesenler/Maskot';
 import { OnayKutusu } from './bilesenler/Onay';
 import { StokMenusu } from './bilesenler/StokSekmeleri';
 import { BirimTanimlari, FiyatListesi, HizliStok, PartiListesi, StokEslestirmeSayfasi, StokHareketListesi, TanimListesi, TopluGuncelleme } from './sayfalar/StokTanimlari';
@@ -179,7 +179,7 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
           <div className="alt">
             {maskot.gizli && (
               <button className="maskot-goster" onClick={() => maskotAyarla({ gizli: false })}>
-                <span className="mini-tan"><TanHoca ifade="mutlu" kirp={false} bak={{ x: 0, y: 0 }} /></span>WM'yi göster
+                <span className="mini-tan"><DawnKarakter ifade="mutlu" kirp={false} bak={{ x: 0, y: 0 }} /></span>Dawn'ı göster
               </button>
             )}
             <span>{ben!.adSoyad}</span>

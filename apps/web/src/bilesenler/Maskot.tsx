@@ -3,7 +3,7 @@ import { olayDinle } from './olaylar';
 import { EKRANLAR } from './ekranBilgileri';
 
 /**
- * WM: ekranda dolaşan, ipucu veren asistan karakteri.
+ * Dawn: ekranda dolaşan, ipucu veren asistan karakteri (kel, sakallı, mavi tişörtlü).
  * Yüz ifadeleri: normal (gülümser, göz kırpar), şaşkın (hata olunca gözleri büyür),
  * mutlu (kayıt başarılı olunca). Ayarlar tarayıcıda saklanır.
  */
@@ -53,7 +53,7 @@ const azHareket = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const dar = () => innerWidth < 700;
 
 /** Karakterin çizimi. `bak` gözbebeklerinin yönü (-1…1). */
-export function TanHoca({ ifade, kirp, bak, isaret = false, sahne = false }: {
+export function DawnKarakter({ ifade, kirp, bak, isaret = false, sahne = false }: {
   ifade: Ifade; kirp: boolean; bak: { x: number; y: number };
   /** Sol kolu kaldırıp bilgisayar ekranını gösterir. */
   isaret?: boolean;
@@ -66,13 +66,13 @@ export function TanHoca({ ifade, kirp, bak, isaret = false, sahne = false }: {
   const px = bak.x * 2.4, py = bak.y * 1.8;
   const goz = (cx: number) => kapali
     // Kırpışta göz, gülen bir yay olarak kapanır.
-    ? <path key={cx} d={`M${cx - 7} 63.5q7 5.5 14 0`} fill="none" stroke="#2f2840" strokeWidth="2.4" strokeLinecap="round" />
+    ? <path key={cx} d={`M${cx - 7} 63.5q7 5.5 14 0`} fill="none" stroke="#3a2a22" strokeWidth="2.4" strokeLinecap="round" />
     : (
       <g key={cx} transform={`translate(${cx} 63) scale(${gozOlcek}) translate(${-cx} -63)`} className="tan-goz">
         <ellipse cx={cx} cy="63" rx="8.2" ry="7.8" fill="#fff" />
-        <circle cx={cx + px} cy={63.5 + py} r={saskin ? 4 : 5.3} fill="#3b82d6" />
-        <circle cx={cx + px} cy={63.5 + py} r={saskin ? 4 : 5.3} fill="none" stroke="#2563b0" strokeWidth=".8" />
-        <circle cx={cx + px} cy={63.5 + py} r={saskin ? 1.7 : 2.6} fill="#14213d" />
+        <circle cx={cx + px} cy={63.5 + py} r={saskin ? 4 : 5.3} fill="#7a4a2a" />
+        <circle cx={cx + px} cy={63.5 + py} r={saskin ? 4 : 5.3} fill="none" stroke="#5a3519" strokeWidth=".8" />
+        <circle cx={cx + px} cy={63.5 + py} r={saskin ? 1.7 : 2.6} fill="#21140c" />
         <circle cx={cx + px + 1.7} cy={61.6 + py} r="1.6" fill="#fff" />
         <circle cx={cx + px - 1.6} cy={65.4 + py} r=".8" fill="#fff" opacity=".9" />
       </g>
@@ -81,13 +81,12 @@ export function TanHoca({ ifade, kirp, bak, isaret = false, sahne = false }: {
   const kimlik = `tan${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const tanimlar = (
       <defs>
-        <pattern id={`${kimlik}-ekose`} width="10" height="10" patternUnits="userSpaceOnUse">
-          <rect width="10" height="10" fill="#2f5f9e" />
-          <rect width="10" height="4" fill="rgb(255 255 255 / .22)" />
-          <rect width="4" height="10" fill="rgb(255 255 255 / .22)" />
-          <rect x="7" width="1.2" height="10" fill="rgb(232 85 42 / .75)" />
-          <rect y="7" width="10" height="1.2" fill="rgb(232 85 42 / .75)" />
-        </pattern>
+        <linearGradient id={`${kimlik}-ekose`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#3b6fd8" /><stop offset="1" stopColor="#2552b5" />
+        </linearGradient>
+        <radialGradient id={`${kimlik}-bas`} cx=".38" cy=".3" r=".75">
+          <stop offset="0" stopColor="#f3c8a4" /><stop offset=".7" stopColor="#e6ad86" /><stop offset="1" stopColor="#d99c76" />
+        </radialGradient>
         <pattern id={`${kimlik}-sakal`} width="2.6" height="2.6" patternUnits="userSpaceOnUse">
           <circle cx="1.3" cy="1.3" r=".45" fill="#2a2427" />
         </pattern>
@@ -95,61 +94,62 @@ export function TanHoca({ ifade, kirp, bak, isaret = false, sahne = false }: {
   );
   const govde = (
       <g className="tan-govde">
-        {/* kareli gömlek */}
-        <path d="M20 150c0-24 14-36 40-36s40 12 40 36z" fill={`url(#${kimlik}-ekose)`} stroke="#264d80" strokeWidth="1.5" />
-        <path d="M50 114l10 16 10-16z" fill="#e9b893" />
-        <path d="M60 130v20" stroke="#264d80" strokeWidth="1.4" />
-        <circle cx="62.5" cy="136" r="1.1" fill="#f4f1ea" /><circle cx="62.5" cy="144" r="1.1" fill="#f4f1ea" />
-        <path d="M49 112l11 18-14-6-4-10zM71 112l-11 18 14-6 4-10z" fill={`url(#${kimlik}-ekose)`} stroke="#264d80" strokeWidth="1.3" strokeLinejoin="round" />
-        <rect x="72" y="131" width="13" height="10" rx="1.5" fill="none" stroke="#264d80" strokeWidth="1.2" />
-        <rect x="75" y="127" width="2.2" height="8" rx="1" fill="#ffb648" />
+        {/* lacivert-mavi V yaka tişört */}
+        <path d="M20 150c0-24 14-36 40-36s40 12 40 36z" fill={`url(#${kimlik}-ekose)`} stroke="#1f4799" strokeWidth="1.5" />
+        <path d="M49 113l11 19 11-19z" fill="#e2a982" />
+        <path d="M48 112.5l12 21 12-21" fill="none" stroke="#1f4799" strokeWidth="2.2" strokeLinejoin="round" />
         {/* boyun ve kulaklar */}
-        <rect x="52" y="100" width="16" height="16" rx="6" fill="#e9b893" />
-        <ellipse cx="28" cy="66" rx="6" ry="8" fill="#eebf9c" />
-        <ellipse cx="92" cy="66" rx="6" ry="8" fill="#eebf9c" />
-        {/* kafa */}
-        <ellipse cx="60" cy="66" rx="31" ry="36" fill="#f6cfae" />
-        {/* kirli sakal: çene, yanaklar ve üst dudak */}
-        <path d="M31 72c1 18 12 31 29 31s28-13 29-31c-4 9-9 14-14 15-4-5-9-6-15-6s-11 1-15 6c-5-1-10-6-14-15z" fill={`url(#${kimlik}-sakal)`} opacity=".6" />
-        <path d="M31 72c1 18 12 31 29 31s28-13 29-31c-4 9-9 14-14 15-4-5-9-6-15-6s-11 1-15 6c-5-1-10-6-14-15z" fill="#3b3538" opacity=".32" />
-        {/* düz kır saç: yandan ayrılmış, alına düşen perçem */}
-        <path d="M29 66c-3-26 9-42 31-42s35 16 31 42l-3.5 1c0-11-3-19-8-25-9 7-25 10-41 6-3 6-5 11-5 18z" fill="#cfd3d9" stroke="#aeb4bd" strokeWidth="1.2" strokeLinejoin="round" />
-        <path d="M38 33c10-6 30-8 44 2M44 29c8 3 16 9 22 17M33 42c1 7 2 14 1.5 22M87 44c2 7 2 13 1.5 21" fill="none" stroke="#b3b9c1" strokeWidth="1.1" strokeLinecap="round" />
-        <path d="M45 26c-3 4-4 9-3 14" fill="none" stroke="#eef0f3" strokeWidth="1.4" strokeLinecap="round" />
-        {/* kaşlar */}
-        <g fill="#aab0ba" className="tan-kas" style={{ transform: `translateY(${kas}px)` }}>
-          <path d="M37 50c4-4 10-5 15-3l-1 3c-4-1-9 0-12 2z" />
-          <path d="M83 50c-4-4-10-5-15-3l1 3c4-1 9 0 12 2z" />
+        <rect x="51" y="98" width="18" height="18" rx="6" fill="#e2a982" />
+        <ellipse cx="28" cy="68" rx="6" ry="8.5" fill="#e3ab84" />
+        <ellipse cx="92" cy="68" rx="6" ry="8.5" fill="#e3ab84" />
+        <path d="M27 64c2 2 2 6 0 8M93 64c-2 2-2 6 0 8" fill="none" stroke="#c98d68" strokeWidth="1.2" strokeLinecap="round" />
+        {/* kel kafa, parlak alın */}
+        <ellipse cx="60" cy="64" rx="31.5" ry="38" fill={`url(#${kimlik}-bas)`} />
+        <ellipse cx="49" cy="36" rx="11" ry="6" fill="#fff" opacity=".28" transform="rotate(-18 49 36)" />
+        {/* koyu kahve, kısa ve dolgun sakal; bıyıkla birleşir */}
+        <path d="M30 70c0 20 12 34 30 34s30-14 30-34c-3 8-7 13-12 14-5-5-11-6-18-6s-13 1-18 6c-5-1-9-6-12-14z" fill="#3e2a20" />
+        <path d="M30 70c0 20 12 34 30 34s30-14 30-34c-3 8-7 13-12 14-5-5-11-6-18-6s-13 1-18 6c-5-1-9-6-12-14z" fill={`url(#${kimlik}-sakal)`} opacity=".5" />
+        <path d="M46 85c5-4 10-4 14-2 4-2 9-2 14 2-2 3-6 4-14 2.5-8 1.5-12 .5-14-2.5z" fill="#3e2a20" />
+        {/* kalın koyu kaşlar */}
+        <g fill="#2e211b" className="tan-kas" style={{ transform: `translateY(${kas}px)` }}>
+          <path d="M35 52c5-5 12-6 18-3.5l-1.2 3.6c-5-1.4-10-.6-14.5 2.2z" />
+          <path d="M85 52c-5-5-12-6-18-3.5l1.2 3.6c5-1.4 10-.6 14.5 2.2z" />
         </g>
         {goz(46)}{goz(74)}
-        {/* gözlük */}
-        <g fill="rgb(255 255 255 / .18)" stroke="#2f2840" strokeWidth="2.6">
-          <circle cx="46" cy="63" r="12" /><circle cx="74" cy="63" r="12" />
-          <path d="M58 62c1.4-1.6 2.6-1.6 4 0M34 61l-6-2M86 61l6-2" fill="none" />
-        </g>
         {/* yanaklar */}
-        <ellipse cx="37" cy="80" rx="7" ry="4.2" fill="#f59a86" opacity={ifade === 'mutlu' ? 0.8 : 0.6} />
-        <ellipse cx="83" cy="80" rx="7" ry="4.2" fill="#f59a86" opacity={ifade === 'mutlu' ? 0.8 : 0.6} />
-        {/* burun ve üst dudak */}
-        <ellipse cx="60" cy="77" rx="3.6" ry="2.7" fill="#eaa985" />
-        <ellipse cx="59" cy="76.2" rx="1.2" ry=".8" fill="#fff" opacity=".5" />
-        <path d="M46 86c5-4 10-4 14-2 4-2 9-2 14 2-5 2-9 2-14 1-5 1-9 1-14-1z" fill={`url(#${kimlik}-sakal)`} />
-        {/* ağız */}
+        <ellipse cx="37" cy="76" rx="6" ry="3.6" fill="#ef8f78" opacity={ifade === 'mutlu' ? 0.55 : 0.35} />
+        <ellipse cx="83" cy="76" rx="6" ry="3.6" fill="#ef8f78" opacity={ifade === 'mutlu' ? 0.55 : 0.35} />
+        {/* burun */}
+        <path d="M57 68c-1 4-3 7-3 9 0 2 3 3 6 3s6-1 6-3c0-2-2-5-3-9" fill="#d99874" opacity=".55" />
+        <ellipse cx="60" cy="77.5" rx="4.2" ry="3" fill="#dc9a74" />
+        <ellipse cx="59" cy="76.5" rx="1.3" ry=".8" fill="#fff" opacity=".45" />
+        {/* ağız (sakalın içinde) */}
         {saskin
-          ? <ellipse cx="60" cy="94" rx="5" ry="6" fill="#7a2f2a" />
+          ? <ellipse cx="60" cy="94" rx="5" ry="6" fill="#6b2622" />
           : ifade === 'mutlu'
-            ? <path d="M47 90c4 10 22 10 26 0z" fill="#7a2f2a" stroke="#7a2f2a" strokeWidth="1.5" strokeLinejoin="round" />
+            ? <path d="M48 90c4 10 20 10 24 0z" fill="#6b2622" stroke="#6b2622" strokeWidth="1.5" strokeLinejoin="round" />
             : ifade === 'dusunuyor'
-              ? <path d="M52 94c4-2 10-1 15 1" fill="none" stroke="#7a2f2a" strokeWidth="2.4" strokeLinecap="round" />
-              : <path d="M48 89.5c5 7.5 19 7.5 24 0" fill="none" stroke="#7a2f2a" strokeWidth="2.6" strokeLinecap="round" />}
-        {ifade === 'mutlu' && <path d="M50 91h20" stroke="#fff" strokeWidth="2.2" />}
+              ? <path d="M52 94c4-2 10-1 15 1" fill="none" stroke="#c46f5c" strokeWidth="2.6" strokeLinecap="round" />
+              : <path d="M49 90c5 7 17 7 22 0" fill="#7a2f2a" stroke="#c46f5c" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />}
+        {ifade === 'mutlu' && <path d="M51 91h18" stroke="#fff" strokeWidth="2.2" />}
+        {ifade === 'normal' && <path d="M51.5 90.6h17" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" />}
       </g>
+  );
+  /** Portrede eller göğüs hizasında kenetlenmiş (görseldeki gibi). */
+  const eller = (
+    <g className="tan-eller">
+      <path d="M30 150c2-12 8-18 18-20l6 8c-6 2-10 6-12 12z" fill={`url(#${kimlik}-ekose)`} stroke="#1f4799" strokeWidth="1.2" />
+      <path d="M90 150c-2-12-8-18-18-20l-6 8c6 2 10 6 12 12z" fill={`url(#${kimlik}-ekose)`} stroke="#1f4799" strokeWidth="1.2" />
+      <path d="M46 128c4-6 12-8 18-5l3 9c-4 5-12 7-19 4z" fill="#e2a982" stroke="#c98d68" strokeWidth="1" strokeLinejoin="round" />
+      <path d="M74 128c-4-6-12-8-18-5l-3 9c4 5 12 7 19 4z" fill="#eab48e" stroke="#c98d68" strokeWidth="1" strokeLinejoin="round" />
+      <path d="M58 125l6 2M57 129l7 1.5M57 133l6 1" stroke="#c98d68" strokeWidth=".9" strokeLinecap="round" />
+    </g>
   );
   if (!sahne) {
     return (
       <svg viewBox="0 0 120 150" className={`tan tan-${ifade}`} aria-hidden="true">
         <ellipse cx="60" cy="146" rx="34" ry="4" fill="rgb(29 23 41 / .18)" className="tan-golge" />
-        {tanimlar}{govde}
+        {tanimlar}{govde}{eller}
       </svg>
     );
   }
@@ -191,19 +191,19 @@ export function TanHoca({ ifade, kirp, bak, isaret = false, sahne = false }: {
       <ellipse cx="132" cy="135.5" rx="4.5" ry="2.4" fill="#e9e6ef" stroke="#b9b4c4" strokeWidth=".8" />
       {/* sağ kol: klavyede yazıyor */}
       <g className="tan-yazan">
-        <path d="M134 118c6 4 8 10 6 17l-14 1c0-6-2-10-4-12z" fill={ekose} stroke="#264d80" strokeWidth="1.2" strokeLinejoin="round" />
-        <ellipse cx="119" cy="134.5" rx="6" ry="3.6" fill="#f6cfae" stroke="#e0ab88" strokeWidth=".8" />
+        <path d="M134 118c6 4 8 10 6 17l-14 1c0-6-2-10-4-12z" fill={ekose} stroke="#1f4799" strokeWidth="1.2" strokeLinejoin="round" />
+        <ellipse cx="119" cy="134.5" rx="6" ry="3.6" fill="#e6ad86" stroke="#c98d68" strokeWidth=".8" />
       </g>
       {/* sol kol dinlenirken: eli masada, klavyenin yanında */}
       <g className="tan-kol-dinlen">
-        <path d="M66 118c-6 4-8 10-6 17l14 1c0-6 2-10 4-12z" fill={ekose} stroke="#264d80" strokeWidth="1.2" strokeLinejoin="round" />
-        <ellipse cx="80" cy="134.5" rx="6" ry="3.6" fill="#f6cfae" stroke="#e0ab88" strokeWidth=".8" />
+        <path d="M66 118c-6 4-8 10-6 17l14 1c0-6 2-10 4-12z" fill={ekose} stroke="#1f4799" strokeWidth="1.2" strokeLinejoin="round" />
+        <ellipse cx="80" cy="134.5" rx="6" ry="3.6" fill="#e6ad86" stroke="#c98d68" strokeWidth=".8" />
       </g>
       {/* sol kol işaret ederken: ekrana uzanır */}
       <g className="tan-kol">
-        <path d="M70 120c-8 2-22 4-34 5l1 9c12 0 26-2 35-5z" fill={ekose} stroke="#264d80" strokeWidth="1.2" strokeLinejoin="round" />
-        <circle cx="34" cy="129.5" r="5.2" fill="#f6cfae" stroke="#e0ab88" strokeWidth=".8" />
-        <path d="M31 127.5l-9-1.6" stroke="#f6cfae" strokeWidth="3.4" strokeLinecap="round" />
+        <path d="M70 120c-8 2-22 4-34 5l1 9c12 0 26-2 35-5z" fill={ekose} stroke="#1f4799" strokeWidth="1.2" strokeLinejoin="round" />
+        <circle cx="34" cy="129.5" r="5.2" fill="#e6ad86" stroke="#c98d68" strokeWidth=".8" />
+        <path d="M31 127.5l-9-1.6" stroke="#e6ad86" strokeWidth="3.4" strokeLinecap="round" />
         <path d="M31 127.5l-9-1.6" stroke="#e0ab88" strokeWidth="3.4" strokeLinecap="round" strokeOpacity=".35" fill="none" />
       </g>
       {/* masa önü */}
@@ -340,7 +340,7 @@ export function Maskot({ sayfa, ekran, asistanaGit }: { sayfa: string; ekran: st
     if (ilk.current) {
       ilk.current = false;
       if (maskotAyari().tanitim && EKRANLAR[ekran] && !gorulenler().includes(ekran)) return;
-      const t = setTimeout(() => soyle('Merhaba, ben WM! Takıldığınız yerde ipucu veririm. Üzerime tıklayarak ayarlarımı açabilirsiniz.', 8000), 900);
+      const t = setTimeout(() => soyle('Merhaba, ben Dawn! Takıldığınız yerde ipucu veririm. Üzerime tıklayarak ayarlarımı açabilirsiniz.', 8000), 900);
       return () => clearTimeout(t);
     }
     if (Math.random() < 0.35 && IPUCLARI[sayfa] && (gorulenler().includes(ekran) || !maskotAyari().tanitim)) {
@@ -451,8 +451,8 @@ export function Maskot({ sayfa, ekran, asistanaGit }: { sayfa: string; ekran: st
         </div>
       )}
       {menu && (
-        <div className="maskot-menu" role="menu" aria-label="WM">
-          <b>WM</b>
+        <div className="maskot-menu" role="menu" aria-label="Dawn">
+          <b>Dawn</b>
           <button role="menuitem" onClick={() => { setMenu(false); yuzYap('dusunuyor', 1200); soyle(rastgele([...(IPUCLARI[sayfa] ?? []), ...GENEL]), 7000, true); }}>💡 Bir ipucu ver</button>
           {EKRANLAR[ekran] && <button role="menuitem" onClick={() => { setMenu(false); setBalon(undefined); setTur({ ekran, adim: 0 }); }}>📖 Bu ekranı anlat</button>}
           <button role="menuitem" onClick={() => { setMenu(false); asistanaGit(); }}>✨ Asistana soru sor</button>
@@ -460,13 +460,13 @@ export function Maskot({ sayfa, ekran, asistanaGit }: { sayfa: string; ekran: st
           <label className="kutu"><input type="checkbox" checked={!ayar.sessiz} onChange={(e) => ayarla({ sessiz: !e.target.checked })} /> İpucu balonları</label>
           <label className="kutu"><input type="checkbox" checked={ayar.tanitim} onChange={(e) => ayarla({ tanitim: e.target.checked })} /> Yeni ekranları tanıtsın</label>
           <button role="menuitem" className="tehlike" onClick={() => { setMenu(false); ayarla({ gizli: true }); }}>Asistanı kaldır</button>
-          <small>Geri getirmek için sol menüdeki "WM'yi göster"e tıklayın.</small>
+          <small>Geri getirmek için sol menüdeki "Dawn'ı göster"e tıklayın.</small>
         </div>
       )}
-      <button className="maskot-karakter" aria-label="WM, asistan menüsü" aria-expanded={menu}
+      <button className="maskot-karakter" aria-label="Dawn, asistan menüsü" aria-expanded={menu}
         onPointerDown={bas} onPointerMove={tasi} onPointerUp={birak} onPointerCancel={() => { basla.current = null; setSurukle(false); }}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setMenu((m) => !m); } }}>
-        <TanHoca ifade={ifade} kirp={kirp} sahne isaret={isaret} bak={isaret ? { x: -1, y: 0.35 } : bak} />
+        <DawnKarakter ifade={ifade} kirp={kirp} sahne isaret={isaret} bak={isaret ? { x: -1, y: 0.35 } : bak} />
       </button>
     </div>
   );
