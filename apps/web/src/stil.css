@@ -910,3 +910,45 @@ small.soluk,.soluk small{color:var(--soluk);font-weight:400}
 .onizleme iframe{width:100%;height:420px;border:1.5px solid var(--cizgi);border-radius:10px;background:#f6f3ee}
 @media (max-width:640px){.teklif-akis{grid-template-columns:1fr}.ara-kutu{max-width:none}}
 @media (max-width:640px){.teklif-arac .secmeli{max-width:100%;overflow-x:auto}.teklif-arac .secmeli button{white-space:nowrap;flex:none}}
+
+/* Stok listesi: Desen düzeni (ince başlık şeridi, açık işlem paneli, sık ızgara) */
+.sayfa-serit{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin:-6px 0 12px}
+.sayfa-serit h1{display:flex;align-items:center;gap:10px;font-size:22px;margin:0}
+.sayfa-serit h1 .ikon{color:var(--vurgu)}
+.sayfa-serit h1 small{font-size:13px;font-weight:600;color:var(--soluk);background:var(--panel);border:1.5px solid var(--cizgi);border-radius:999px;padding:2px 10px}
+.sayfa-serit .secmeli button{min-height:36px;padding:6px 12px;font-size:14px}
+.stok-liste-duzen:has(.acik-panel){grid-template-columns:220px minmax(0,1fr);gap:12px}
+.islemler.acik-panel{background:var(--panel);color:var(--ink);padding:0;gap:0;overflow:hidden;border:1.5px solid var(--cizgi)}
+.islem-grubu+.islem-grubu{border-top:1.5px solid var(--cizgi)}
+.islemler.acik-panel .islem-grubu-baslik{width:100%;min-height:38px;border-radius:0;justify-content:space-between;padding:8px 12px;font-weight:700;font-size:13px;letter-spacing:.03em;text-transform:uppercase;color:#fff;background:linear-gradient(90deg,var(--yan),#3a2c5c)}
+.islemler.acik-panel .islem-grubu-baslik:hover:not(:disabled){background:linear-gradient(90deg,var(--yan),#4a3870);color:#fff}
+.islem-grubu-baslik .ikon{transition:transform .2s;transform:rotate(-90deg)}
+.islem-grubu.acik .islem-grubu-baslik .ikon{transform:none}
+.islem-grubu-icerik{display:grid;padding:4px}
+.islemler.acik-panel .islem-grubu-icerik button{color:var(--ink);min-height:34px;padding:5px 10px;font-size:14px;border-radius:8px}
+.islemler.acik-panel .islem-grubu-icerik button .ikon{color:var(--vurgu)}
+.islemler.acik-panel .islem-grubu-icerik button:hover:not(:disabled){background:var(--vurgu-acik);color:var(--ink)}
+.islemler.acik-panel kbd{background:var(--bg);color:var(--soluk)}
+.islemler.acik-panel button.tehlike,.islemler.acik-panel button.tehlike .ikon{color:var(--vurgu)}
+.islemler.acik-panel button.tehlike:hover:not(:disabled){background:var(--vurgu);color:#fff}
+.islemler.acik-panel button.tehlike:hover:not(:disabled) .ikon{color:#fff}
+.islemler.acik-panel .kisayollar{color:var(--soluk);font-size:12.5px;padding:4px 10px 8px}
+.veri-izgara.sik{font-size:13.5px}
+.veri-izgara.sik td{padding:4px 8px;border-right:1px solid color-mix(in srgb,var(--cizgi) 70%,transparent)}
+.veri-izgara.sik th{border-right:1px solid color-mix(in srgb,var(--cizgi) 70%,transparent)}
+.veri-izgara.sik tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--bg) 60%,var(--panel))}
+.veri-izgara.sik tbody tr:hover td{background:color-mix(in srgb,var(--vurgu-acik) 45%,transparent)}
+.veri-izgara.sik tbody tr.secili td{background:light-dark(#ffe3c2,#4a2a1a)}
+.stok-liste-duzen:has(.acik-panel) .izgara-kaydir{max-height:max(320px,calc(100dvh - 430px))}
+.stok-liste-duzen:has(.acik-panel) .stok-liste-govde{gap:10px}
+.stok-liste-duzen:has(.acik-panel) .depo-alt{padding:10px 14px}
+.liste-secenek{display:flex;flex-wrap:wrap;gap:6px 20px;padding:4px 4px 0;font-size:14px}
+.liste-secenek label.kutu{color:var(--soluk)}
+@media(max-width:900px){
+  .stok-liste-duzen:has(.acik-panel){grid-template-columns:minmax(0,1fr)}
+  .islemler.acik-panel{display:grid}
+  .islemler.acik-panel .islem-grubu-icerik{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+  .islemler.acik-panel .islem-grubu-icerik button{justify-content:flex-start}
+  .stok-liste-duzen:has(.acik-panel) .izgara-kaydir{max-height:none}
+}
+@media(max-width:640px){.sayfa-serit .secmeli{max-width:100%;overflow-x:auto}.sayfa-serit .secmeli button{white-space:nowrap;flex:none}}

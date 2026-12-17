@@ -12,6 +12,12 @@ import { olayYay } from '../bilesenler/olaylar';
 import { FiyatBilgileri } from './FiyatBilgileri';
 
 const KOPYA = 'erp.urun.kopya';
+
+/** Kartı kopya olarak yeni kart ekranına taşır (kod ve barkodlar boşaltılır). */
+export function kopyaHazirla(g: UrunKartGirdisi) {
+  const { guncelleme: _g, ...k } = g;
+  sessionStorage.setItem(KOPYA, JSON.stringify({ ...k, kod: '', barkod: '', barkodlar: [], varyantlar: g.varyantlar.map((v) => ({ ...v, barkod: '' })), ad: `${g.ad} (kopya)` }));
+}
 const SEKME_SIRASI = ['genel', 'birimler', 'fiyatlar', 'depolar', 'boyutlar', 'karma', 'eticaret', 'tedarikciler', 'alternatifler', 'pos', 'aciklama', 'dokumanlar', 'hareketler'] as const;
 type Sekme = typeof SEKME_SIRASI[number];
 
@@ -117,8 +123,7 @@ export function UrunKartiSayfasi({ id }: { id: string }) {
   };
   const kopyala = () => {
     if (degisti && !confirm('Kaydedilmemiş değişiklikler kopyaya taşınır ama bu kart kaydedilmez. Devam edilsin mi?')) return;
-    const { guncelleme: _g, ...k } = g;
-    sessionStorage.setItem(KOPYA, JSON.stringify({ ...k, kod: '', barkod: '', barkodlar: [], varyantlar: g.varyantlar.map((v) => ({ ...v, barkod: '' })), ad: `${g.ad} (kopya)` }));
+    kopyaHazirla(g);
     if (yeni) location.reload(); else git('urun-yeni');
   };
 

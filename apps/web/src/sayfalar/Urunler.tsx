@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Ikon } from '../bilesenler/Ikon';
 import { useBaglam } from '../baglam';
-import { Baslik, Durum, hataMesaji, miktar, tl, useVeri } from '../bilesenler/ortak';
-import { HESAP_TURLERI } from '../api/urunKarti';
+import { Durum, hataMesaji, miktar, tl, useVeri } from '../bilesenler/ortak';
+import { HESAP_TURLERI, kartGirdisi } from '../api/urunKarti';
+import { kopyaHazirla } from './UrunKarti';
 import { StokSekmeleri } from '../bilesenler/StokSekmeleri';
 import { olayYay } from '../bilesenler/olaylar';
 import { BOS_DEGER, DegerSuzgeci, SutunSecici, useSutunAyari, type SutunAyari } from '../bilesenler/IzgaraAraclari';
@@ -34,7 +35,10 @@ export function Urunler() {
   }, [firmaId, yenile]);
   const [filtre, setFiltre] = useState<Record<string, string>>({});
   const [secimler, setSecimler] = useState<Record<string, string[] | undefined>>({});
-  const [pasif, setPasif] = useState(false);
+  const [pasif, setPasifHam] = useState(() => ayarOku('erp.stokliste.pasif') === '1');
+  const setPasif = (v: boolean) => { setPasifHam(v); ayarYaz('erp.stokliste.pasif', v ? '1' : '0'); };
+  const [depoGoster, setDepoGosterHam] = useState(() => ayarOku('erp.stokliste.depo') !== '0');
+  const setDepoGoster = (v: boolean) => { setDepoGosterHam(v); ayarYaz('erp.stokliste.depo', v ? '1' : '0'); };
   const [secili, setSecili] = useState<string>();
   const [mesaj, setMesaj] = useState<{ tur: 'hata' | 'basari'; metin: string }>();
   const tabloRef = useRef<HTMLDivElement>(null);
@@ -105,6 +109,12 @@ export function Urunler() {
     }
   }
 
+  async function kopyala() {
+    if (!sec || !yazabilir) return;
+    try { kopyaHazirla(kartGirdisi(await api.urun(firmaId, sec.id))); git('urun-yeni'); }
+    catch (e) { setMesaj({ tur: 'hata', metin: hataMesaji(e) }); }
+  }
+
   async function aktiflikDegistir() {
     if (!sec || !kendiKarti) return;
     const aktif = !sec.aktif;
@@ -119,9 +129,9 @@ export function Urunler() {
     }
   }
 
-  // Klavye: ↑↓ seçim, Enter/F4 aç, Insert yeni, F5 tazele, Ctrl+Delete sil
-  const k = useRef({ liste, sec, sil });
-  k.current = { liste, sec, sil };
+  // Klavye: ↑↓ seçim, Enter/F4 aç, Insert yeni, F5 tazele, F6 kopyala, Alt+H ekstre, Shift+A aktif/pasif, Ctrl+Delete sil
+  const k = useRef({ liste, sec, sil, kopyala, aktiflikDegistir });
+  k.current = { liste, sec, sil, kopyala, aktiflikDegistir };
   useEffect(() => {
     const dinle = (e: KeyboardEvent) => {
       if (document.querySelector('dialog[open]')) return;
@@ -131,6 +141,9 @@ export function Urunler() {
       else if (e.key === 'F5') { e.preventDefault(); setYenile((x) => x + 1); }
       else if (e.key === 'F4' && s) { e.preventDefault(); git(`urun-${s.id}`); }
       else if (e.key === 'Delete' && e.ctrlKey) { e.preventDefault(); k.current.sil(); }
+      else if (e.key === 'F6' && s) { e.preventDefault(); k.current.kopyala(); }
+      else if (e.altKey && (e.key === 'h' || e.key === 'H') && s) { e.preventDefault(); git(`stokekstre-${s.id}`); }
+      else if (e.shiftKey && (e.key === 'a' || e.key === 'A') && !yazi && s) { e.preventDefault(); k.current.aktiflikDegistir(); }
       else if (!yazi && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && l.length) {
         e.preventDefault();
         const i = Math.max(0, l.findIndex((u) => u.id === s?.id));
@@ -145,35 +158,40 @@ export function Urunler() {
 
   return (
     <>
-      <Baslik ikon="stok" baslik="Stok" aciklama={merkezFirma
-        ? 'Stok listesi. Satırı seçin, çift tıklayarak kartı açın. Sütun altındaki kutuya yazarak ya da huniden birden çok değer seçerek süzün; Sütunlar düğmesiyle sütun ekleyip çıkarın.'
-        : 'Merkezin ortak stok kartlarında kendi fiyat, depo ve tedarikçinizi tanımlayabilir, size özel kart açabilirsiniz.'}>
-        {yazabilir && <button className="ana" onClick={() => git('urun-yeni')}><Ikon ad="arti" />Yeni stok kartı</button>}
-      </Baslik>
-      <StokSekmeleri aktif="kartlar" />
+      <div className="sayfa-serit">
+        <h1><Ikon ad="stok" />Stok listesi <small>{liste.length} kayıt</small></h1>
+        <StokSekmeleri aktif="kartlar" />
+      </div>
       <div className="stok-liste-duzen">
-        <aside className="islemler" aria-label="İşlemler">
-          <div className="islem-baslik">İşlemler</div>
-          {yazabilir && <button className="ana" onClick={() => git('urun-yeni')}><Ikon ad="arti" /><span>Yeni</span><kbd>Ins</kbd></button>}
-          <button disabled={!sec} onClick={() => sec && git(`urun-${sec.id}`)}><Ikon ad="not" /><span>Aç</span><kbd>F4</kbd></button>
-          <button disabled={!sec} onClick={() => sec && git(`stokekstre-${sec.id}`)}><Ikon ad="hareket" /><span>Stok ekstresi</span></button>
-          {yazabilir && <button disabled={!sec} onClick={() => sec && git(`evrak-yeni-giris.${sec.id}`)}><Ikon ad="depo" /><span>Giriş evrakı</span></button>}
-          {yazabilir && <button disabled={!sec} onClick={() => sec && git(`evrak-yeni-cikis.${sec.id}`)}><Ikon ad="transfer" /><span>Çıkış evrakı</span></button>}
-          <button onClick={() => git('stokevraklari')}><Ikon ad="not" /><span>Stok evrakları</span></button>
-          <button onClick={() => setYenile((x) => x + 1)}><Ikon ad="yenile" /><span>Tazele</span><kbd>F5</kbd></button>
+        <aside className="islemler acik-panel" aria-label="İşlemler">
+          <IslemGrubu ad="islem" baslik="İşlemler">
+            {yazabilir && <button onClick={() => git('urun-yeni')}><Ikon ad="arti" /><span>Yeni</span><kbd>Ins</kbd></button>}
+            <button disabled={!sec} onClick={() => sec && git(`urun-${sec.id}`)}><Ikon ad="not" /><span>Aç</span><kbd>F4</kbd></button>
+            {yazabilir && <button disabled={!sec} onClick={kopyala}><Ikon ad="kopyala" /><span>Kopyala</span><kbd>F6</kbd></button>}
+            <button disabled={!sec} onClick={() => sec && git(`stokekstre-${sec.id}`)}><Ikon ad="hareket" /><span>Stok hareketleri</span><kbd>Alt+H</kbd></button>
+            {yazabilir && <button disabled={!sec} onClick={() => sec && git(`evrak-yeni-giris.${sec.id}`)}><Ikon ad="depo" /><span>Giriş evrakı</span></button>}
+            {yazabilir && <button disabled={!sec} onClick={() => sec && git(`evrak-yeni-cikis.${sec.id}`)}><Ikon ad="transfer" /><span>Çıkış evrakı</span></button>}
+            <button onClick={() => setYenile((x) => x + 1)}><Ikon ad="yenile" /><span>Tazele</span><kbd>F5</kbd></button>
+          </IslemGrubu>
           {yazabilir && (
-            <button disabled={!kendiKarti} onClick={aktiflikDegistir}
-              title={!sec ? '' : !kendiKarti ? 'Merkezin ortak kartını yalnızca merkez değiştirir' : sec.aktif ? 'Hareketi yoksa ya da stok fişleriyle sıfırlandıysa pasife alınır' : 'Kartı yeniden kullanıma açar'}>
-              <Ikon ad={sec && !sec.aktif ? 'onay' : 'kapat'} /><span>{sec && !sec.aktif ? 'Aktif et' : 'Pasife al'}</span>
-            </button>
+            <IslemGrubu ad="silme" baslik="Silme işlemleri">
+              <button disabled={!kendiKarti} onClick={aktiflikDegistir}
+                title={!sec ? '' : !kendiKarti ? 'Merkezin ortak kartını yalnızca merkez değiştirir' : sec.aktif ? 'Hareketi yoksa ya da stok fişleriyle sıfırlandıysa pasife alınır' : 'Kartı yeniden kullanıma açar'}>
+                <Ikon ad={sec && !sec.aktif ? 'onay' : 'kapat'} /><span>{sec && !sec.aktif ? 'Aktifleştir' : 'Pasife al'}</span><kbd>Shift+A</kbd>
+              </button>
+              <button className="tehlike" disabled={!silinebilir} onClick={sil}
+                title={!sec ? '' : sec.hareketVar ? 'Hareketi olan stok silinemez' : !silinebilir ? 'Bu kartı silemezsiniz' : 'Hareketi olmadığı için silinebilir'}>
+                <Ikon ad="sil" /><span>Sil</span><kbd>Ctrl+Del</kbd>
+              </button>
+              {sec && !silinebilir && <p className="ipucu kisayollar">{sec.hareketVar ? 'Hareketi olan stok silinemez; stoğu fişle sıfırlayıp pasife alın.' : 'Merkezin ortak kartını yalnızca merkez siler.'}</p>}
+            </IslemGrubu>
           )}
-          {yazabilir && (
-            <button className="tehlike" disabled={!silinebilir} onClick={sil}
-              title={!sec ? '' : sec.hareketVar ? 'Hareketi olan stok silinemez' : !silinebilir ? 'Bu kartı silemezsiniz' : 'Hareketi olmadığı için silinebilir'}>
-              <Ikon ad="sil" /><span>Sil</span><kbd>Ctrl+Del</kbd>
-            </button>
-          )}
-          {sec && yazabilir && !silinebilir && <p className="ipucu kisayollar">{sec.hareketVar ? 'Hareketi olan stok silinemez. Stoğu fişle sıfırlayıp Pasife al ile kullanımdan kaldırabilirsiniz.' : 'Merkezin ortak kartını yalnızca merkez siler.'}</p>}
+          <IslemGrubu ad="yardimci" baslik="Yardımcı işlemler">
+            <button onClick={() => git('fiyatgruplari')}><Ikon ad="etiket" /><span>Fiyat grupları</span></button>
+            <button onClick={() => git('stok')}><Ikon ad="stok" /><span>Depo stok durumu</span></button>
+            <button onClick={() => git('stokevraklari')}><Ikon ad="not" /><span>Stok evrakları</span></button>
+            <button onClick={() => git('rapor-envanter')}><Ikon ad="rapor" /><span>Envanter raporu</span></button>
+          </IslemGrubu>
         </aside>
 
         <div className="stok-liste-govde">
@@ -193,7 +211,7 @@ export function Urunler() {
                 ))}
               </div>
               <div className="scroll izgara-kaydir" ref={tabloRef}>
-                <table className="veri-izgara">
+                <table className="veri-izgara sik">
                   <thead>
                     <tr><th className="no">#</th><th className="orta">Aktif</th>{gorunurSutunlar.map((s) => <th key={s.ad} className={s.s ? 's' : ''}>{s.baslik}</th>)}</tr>
                     <tr className="suzgec">
@@ -229,26 +247,48 @@ export function Urunler() {
             </div>
           </section>
 
-          <section className="panel depo-alt">
+          {depoGoster && <section className="panel depo-alt">
             <h2><Ikon ad="depolar" />{sec ? <>{sec.kod} · {sec.ad} <small>depo miktarları</small></> : 'Depo miktarları'}</h2>
             {!sec ? <p className="bos">Bir stok seçin.</p> : (
               <table className="veri-izgara kucuk-izgara">
-                <thead><tr><th>Depo kodu</th><th>Depo adı</th><th>Birim</th><th className="s">Miktar</th><th className="s">Kritik seviye</th></tr></thead>
+                <thead><tr><th>Depo kodu</th><th>Depo adı</th><th>Birim</th><th className="s">Miktar</th><th className="s">Kritik seviye</th><th>Durum</th></tr></thead>
                 <tbody>
                   {depoSatirlari.length === 0 && <tr><td colSpan={5} className="bos">Bu stok hiçbir depoda yok.</td></tr>}
                   {depoSatirlari.map((d) => (
                     <tr key={d.depoId}>
                       <td className="kod">{veri?.depolar.find((x) => x.id === d.depoId)?.kod ?? ''}</td><td>{d.depoAdi}</td><td>{d.birim}</td>
                       <td className={`s ${d.kritik ? 'eksi' : ''}`}><b>{miktar(d.miktar)}</b></td><td className="s">{d.kritikStok ? miktar(d.kritikStok) : ''}</td>
+                      <td>{d.miktar < 0 ? <span className="etiket durum turuncu">Eksi stok</span> : d.kritik ? <span className="etiket durum sari">Kritik</span> : <span className="etiket durum yesil">Yeterli</span>}</td>
                     </tr>
                   ))}
                 </tbody>
-                {depoSatirlari.length > 1 && <tfoot><tr><td colSpan={3}>Toplam</td><td className="s"><b>{miktar(depoSatirlari.reduce((t, d) => t + d.miktar, 0))}</b></td><td /></tr></tfoot>}
+                {depoSatirlari.length > 1 && <tfoot><tr><td colSpan={3}>Toplam</td><td className="s"><b>{miktar(depoSatirlari.reduce((t, d) => t + d.miktar, 0))}</b></td><td colSpan={2} /></tr></tfoot>}
               </table>
             )}
-          </section>
+          </section>}
+          <div className="liste-secenek">
+            <label className="kutu"><input type="checkbox" checked={pasif} onChange={(e) => setPasif(e.target.checked)} />Pasif kartları göster</label>
+            <label className="kutu"><input type="checkbox" checked={depoGoster} onChange={(e) => setDepoGoster(e.target.checked)} />Depo miktarlarını göster</label>
+          </div>
         </div>
       </div>
     </>
+  );
+}
+
+const ayarOku = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
+const ayarYaz = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* yok say */ } };
+
+/** Sol paneldeki açılır kapanır işlem grubu; açık/kapalı durumu tarayıcıda saklanır. */
+function IslemGrubu({ ad, baslik, children }: { ad: string; baslik: string; children: React.ReactNode }) {
+  const anahtar = `erp.stokliste.grup.${ad}`;
+  const [acik, setAcik] = useState(() => ayarOku(anahtar) !== '0');
+  return (
+    <div className={`islem-grubu${acik ? ' acik' : ''}`}>
+      <button type="button" className="islem-grubu-baslik" aria-expanded={acik} onClick={() => { setAcik(!acik); ayarYaz(anahtar, acik ? '0' : '1'); }}>
+        <span>{baslik}</span><Ikon ad="asagi" boyut={16} />
+      </button>
+      {acik && <div className="islem-grubu-icerik">{children}</div>}
+    </div>
   );
 }
