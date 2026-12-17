@@ -862,3 +862,20 @@ small.soluk,.soluk small{color:var(--soluk);font-weight:400}
 .acilir-dugmeler button{min-height:34px;padding:4px 14px;font-size:14px}
 @media print{.izgara-ust,.huni{display:none!important}}
 .acilir{z-index:120}
+
+/* Tan Hoca masasında: bilgisayar başında oturur, ara sıra ekranı gösterir */
+.tan-sahne .tan-kol{transform-box:view-box;transform-origin:70px 124.5px;transform:rotate(-56deg);transition:transform .55s cubic-bezier(.3,1.4,.5,1)}
+.tan-sahne.isaret .tan-kol{transform:rotate(30deg)}
+.tan-sahne .tan-yazan{transform-box:view-box;transform-origin:134px 120px;animation:tan-yaz 1.1s ease-in-out infinite}
+.tan-sahne.isaret .tan-yazan{animation:none}
+.tan-sahne .tan-halka{opacity:0;transform-box:fill-box;transform-origin:center;transition:opacity .3s}
+.tan-sahne.isaret .tan-halka{opacity:1;animation:tan-halka 1s ease-in-out infinite}
+.tan-sahne .tan-cubuk{transition:fill .3s}
+.tan-sahne.isaret .tan-cubuk{fill:#ffb648}
+.tan-sahne .tan-govde{transform-origin:60px 140px}
+.yuruyor .tan-sahne .tan-govde{animation:tan-nefes 4s ease-in-out infinite}
+.yuruyor .tan-sahne{animation:tan-kay .5s ease-in-out infinite alternate}
+@keyframes tan-yaz{0%,100%{transform:translateY(0)}25%{transform:translateY(-1.4px) rotate(-1deg)}50%{transform:translateY(0)}75%{transform:translateY(-1px) rotate(1deg)}}
+@keyframes tan-halka{50%{transform:scale(1.25)}}
+@keyframes tan-kay{from{transform:rotate(-1.5deg)}to{transform:rotate(1.5deg)}}
+@media(prefers-reduced-motion:reduce){.tan-sahne .tan-yazan,.tan-sahne.isaret .tan-halka,.yuruyor .tan-sahne{animation:none}}

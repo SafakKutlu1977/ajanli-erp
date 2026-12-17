@@ -52,7 +52,13 @@ const azHareket = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const dar = () => innerWidth < 700;
 
 /** Karakterin çizimi. `bak` gözbebeklerinin yönü (-1…1). */
-export function TanHoca({ ifade, kirp, bak }: { ifade: Ifade; kirp: boolean; bak: { x: number; y: number } }) {
+export function TanHoca({ ifade, kirp, bak, isaret = false, sahne = false }: {
+  ifade: Ifade; kirp: boolean; bak: { x: number; y: number };
+  /** Sol kolu kaldırıp bilgisayar ekranını gösterir. */
+  isaret?: boolean;
+  /** Masada, bilgisayarın başında oturan sahne; yoksa yalnızca portre. */
+  sahne?: boolean;
+}) {
   const saskin = ifade === 'saskin';
   const gozOlcek = saskin ? 1.35 : 1;
   const kapali = kirp && !saskin;
@@ -72,10 +78,7 @@ export function TanHoca({ ifade, kirp, bak }: { ifade: Ifade; kirp: boolean; bak
     );
   const kas = saskin ? -7 : ifade === 'dusunuyor' ? -3 : 0;
   const kimlik = `tan${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
-  return (
-    <svg viewBox="0 0 120 150" className={`tan tan-${ifade}`} aria-hidden="true">
-      {/* gölge */}
-      <ellipse cx="60" cy="146" rx="34" ry="4" fill="rgb(29 23 41 / .18)" className="tan-golge" />
+  const tanimlar = (
       <defs>
         <pattern id={`${kimlik}-ekose`} width="10" height="10" patternUnits="userSpaceOnUse">
           <rect width="10" height="10" fill="#2f5f9e" />
@@ -88,6 +91,8 @@ export function TanHoca({ ifade, kirp, bak }: { ifade: Ifade; kirp: boolean; bak
           <circle cx="1.3" cy="1.3" r=".45" fill="#2a2427" />
         </pattern>
       </defs>
+  );
+  const govde = (
       <g className="tan-govde">
         {/* kareli gömlek */}
         <path d="M20 150c0-24 14-36 40-36s40 12 40 36z" fill={`url(#${kimlik}-ekose)`} stroke="#264d80" strokeWidth="1.5" />
@@ -138,13 +143,70 @@ export function TanHoca({ ifade, kirp, bak }: { ifade: Ifade; kirp: boolean; bak
               : <path d="M48 89.5c5 7.5 19 7.5 24 0" fill="none" stroke="#7a2f2a" strokeWidth="2.6" strokeLinecap="round" />}
         {ifade === 'mutlu' && <path d="M50 91h20" stroke="#fff" strokeWidth="2.2" />}
       </g>
+  );
+  if (!sahne) {
+    return (
+      <svg viewBox="0 0 120 150" className={`tan tan-${ifade}`} aria-hidden="true">
+        <ellipse cx="60" cy="146" rx="34" ry="4" fill="rgb(29 23 41 / .18)" className="tan-golge" />
+        {tanimlar}{govde}
+      </svg>
+    );
+  }
+  const ekose = `url(#${kimlik}-ekose)`;
+  return (
+    <svg viewBox="0 0 160 150" className={`tan tan-sahne tan-${ifade} ${isaret ? 'isaret' : ''}`} aria-hidden="true">
+      {tanimlar}
+      {/* sandalye arkalığı */}
+      <rect x="64" y="92" width="72" height="54" rx="14" fill="#3d3550" />
+      <rect x="70" y="98" width="60" height="44" rx="10" fill="#4a4161" />
+      {/* karakter: başı sandalyenin önünde */}
+      <g transform="translate(40 2)">{govde}</g>
+      {/* masa üstü */}
+      <path d="M0 133h160v8H0z" fill="#c8915e" />
+      <path d="M0 133h160v2H0z" fill="#dcaa79" />
+      {/* bilgisayar: ayak, ekran ve içerik */}
+      <path d="M18 133.5c2-3 6-4 14-4s12 1 14 4z" fill="#5b5f6b" />
+      <rect x="29" y="110" width="6" height="21" fill="#6b6f7b" />
+      <g className="tan-ekran">
+        <rect x="3" y="70" width="58" height="42" rx="4" fill="#25222e" />
+        <rect x="6" y="73" width="52" height="34" rx="2" fill="#f7f3ea" />
+        <rect x="6" y="73" width="52" height="6" rx="2" fill="#e8552a" />
+        <circle cx="10" cy="76" r="1.2" fill="#fff" /><rect x="14" y="75.2" width="14" height="1.6" rx=".8" fill="rgb(255 255 255 / .8)" />
+        <rect x="10" y="94" width="5" height="10" rx="1" fill="#f0a35c" />
+        <rect x="18" y="89" width="5" height="15" rx="1" fill="#e8552a" />
+        <rect x="26" y="92" width="5" height="12" rx="1" fill="#f0a35c" />
+        <rect x="34" y="85" width="5" height="19" rx="1" fill="#e8552a" className="tan-cubuk" />
+        <path d="M43 101l4-5 4 2 4-8" fill="none" stroke="#2f8f5b" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        <rect x="42" y="83" width="13" height="2" rx="1" fill="#d6cdbd" /><rect x="42" y="87" width="9" height="2" rx="1" fill="#d6cdbd" />
+        <circle cx="36.5" cy="83" r="6" fill="none" stroke="#ffb648" strokeWidth="1.6" className="tan-halka" />
+      </g>
+      {/* klavye ve fare */}
+      <path d="M80 136.5l3-3h38l3 3z" fill="#e9e6ef" stroke="#b9b4c4" strokeWidth=".8" />
+      <ellipse cx="132" cy="135.5" rx="4.5" ry="2.4" fill="#e9e6ef" stroke="#b9b4c4" strokeWidth=".8" />
+      {/* sağ kol: klavyede yazıyor */}
+      <g className="tan-yazan">
+        <path d="M134 118c6 4 8 10 6 17l-14 1c0-6-2-10-4-12z" fill={ekose} stroke="#264d80" strokeWidth="1.2" strokeLinejoin="round" />
+        <ellipse cx="119" cy="134.5" rx="6" ry="3.6" fill="#f6cfae" stroke="#e0ab88" strokeWidth=".8" />
+      </g>
+      {/* sol kol: dinlenirken klavyede, işaret ederken ekrana uzanır */}
+      <g className="tan-kol">
+        <path d="M70 120c-8 2-22 4-34 5l1 9c12 0 26-2 35-5z" fill={ekose} stroke="#264d80" strokeWidth="1.2" strokeLinejoin="round" />
+        <circle cx="34" cy="129.5" r="5.2" fill="#f6cfae" stroke="#e0ab88" strokeWidth=".8" />
+        <path d="M31 127.5l-9-1.6" stroke="#f6cfae" strokeWidth="3.4" strokeLinecap="round" />
+        <path d="M31 127.5l-9-1.6" stroke="#e0ab88" strokeWidth="3.4" strokeLinecap="round" strokeOpacity=".35" fill="none" />
+      </g>
+      {/* masa önü */}
+      <path d="M2 141h156v9H2z" fill="#a9744a" />
+      <path d="M2 141h156v1.6H2z" fill="#8f6140" />
     </svg>
   );
 }
 
-const BOYUT = () => (dar() ? 84 : 120);
+const BOYUT = () => (dar() ? 92 : 128);
+/** Sahnenin yüksekliği genişliğinin 150/160'ı. */
+const ORAN = 150 / 160;
 // Sağ alt köşe; kaydet çubuğu gibi yapışkan düğmelerin üstünde durur.
-const evKonumu = () => ({ x: innerWidth - BOYUT() - (dar() ? 10 : 24), y: innerHeight - BOYUT() * 1.25 - (dar() ? 84 : 96) });
+const evKonumu = () => ({ x: innerWidth - BOYUT() - (dar() ? 10 : 24), y: innerHeight - BOYUT() * ORAN - (dar() ? 84 : 96) });
 
 export function Maskot({ sayfa, ekran, asistanaGit }: { sayfa: string; ekran: string; asistanaGit: () => void }) {
   const [ayar, ayarla] = useMaskotAyari();
@@ -155,6 +217,7 @@ export function Maskot({ sayfa, ekran, asistanaGit }: { sayfa: string; ekran: st
   const [menu, setMenu] = useState(false);
   const [konum, setKonum] = useState(evKonumu);
   const [yuruyor, setYuruyor] = useState(false);
+  const [isaretAn, setIsaretAn] = useState(false);
   const [surukle, setSurukle] = useState(false);
   const [tur, setTur] = useState<{ ekran: string; adim: number } | null>(null);
   const turAcik = useRef(false);
@@ -191,6 +254,21 @@ export function Maskot({ sayfa, ekran, asistanaGit }: { sayfa: string; ekran: st
     return () => clearTimeout(t);
   }, []);
 
+  // Ara sıra ekranı işaret eder
+  useEffect(() => {
+    if (azHareket()) return;
+    let t: number, bitir: number;
+    const dongu = () => {
+      t = window.setTimeout(() => {
+        setIsaretAn(true);
+        bitir = window.setTimeout(() => setIsaretAn(false), 2600);
+        dongu();
+      }, 9000 + Math.random() * 14000);
+    };
+    dongu();
+    return () => { clearTimeout(t); clearTimeout(bitir); };
+  }, []);
+
   // Gözler fareyi izler
   useEffect(() => {
     let istek = 0;
@@ -199,7 +277,7 @@ export function Maskot({ sayfa, ekran, asistanaGit }: { sayfa: string; ekran: st
       istek = requestAnimationFrame(() => {
         const r = kok.current?.getBoundingClientRect();
         if (!r) return;
-        const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height * 0.42);
+        const dx = e.clientX - (r.left + r.width * 0.625), dy = e.clientY - (r.top + r.height * 0.45);
         const u = Math.hypot(dx, dy) || 1;
         setBak({ x: dx / Math.max(u, 120), y: dy / Math.max(u, 120) });
       });
@@ -268,7 +346,7 @@ export function Maskot({ sayfa, ekran, asistanaGit }: { sayfa: string; ekran: st
       t = window.setTimeout(() => {
         if (menu || surukle || turAcik.current || document.querySelector('dialog[open]')) return planla();
         const b = BOYUT();
-        const hedef = { x: 20 + Math.random() * (innerWidth - b - 60), y: innerHeight * 0.35 + Math.random() * (innerHeight * 0.65 - b * 1.3 - 20) };
+        const hedef = { x: 20 + Math.random() * (innerWidth - b - 60), y: innerHeight * 0.35 + Math.random() * (innerHeight * 0.65 - b * ORAN - 20) };
         setYuruyor(true); setKonum(hedef);
         donus = window.setTimeout(() => {
           setYuruyor(false);
@@ -286,7 +364,7 @@ export function Maskot({ sayfa, ekran, asistanaGit }: { sayfa: string; ekran: st
   useEffect(() => {
     const sigdir = () => setKonum((k) => {
       const b = BOYUT();
-      return ev.current ? { x: Math.min(k.x, innerWidth - b - 8), y: Math.min(k.y, innerHeight - b * 1.25 - 8) } : evKonumu();
+      return ev.current ? { x: Math.min(k.x, innerWidth - b - 8), y: Math.min(k.y, innerHeight - b * ORAN - 8) } : evKonumu();
     });
     addEventListener('resize', sigdir);
     return () => removeEventListener('resize', sigdir);
@@ -305,7 +383,7 @@ export function Maskot({ sayfa, ekran, asistanaGit }: { sayfa: string; ekran: st
     if (!b.tasindi && Math.hypot(dx, dy) < 6) return;
     if (!b.tasindi) { b.tasindi = true; setSurukle(true); setMenu(false); }
     const s = BOYUT();
-    setKonum({ x: Math.max(4, Math.min(innerWidth - s - 4, b.kx + dx)), y: Math.max(4, Math.min(innerHeight - s * 1.25 - 4, b.ky + dy)) });
+    setKonum({ x: Math.max(4, Math.min(innerWidth - s - 4, b.kx + dx)), y: Math.max(4, Math.min(innerHeight - s * ORAN - 4, b.ky + dy)) });
   };
   const birak = () => {
     const b = basla.current;
@@ -333,6 +411,8 @@ export function Maskot({ sayfa, ekran, asistanaGit }: { sayfa: string; ekran: st
   }, [tur, turuBitir]);
 
   if (ayar.gizli) return null;
+  // Tanıtımda ve ipucu verirken ekranı gösterir; şaşırınca kolunu indirir.
+  const isaret = ifade !== 'saskin' && !surukle && (isaretAn || !!tur || (!!balon && ifade === 'dusunuyor'));
   const sagda = konum.x > innerWidth / 2;
   const s = BOYUT();
   return (
@@ -375,7 +455,7 @@ export function Maskot({ sayfa, ekran, asistanaGit }: { sayfa: string; ekran: st
       <button className="maskot-karakter" aria-label="Tan Hoca, asistan menüsü" aria-expanded={menu}
         onPointerDown={bas} onPointerMove={tasi} onPointerUp={birak} onPointerCancel={() => { basla.current = null; setSurukle(false); }}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setMenu((m) => !m); } }}>
-        <TanHoca ifade={ifade} kirp={kirp} bak={bak} />
+        <TanHoca ifade={ifade} kirp={kirp} sahne isaret={isaret} bak={isaret ? { x: -1, y: 0.35 } : bak} />
       </button>
     </div>
   );
