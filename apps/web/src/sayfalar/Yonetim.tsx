@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { DonemToplami, YonetimCariSatiri, YonetimGrubu } from '@erp/ortak';
+import type { DonemToplami, KarlilikDonemi, KarlilikSatiri, YonetimCariSatiri, YonetimGrubu } from '@erp/ortak';
 import { useBaglam } from '../baglam';
 import { Ikon, type IkonAdi } from '../bilesenler/Ikon';
 import { Baslik, Durum, tarih, useVeri } from '../bilesenler/ortak';
@@ -13,7 +13,7 @@ const KOVALAR = ['0–30 gün', '31–60 gün', '61–90 gün', '90+ gün'];
 
 /** Yönetim özeti: borç alacak toplu listesi ve yöneticinin bir bakışta görmek istediği göstergeler. */
 export function Yonetim() {
-  const { api, firmaId, ben, git } = useBaglam();
+  const { api, firmaId, ben, git, izin } = useBaglam();
   const [kur, setKur] = useState<number | null>(() => {
     const k = Number(localStorage.getItem(KUR)); return k > 0 ? k : null;
   });
@@ -83,6 +83,8 @@ export function Yonetim() {
               <IsKutusu ikon="cariler" ad="Risk limitini aşan" sayi={o.riskAsanlar.length} alt="Cari" uyari={o.riskAsanlar.length ? 'Sevkiyat öncesi kontrol' : undefined} />
             </div>
           </section>
+
+          {izin('stok.oku') && <KarlilikBolumu />}
 
           {o.riskAsanlar.length > 0 && (
             <section className="panel">
@@ -237,6 +239,117 @@ function DetayGrubu({ baslik, g, kur, borc }: { baslik: string; g: YonetimGrubu;
             </tr>
           ))}</tbody>
         </table>
+      )}
+    </section>
+  );
+}
+
+const DONEMLER: { ad: KarlilikDonemi; yazi: string }[] = [
+  { ad: 'buAy', yazi: 'Bu ay' }, { ad: 'gecenAy', yazi: 'Geçen ay' }, { ad: 'son3Ay', yazi: 'Son 3 ay' }, { ad: 'buYil', yazi: 'Bu yıl' },
+];
+type Siralama = 'kar' | 'satisTutari' | 'marj' | 'satisMiktari' | 'stokGunu';
+const yzd = (n: number | null) => (n === null ? '—' : `%${para.format(n)}`);
+const mkt = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 3 });
+
+/** Ürün bazında satış ve kârlılık: dönem ve depo seçilir, en kârlı ve zarar eden ürünler öne çıkar. */
+function KarlilikBolumu() {
+  const { api, firmaId, git } = useBaglam();
+  const [donem, setDonem] = useState<KarlilikDonemi>('buAy');
+  const [depoId, setDepoId] = useState('');
+  const [sirala, setSirala] = useState<Siralama>('kar');
+  const depolar = useVeri(() => api.depolar(firmaId), [firmaId]);
+  const { veri: k, hata } = useVeri(() => api.urunKarliligi(firmaId, { donem, depoId: depoId || undefined }), [firmaId, donem, depoId]);
+  const satirlar = [...(k?.satirlar ?? [])].sort((a, b) => sirala === 'stokGunu'
+    ? (a.stokGunu ?? Infinity) - (b.stokGunu ?? Infinity)
+    : (b[sirala] ?? -Infinity) - (a[sirala] ?? -Infinity));
+  const enKarli = (k?.satirlar ?? []).filter((x) => (x.kar ?? 0) > 0).slice(0, 5);
+  const enYuksek = Math.max(1, ...enKarli.map((x) => x.kar ?? 0));
+  const zarar = (k?.satirlar ?? []).filter((x) => x.kar !== null && x.kar < 0).sort((a, b) => (a.kar ?? 0) - (b.kar ?? 0)).slice(0, 5);
+  const Th = ({ ad, yazi, s }: { ad: Siralama; yazi: string; s?: boolean }) => (
+    <th className={`${s ? 's' : ''} siralanir ${sirala === ad ? 'aktif' : ''}`} aria-sort={sirala === ad ? 'descending' : undefined}>
+      <button type="button" onClick={() => setSirala(ad)}>{yazi}{sirala === ad ? ' ▼' : ''}</button>
+    </th>
+  );
+  const marjSinif = (m: number | null) => (m === null ? '' : m < 0 ? 'eksi' : m < 15 ? 'dusuk' : 'arti');
+  return (
+    <section className="panel karlilik">
+      <div className="karlilik-ust">
+        <h2><Ikon ad="para" />Ürün satışları ve kârlılık</h2>
+        <div className="karlilik-secim">
+          <div className="secmeli" role="group" aria-label="Dönem">
+            {DONEMLER.map((d) => <button key={d.ad} type="button" className={donem === d.ad ? 'secili' : ''} onClick={() => setDonem(d.ad)}>{d.yazi}</button>)}
+          </div>
+          <select id="karlilik-depo" aria-label="Depo" value={depoId} onChange={(e) => setDepoId(e.target.value)}>
+            <option value="">Tüm depolar</option>{depolar.veri?.map((d) => <option key={d.id} value={d.id}>{d.ad}</option>)}
+          </select>
+        </div>
+      </div>
+      <Durum hata={hata} yukleniyor={!k && !hata} />
+      {k && (
+        <>
+          <p className="ipucu">{tarih(k.baslangic)} – {tarih(k.bitis)} arası satış faturaları (iadeler düşülmüş, KDV hariç). Maliyet: son 1 yılın ağırlıklı ortalama alış maliyeti; alış yoksa son alış fiyatı.</p>
+          <div className="karlilik-ozet">
+            <div><span>Satış</span><b>{tl(k.toplam.satisTutari)}</b></div>
+            <div><span>Satılan malın maliyeti</span><b>{tl(k.toplam.maliyetTutari)}</b></div>
+            <div className={k.toplam.kar < 0 ? 'kotu' : 'iyi'}><span>Brüt kâr</span><b>{tl(k.toplam.kar)}</b></div>
+            <div><span>Kâr marjı (kâr / satış)</span><b>{yzd(k.toplam.marj)}</b></div>
+            <div><span>Kâr oranı (kâr / maliyet)</span><b>{yzd(k.toplam.karOrani)}</b></div>
+          </div>
+          {k.satirlar.length === 0 ? <p className="bos">Bu dönemde{depoId ? ' bu depodan' : ''} satış faturası yok.</p> : (
+            <>
+              <div className="karlilik-iki">
+                <div>
+                  <h3>En çok kâr getirenler</h3>
+                  {enKarli.length === 0 ? <p className="bos">Kâr eden ürün yok.</p> : enKarli.map((x) => (
+                    <div key={x.urunId} className="kar-cubuk">
+                      <span className="ad">{x.ad}</span>
+                      <span className="cubuk"><i style={{ width: `${((x.kar ?? 0) / enYuksek) * 100}%` }} /></span>
+                      <b>{tl(x.kar ?? 0)}</b><small>{yzd(x.marj)}</small>
+                    </div>
+                  ))}
+                </div>
+                <div>
+                  <h3>Zarar edenler</h3>
+                  {zarar.length === 0 ? <p className="iyi-not"><Ikon ad="onay" />Bu dönemde maliyetinin altında satılan ürün yok.</p> : zarar.map((x) => (
+                    <div key={x.urunId} className="kar-cubuk zarar">
+                      <span className="ad">{x.ad}</span><b>{tl(x.kar ?? 0)}</b><small>{yzd(x.marj)}</small>
+                    </div>
+                  ))}
+                  {k.toplam.maliyetsizKalem > 0 && <p className="ipucu">{k.toplam.maliyetsizKalem} ürünün alış maliyeti olmadığı için kârı hesaplanamadı.</p>}
+                </div>
+              </div>
+              <div className="scroll"><table className="stack yonetim-tablo karlilik-tablo">
+                <thead><tr>
+                  <th>Ürün</th><Th ad="satisMiktari" yazi="Satış miktarı" s /><Th ad="satisTutari" yazi="Satış tutarı" s />
+                  <th className="s">Ort. satış fiyatı</th><th className="s">Birim maliyet</th><th className="s">Maliyet</th>
+                  <Th ad="kar" yazi="Kâr" s /><Th ad="marj" yazi="Marj" s /><th className="s">Kâr oranı</th>
+                  <th className="s">{depoId ? 'Depoda' : 'Stokta'}</th><Th ad="stokGunu" yazi="Stok günü" s />
+                </tr></thead>
+                <tbody>{satirlar.map((x: KarlilikSatiri) => (
+                  <tr key={x.urunId} className="tik" title="Stok ekstresini aç" onClick={() => git(`rapor-stokekstre-${x.urunId}`)}>
+                    <td data-l="Ürün"><b>{x.ad}</b> <span className="kod">{x.kod}{x.kategori ? ` · ${x.kategori}` : ''}</span></td>
+                    <td data-l="Satış miktarı" className="s">{mkt.format(x.satisMiktari)} {x.birim}</td>
+                    <td data-l="Satış tutarı" className="s">{para.format(x.satisTutari)}</td>
+                    <td data-l="Ort. satış fiyatı" className="s">{x.ortalamaSatisFiyati === null ? '—' : para.format(x.ortalamaSatisFiyati)}</td>
+                    <td data-l="Birim maliyet" className="s">{x.birimMaliyet === null ? '—' : para.format(x.birimMaliyet)}</td>
+                    <td data-l="Maliyet" className="s">{x.maliyetTutari === null ? '—' : para.format(x.maliyetTutari)}</td>
+                    <td data-l="Kâr" className={`s ${x.kar !== null && x.kar < 0 ? 'eksi' : ''}`}><b>{x.kar === null ? '—' : para.format(x.kar)}</b></td>
+                    <td data-l="Marj" className="s"><span className={`marj ${marjSinif(x.marj)}`}>{yzd(x.marj)}</span></td>
+                    <td data-l="Kâr oranı" className="s">{yzd(x.karOrani)}</td>
+                    <td data-l={depoId ? 'Depoda' : 'Stokta'} className={`s ${x.stok < 0 ? 'eksi' : ''}`}>{mkt.format(x.stok)}</td>
+                    <td data-l="Stok günü" className="s">{x.stokGunu === null ? '—' : `${x.stokGunu} gün`}</td>
+                  </tr>
+                ))}</tbody>
+                <tfoot><tr>
+                  <td>Toplam · {k.satirlar.length} ürün</td><td /><td className="s">{para.format(k.toplam.satisTutari)}</td><td /><td />
+                  <td className="s">{para.format(k.toplam.maliyetTutari)}</td><td className="s">{para.format(k.toplam.kar)}</td>
+                  <td className="s">{yzd(k.toplam.marj)}</td><td className="s">{yzd(k.toplam.karOrani)}</td><td /><td />
+                </tr></tfoot>
+              </table></div>
+              <p className="ipucu">Stok günü: mevcut stoğun bu dönemdeki satış hızıyla kaç gün yeteceği. Satıra tıklayınca ürünün ekstresi açılır.</p>
+            </>
+          )}
+        </>
       )}
     </section>
   );

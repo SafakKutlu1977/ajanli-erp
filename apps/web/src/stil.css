@@ -731,3 +731,42 @@ button.is-kutu:hover:not(:disabled){border-color:var(--vurgu)}
 }
 .detay-grup .bos{padding:10px 14px;font-size:13px;text-align:left}
 @media(max-width:640px){.yonetim-kpi{grid-template-columns:1fr 1fr}.yonetim-kpi .kpi.vurgu{grid-column:1/-1}.kpi b{font-size:16px}.is-kutulari{grid-template-columns:1fr 1fr}.yonetim-tablo tfoot{display:none}}
+
+/* Yönetim: ürün kârlılığı */
+.karlilik{display:grid;gap:12px}
+.karlilik-ust{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.karlilik-ust h2{margin:0}
+.karlilik-secim{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.karlilik-secim select{width:auto;min-width:170px;min-height:40px}
+.karlilik .ipucu{margin:0}
+.karlilik-ozet{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+.karlilik-ozet div{display:grid;gap:2px;padding:10px 14px;border-radius:12px;background:var(--bg)}
+.karlilik-ozet span{font-size:12.5px;color:var(--soluk);font-weight:600}
+.karlilik-ozet b{font-size:18px;font-variant-numeric:tabular-nums}
+.karlilik-ozet .iyi b{color:var(--iyi)}.karlilik-ozet .kotu b{color:var(--vurgu)}
+.karlilik-iki{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:20px}
+.karlilik-iki h3{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--soluk);margin:0 0 8px}
+.kar-cubuk{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(60px,1fr) auto auto;gap:10px;align-items:center;padding:5px 0;font-size:14px}
+.kar-cubuk.zarar{grid-template-columns:minmax(0,1fr) auto auto}
+.kar-cubuk .ad{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kar-cubuk .cubuk{height:10px;border-radius:5px;background:var(--bg);overflow:hidden}
+.kar-cubuk .cubuk i{display:block;height:100%;background:linear-gradient(90deg,#3f9a6e,#6cc394);border-radius:5px}
+.kar-cubuk b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.kar-cubuk.zarar b{color:var(--vurgu)}
+.kar-cubuk small{color:var(--soluk);min-width:58px;text-align:right;font-variant-numeric:tabular-nums}
+.iyi-not{display:flex;gap:8px;align-items:center;color:var(--iyi);font-size:14px;margin:0}
+.karlilik-tablo{font-size:13.5px}
+.karlilik-tablo td{white-space:nowrap}
+.karlilik-tablo td:first-child{white-space:normal;min-width:180px}
+.karlilik-tablo th.siralanir button{border:0;background:none;padding:0;min-height:0;font:inherit;color:inherit;cursor:pointer}
+.karlilik-tablo th.siralanir.aktif{color:var(--vurgu)}
+.marj{display:inline-block;min-width:64px;padding:2px 8px;border-radius:99px;font-weight:700;font-size:12.5px;text-align:right}
+.marj.arti{background:color-mix(in srgb,#3f9a6e 16%,transparent);color:var(--iyi)}
+.marj.dusuk{background:color-mix(in srgb,#e0b341 22%,transparent);color:#9a6a00}
+.marj.eksi{background:var(--vurgu-acik);color:var(--vurgu)}
+@media(max-width:640px){
+  .karlilik-secim,.karlilik-secim .secmeli{width:100%}
+  .karlilik-secim .secmeli{display:flex;overflow-x:auto}.karlilik-secim .secmeli button{flex:1 0 auto}
+  .karlilik-secim select{width:100%}
+  .kar-cubuk{grid-template-columns:minmax(0,1fr) auto auto}.kar-cubuk .cubuk{display:none}
+}

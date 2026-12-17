@@ -3,7 +3,7 @@
  * (firma görünürlüğü, ortak ürünler, eksi stok engeli) uygular. Veriler bu
  * tarayıcıda saklanır; başka kimse görmez.
  */
-import { yonetimOzeti as ozetHesapla, type YonetimOzeti } from '@erp/ortak';
+import { karlilikAraligi, urunKarliligi as karlilikHesapla, yonetimOzeti as ozetHesapla, type YonetimOzeti } from '@erp/ortak';
 import { ALIS_HAREKETLERI, envanterHesapla, fiyatCoz, ortalamaBaslangici, type EnvanterUrunu } from '@erp/ortak';
 import { irsaliyeNo, plakaDuzenle, sevkiyatNo, tcknGecerli, toplamaListesi, ublIrsaliyeXml, SEVKIYAT_DURUMLARI } from '@erp/ortak';
 import { ETIKETLER, HAZIR_RAPORLAR, faturaNo, ublFaturaXml, satirTutari, siparisNo, siparisToplamlari, teslimSonrasiDurum, SIPARIS_DURUMLARI, SIPARIS_TURLERI, type SiparisTuru, aktarimPlanla, cariSatiriDogrula, raporTanimiDenetle, raporuBellekteCalistir, urunSatiriDogrula, veriSeti, type RaporTanimi } from '@erp/ortak';
@@ -1332,6 +1332,22 @@ export function demoApi(): Api & { sifirla(): void } {
       });
       kaydet();
       await bekle(null);
+    },
+    async urunKarliligi(firmaId, q) {
+      izin(firmaId, 'stok.oku');
+      const bugun = gunOnce(0);
+      const { baslangic, bitis } = karlilikAraligi(bugun, q.donem);
+      const satislar = d.faturalar.filter((f) => f.firmaId === firmaId && f.yon === 'satis' && f.durum !== 'iptal' && f.tarih >= baslangic && f.tarih <= bitis
+        && (!q.depoId || d.siparisler.find((x) => x.id === f.siparisId)?.depoId === q.depoId))
+        .flatMap((f) => f.satirlar.map((x) => {
+          const u = d.urunler.find((y) => y.id === x.urunId);
+          const carpan = u && x.birim !== u.birim ? u.birimler?.find((b) => b.birim === x.birim)?.carpan ?? 1 : 1;
+          const isaret = f.tip === 'IADE' ? -1 : 1;
+          return { urunId: x.urunId, miktar: isaret * x.miktar * carpan, tutar: isaret * x.tutar };
+        }));
+      const env = await this.stokEnvanteri(firmaId, { tarih: bitis, maliyet: 'ortalama', aktiflik: 'tumu', depoId: q.depoId });
+      const urunler = env.satirlar.map((x) => ({ id: x.urunId, kod: x.kod, ad: x.ad, birim: x.birim, kategori: x.kategori, birimMaliyet: x.ortalama, stok: x.miktar }));
+      return bekle(karlilikHesapla({ bugun, donem: q.donem, satislar, urunler }));
     },
     async yonetimOzeti(firmaId) {
       izin(firmaId, 'cari.oku');

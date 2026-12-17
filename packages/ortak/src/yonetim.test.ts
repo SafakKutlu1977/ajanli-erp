@@ -55,3 +55,29 @@ describe('yönetim özeti', () => {
     expect(o.yaslandirma.alacak).toEqual([800, 0, 0, 30]);
   });
 });
+
+import { karlilikAraligi, urunKarliligi } from './yonetim.js';
+describe('ürün kârlılığı', () => {
+  it('dönem aralıkları', () => {
+    expect(karlilikAraligi('2026-01-15', 'gecenAy')).toEqual({ baslangic: '2025-12-01', bitis: '2025-12-31' });
+    expect(karlilikAraligi('2026-03-10', 'son3Ay')).toEqual({ baslangic: '2026-01-01', bitis: '2026-03-10' });
+    expect(karlilikAraligi('2026-12-17', 'buAy').baslangic).toBe('2026-12-01');
+  });
+  it('satış, maliyet, kâr, marj ve stok günü', () => {
+    const r = urunKarliligi({
+      bugun: '2026-12-10', donem: 'buAy',
+      satislar: [{ urunId: 'a', miktar: 10, tutar: 200 }, { urunId: 'a', miktar: -2, tutar: -40 }, { urunId: 'b', miktar: 5, tutar: 40 }, { urunId: 'c', miktar: 1, tutar: 9 }],
+      urunler: [
+        { id: 'a', kod: 'A', ad: 'A', birim: 'AD', birimMaliyet: 12, stok: 16 },
+        { id: 'b', kod: 'B', ad: 'B', birim: 'AD', birimMaliyet: 10, stok: 0 },
+        { id: 'c', kod: 'C', ad: 'C', birim: 'AD', birimMaliyet: null, stok: 3 },
+        { id: 'd', kod: 'D', ad: 'D', birim: 'AD', birimMaliyet: 1, stok: 5 },
+      ],
+    });
+    expect(r.satirlar.map((x) => x.kod)).toEqual(['A', 'B', 'C']);
+    expect(r.satirlar[0]).toMatchObject({ satisMiktari: 8, satisTutari: 160, maliyetTutari: 96, kar: 64, marj: 40, karOrani: 66.67, stokGunu: 20 });
+    expect(r.satirlar[1]).toMatchObject({ kar: -10, marj: -25 });
+    expect(r.toplam).toMatchObject({ satisTutari: 209, maliyetTutari: 146, kar: 54, maliyetsizKalem: 1, zararKalem: 1 });
+    expect(r.toplam.marj).toBe(27);
+  });
+});

@@ -175,7 +175,7 @@ export interface CariEkstresi {
 export type CariHareketSatiri = CariHareket & { faturaId: string | null; cariId: string; cariKod: string; cariUnvan: string };
 export interface TransferGirdisi { kaynakDepoId: string; hedefDepoId: string; urunId: string; miktar: number; aciklama?: string }
 
-import type { YonetimOzeti } from '@erp/ortak';
+import type { KarlilikDonemi, UrunKarliligi, YonetimOzeti } from '@erp/ortak';
 import type { Aktiflik, BakiyeDurumu, EnvanterSatiri, EnvanterSiralamasi, EnvanterToplami, MaliyetYontemi, OrtalamaDonemi } from '@erp/ortak';
 import type { AktarimSonucu, AktarimTuru, HamSatir, RaporSonucu, RaporTanimi } from '@erp/ortak';
 export type { AktarimSonucu, AktarimTuru, HamSatir, RaporSonucu, RaporTanimi };
@@ -326,6 +326,7 @@ export interface Api {
   stokEkstresi(firmaId: string, urunId: string, q?: EkstreSorgusu): Promise<StokEkstresi>;
   stokEnvanteri(firmaId: string, q: EnvanterSorgusu): Promise<StokEnvanteri>;
   yonetimOzeti(firmaId: string): Promise<YonetimRaporu>;
+  urunKarliligi(firmaId: string, q: { donem: KarlilikDonemi; depoId?: string }): Promise<UrunKarliligi>;
   cariEkstresi(firmaId: string, cariId: string, q?: EkstreSorgusu): Promise<CariEkstresi>;
   cariHareketleri(firmaId: string, f?: { cariId?: string; belgeTuru?: string; baslangic?: string; bitis?: string; ara?: string }): Promise<CariHareketSatiri[]>;
   fiyatGruplari(firmaId: string): Promise<FiyatGrubu[]>;

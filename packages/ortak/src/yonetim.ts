@@ -154,3 +154,69 @@ export function yonetimOzeti(g: YonetimGirdisi): YonetimOzeti {
     riskAsanlar: riskAsanlar.sort((a, b) => (b.riskAsimi ?? 0) - (a.riskAsimi ?? 0)),
   };
 }
+
+/* ------------------------------------------------------------------ Ürün kârlılığı */
+
+export type KarlilikDonemi = 'buAy' | 'gecenAy' | 'son3Ay' | 'buYil';
+export interface KarlilikSatisi { urunId: string; /** Ana birime çevrilmiş miktar; iadede eksi. */ miktar: number; /** KDV hariç tutar; iadede eksi. */ tutar: number }
+export interface KarlilikUrunu { id: string; kod: string; ad: string; birim: string; kategori?: string | null; birimMaliyet: number | null; stok: number }
+export interface KarlilikSatiri {
+  urunId: string; kod: string; ad: string; birim: string; kategori: string | null;
+  satisMiktari: number; satisTutari: number; ortalamaSatisFiyati: number | null;
+  birimMaliyet: number | null; maliyetTutari: number | null;
+  kar: number | null; /** Kâr / satış, yüzde. */ marj: number | null; /** Kâr / maliyet, yüzde. */ karOrani: number | null;
+  stok: number; /** Satış hızına göre stoğun kaç gün yeteceği. */ stokGunu: number | null;
+}
+export interface UrunKarliligi {
+  donem: KarlilikDonemi; baslangic: string; bitis: string;
+  satirlar: KarlilikSatiri[];
+  toplam: { satisTutari: number; maliyetTutari: number; kar: number; marj: number | null; karOrani: number | null; maliyetsizKalem: number; zararKalem: number };
+}
+
+/** Dönemin ilk ve son günü (son gün bugünü geçmez). */
+export function karlilikAraligi(bugun: string, donem: KarlilikDonemi): { baslangic: string; bitis: string } {
+  const [y, a] = bugun.split('-').map(Number);
+  const iso = (yil: number, ay: number, gun: number) => new Date(Date.UTC(yil, ay - 1, gun)).toISOString().slice(0, 10);
+  if (donem === 'gecenAy') return { baslangic: iso(y, a - 1, 1), bitis: iso(y, a, 0) };
+  if (donem === 'son3Ay') return { baslangic: iso(y, a - 2, 1), bitis: bugun };
+  if (donem === 'buYil') return { baslangic: `${y}-01-01`, bitis: bugun };
+  return { baslangic: iso(y, a, 1), bitis: bugun };
+}
+
+export function urunKarliligi(g: { bugun: string; donem: KarlilikDonemi; satislar: KarlilikSatisi[]; urunler: KarlilikUrunu[] }): UrunKarliligi {
+  const { baslangic, bitis } = karlilikAraligi(g.bugun, g.donem);
+  const gunSayisi = Math.max(1, gunFarki(baslangic, bitis) + 1);
+  const top = new Map<string, { miktar: number; tutar: number }>();
+  for (const s of g.satislar) {
+    const t = top.get(s.urunId) ?? { miktar: 0, tutar: 0 };
+    t.miktar += s.miktar; t.tutar += s.tutar; top.set(s.urunId, t);
+  }
+  const yuzde = (pay: number, payda: number) => (payda > 0 ? r2((pay / payda) * 100) : null);
+  const satirlar: KarlilikSatiri[] = [];
+  for (const u of g.urunler) {
+    const t = top.get(u.id);
+    if (!t || (Math.abs(t.miktar) < 1e-9 && Math.abs(t.tutar) < 0.005)) continue;
+    const miktar = Math.round(t.miktar * 1000) / 1000; const tutar = r2(t.tutar);
+    const maliyetTutari = u.birimMaliyet === null ? null : r2(miktar * u.birimMaliyet);
+    const kar = maliyetTutari === null ? null : r2(tutar - maliyetTutari);
+    const gunluk = miktar / gunSayisi;
+    satirlar.push({
+      urunId: u.id, kod: u.kod, ad: u.ad, birim: u.birim, kategori: u.kategori ?? null,
+      satisMiktari: miktar, satisTutari: tutar, ortalamaSatisFiyati: miktar > 0 ? Math.round((tutar / miktar) * 10000) / 10000 : null,
+      birimMaliyet: u.birimMaliyet, maliyetTutari, kar,
+      marj: kar === null ? null : yuzde(kar, tutar), karOrani: kar === null || maliyetTutari === null ? null : yuzde(kar, maliyetTutari),
+      stok: u.stok, stokGunu: gunluk > 0 ? Math.floor(Math.max(0, u.stok) / gunluk) : null,
+    });
+  }
+  satirlar.sort((a, b) => (b.kar ?? -Infinity) - (a.kar ?? -Infinity) || b.satisTutari - a.satisTutari);
+  const satisTutari = r2(satirlar.reduce((s, x) => s + x.satisTutari, 0));
+  const maliyetli = satirlar.filter((x) => x.kar !== null);
+  const maliyetTutari = r2(maliyetli.reduce((s, x) => s + (x.maliyetTutari ?? 0), 0));
+  const kar = r2(maliyetli.reduce((s, x) => s + (x.kar ?? 0), 0));
+  const maliyetliSatis = maliyetli.reduce((s, x) => s + x.satisTutari, 0);
+  return {
+    donem: g.donem, baslangic, bitis, satirlar,
+    toplam: { satisTutari, maliyetTutari, kar, marj: yuzde(kar, maliyetliSatis), karOrani: yuzde(kar, maliyetTutari),
+      maliyetsizKalem: satirlar.length - maliyetli.length, zararKalem: satirlar.filter((x) => (x.kar ?? 0) < 0).length },
+  };
+}

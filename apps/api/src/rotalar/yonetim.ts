@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { TxSql } from '@erp/db';
 import { z } from 'zod';
-import { yonetimOzeti, type YonetimOzeti } from '@erp/ortak';
+import { karlilikAraligi, urunKarliligi, yonetimOzeti, type YonetimOzeti } from '@erp/ortak';
 import { firmaIzniGerekli, izinVarMi } from '../yetki.js';
 import { envanterGetir, envanterSorgusu } from './envanter.js';
 
@@ -43,7 +43,39 @@ export async function ozetHesapla(tx: TxSql, firmaId: string, bugun: string, sto
   });
 }
 
+const karlilikSorgusu = z.object({
+  donem: z.enum(['buAy', 'gecenAy', 'son3Ay', 'buYil']).default('buAy'),
+  depoId: z.preprocess((v) => (v === '' ? undefined : v), z.string().uuid().optional()),
+});
+
 export async function yonetimRotalari(app: FastifyInstance): Promise<void> {
+  /**
+   * Ürün kârlılığı: dönemdeki satış faturası satırları (iade düşülür, alt birim ana birime çevrilir)
+   * ve ortalama alış maliyetiyle kâr. Depo seçilirse yalnızca o deponun siparişlerinden kesilen faturalar sayılır.
+   */
+  app.get('/firmalar/:firmaId/yonetim/karlilik', async (istek) => {
+    const { firmaId } = firmaParam.parse(istek.params);
+    firmaIzniGerekli(istek.yetki, firmaId, 'stok.oku');
+    const q = karlilikSorgusu.parse(istek.query);
+    const bugun = bugunIst();
+    const { baslangic, bitis } = karlilikAraligi(bugun, q.donem);
+    return app.baglamla(istek, async (tx) => {
+      const satislar = await tx`
+        SELECT fs.urun_id AS "urunId",
+               (CASE WHEN f.tip = 'IADE' THEN -1 ELSE 1 END * fs.miktar * coalesce(ub.carpan, 1))::float8 AS miktar,
+               (CASE WHEN f.tip = 'IADE' THEN -1 ELSE 1 END * fs.tutar)::float8 AS tutar
+        FROM erp.fatura f
+        JOIN erp.fatura_satir fs ON fs.fatura_id = f.id
+        JOIN erp.urun u ON u.id = fs.urun_id
+        LEFT JOIN erp.urun_birim ub ON ub.urun_id = fs.urun_id AND ub.birim = fs.birim AND fs.birim <> u.birim
+        ${q.depoId ? tx`JOIN erp.siparis s ON s.id = f.siparis_id AND s.depo_id = ${q.depoId}` : tx``}
+        WHERE f.firma_id = ${firmaId} AND f.yon = 'satis' AND f.durum <> 'iptal' AND f.tarih BETWEEN ${baslangic} AND ${bitis}`;
+      const env = await envanterGetir(tx, firmaId, envanterSorgusu.parse({ tarih: bitis, maliyet: 'ortalama', aktiflik: 'tumu', depoId: q.depoId }));
+      const urunler = env.satirlar.map((x) => ({ id: x.urunId, kod: x.kod, ad: x.ad, birim: x.birim, kategori: x.kategori, birimMaliyet: x.ortalama, stok: x.miktar }));
+      return urunKarliligi({ bugun, donem: q.donem, satislar: satislar as never, urunler });
+    });
+  });
+
   /**
    * Yönetim özeti: alacak/borç toplu listesi, yaşlandırma, dönem karşılaştırması, açık siparişler, stok değeri.
    * Kullanıcı birden çok firmayı görüyorsa her firmanın kısa özeti de döner (franchise ağı karşılaştırması).
