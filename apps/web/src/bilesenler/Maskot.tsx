@@ -170,8 +170,13 @@ export function TanHoca({ ifade, kirp, bak, isaret = false, sahne = false }: {
       <g className="tan-ekran">
         <rect x="3" y="70" width="58" height="42" rx="4" fill="#25222e" />
         <rect x="6" y="73" width="52" height="34" rx="2" fill="#f7f3ea" />
-        <rect x="6" y="73" width="52" height="6" rx="2" fill="#e8552a" />
-        <circle cx="10" cy="76" r="1.2" fill="#fff" /><rect x="14" y="75.2" width="14" height="1.6" rx=".8" fill="rgb(255 255 255 / .8)" />
+        <rect x="6" y="73" width="52" height="9" rx="2" fill="#1d1729" />
+        {/* Dawn ERP logosu: doğan güneş */}
+        <path d="M9 79.5a3 3 0 0 1 6 0z" fill="#ffb648" />
+        <path d="M12 74.6v1.2M8.7 76l.8.8M15.3 76l-.8.8" stroke="#ffb648" strokeWidth=".8" strokeLinecap="round" />
+        <path d="M8 79.8h8" stroke="#e8552a" strokeWidth=".9" strokeLinecap="round" />
+        <text x="17.5" y="79.6" fontSize="5.6" fontWeight="800" fontFamily="system-ui, sans-serif" fill="#fff" letterSpacing="-.1">Dawn<tspan fill="#ffb648"> ERP</tspan></text>
+        <rect x="48" y="76" width="7" height="2.2" rx="1.1" fill="#e8552a" />
         <rect x="10" y="94" width="5" height="10" rx="1" fill="#f0a35c" />
         <rect x="18" y="89" width="5" height="15" rx="1" fill="#e8552a" />
         <rect x="26" y="92" width="5" height="12" rx="1" fill="#f0a35c" />
@@ -188,7 +193,12 @@ export function TanHoca({ ifade, kirp, bak, isaret = false, sahne = false }: {
         <path d="M134 118c6 4 8 10 6 17l-14 1c0-6-2-10-4-12z" fill={ekose} stroke="#264d80" strokeWidth="1.2" strokeLinejoin="round" />
         <ellipse cx="119" cy="134.5" rx="6" ry="3.6" fill="#f6cfae" stroke="#e0ab88" strokeWidth=".8" />
       </g>
-      {/* sol kol: dinlenirken klavyede, işaret ederken ekrana uzanır */}
+      {/* sol kol dinlenirken: eli masada, klavyenin yanında */}
+      <g className="tan-kol-dinlen">
+        <path d="M66 118c-6 4-8 10-6 17l14 1c0-6 2-10 4-12z" fill={ekose} stroke="#264d80" strokeWidth="1.2" strokeLinejoin="round" />
+        <ellipse cx="80" cy="134.5" rx="6" ry="3.6" fill="#f6cfae" stroke="#e0ab88" strokeWidth=".8" />
+      </g>
+      {/* sol kol işaret ederken: ekrana uzanır */}
       <g className="tan-kol">
         <path d="M70 120c-8 2-22 4-34 5l1 9c12 0 26-2 35-5z" fill={ekose} stroke="#264d80" strokeWidth="1.2" strokeLinejoin="round" />
         <circle cx="34" cy="129.5" r="5.2" fill="#f6cfae" stroke="#e0ab88" strokeWidth=".8" />
