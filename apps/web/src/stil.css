@@ -1194,3 +1194,6 @@ tr.gecikmis td:first-child{box-shadow:inset 3px 0 0 var(--vurgu)}
 table.stack tr.devir td{background:var(--bg);font-weight:600;color:var(--soluk)}
 @media print{.serit-menu{display:none}}
 .serit-sekmeler>*{flex-shrink:0}
+.ornek-dosyalar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;padding:10px 12px;border:1px dashed var(--cizgi,#cfd8e3);border-radius:8px;background:var(--bg)}
+.ornek-dosyalar .ipucu{color:var(--soluk,#5b6b7f);font-size:13px}
+.ornek-dosyalar small.ipucu{flex-basis:100%}

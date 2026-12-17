@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { HEDEF_ALANLAR, otomatikEsle, sadelestir, type AktarimSonucu, type AktarimTuru, type HamSatir } from '@erp/ortak';
 import { useBaglam } from '../baglam';
 import { Baslik, Durum, hataMesaji, useVeri } from '../bilesenler/ortak';
+import { dosyaIndir, XLSX_TURU } from '../bilesenler/xlsxYaz';
+import { ORNEK_ADI, SABLON_ADI, ornekXlsx, sablonXlsx } from './aktarimOrnekleri';
 
 interface Dosya { ad: string; sutunlar: string[]; satirlar: Record<string, unknown>[] }
 
@@ -81,6 +83,9 @@ export function Aktarim() {
     setEsleme(kayitli ?? otomatikEsle(t, d.sutunlar)); setSablondan(!!kayitli);
     if (!depoId && depolar.veri?.[0]) setDepoId(depolar.veri[0].id);
   }
+  async function indir(ad: string, veri: Uint8Array) {
+    try { await dosyaIndir(ad, veri, XLSX_TURU); } catch (x) { setHata(hataMesaji(x)); }
+  }
   const eslenmis = (): HamSatir[] => dosya!.satirlar.map((r) => Object.fromEntries(Object.entries(esleme).filter(([, s]) => s).map(([a, s]) => [a, r[s]])));
   const eksikZorunlu = alanlar.filter((a) => a.zorunlu && !esleme[a.ad]);
 
@@ -111,6 +116,16 @@ export function Aktarim() {
             }} />
           </label>
           <div><button type="button" onClick={() => yukle(ORNEK[tur])}>Örnek {tur === 'cari' ? 'Logo cari' : 'Mikro stok'} dosyasıyla dene</button></div>
+        </div>
+        <div className="ornek-dosyalar">
+          <span className="ipucu">Örnek Excel dosyaları:</span>
+          <button type="button" id="sablon-indir" onClick={() => indir(SABLON_ADI[tur], sablonXlsx(tur))}>
+            ⬇ Dawn {tur === 'cari' ? 'cari' : 'stok'} şablonu (.xlsx)
+          </button>
+          <button type="button" id="ornek-indir" onClick={() => indir(ORNEK_ADI[tur], ornekXlsx(tur, { sutunlar: ORNEK[tur].sutunlar, satirlar: ORNEK[tur].satirlar.map((r) => ORNEK[tur].sutunlar.map((s) => r[s] as string)) }))}>
+            ⬇ {tur === 'cari' ? 'Logo cari' : 'Mikro stok'} örneği (.xlsx)
+          </button>
+          <small className="ipucu">Şablonu indirip kendi kayıtlarınızla doldurun, sonra yukarıdan yükleyin. Sütunlar otomatik eşleşir; ikinci sayfada her sütunun açıklaması var.</small>
         </div>
         {hata && !dosya && <div className="hata" role="alert">{hata}</div>}
       </section>
