@@ -30,6 +30,7 @@ const YOLLAR: Record<string, string> = {
   uyari: 'M12 4l9 16H3zM12 10v4M12 17v.1',
   firma: 'M4 21V5l8-2v18M12 8h8v13M7 8h2M7 12h2M7 16h2M15 12h2M15 16h2M3 21h18',
   analiz: 'M11 4a8 8 0 1 0 8 8h-8zM14 3v7h7a7 7 0 0 0-7-7z',
+  muhasebe: 'M4 4h11a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3zM4 17a3 3 0 0 1 3-3h11M8 8h6M8 11h4',
   finans: 'M12 8c4.4 0 8-1.3 8-3s-3.6-3-8-3-8 1.3-8 3 3.6 3 8 3zM4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6',
   banka: 'M3 21h18M5 10h14M4 10l8-6 8 6M7 10v8M12 10v8M17 10v8',
   kasa: 'M4 7h16v13H4zM4 11h16M14.5 15.5h2.5M8 4h8v3',

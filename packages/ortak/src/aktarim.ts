@@ -3,7 +3,7 @@
  * kurallar. Hem API hem tarayıcıdaki önizleme aynı doğrulamayı kullanır.
  */
 
-export type AktarimTuru = 'cari' | 'urun';
+export type AktarimTuru = 'cari' | 'urun' | 'hesap';
 export type HamSatir = Record<string, unknown>;
 
 export interface HedefAlan {
@@ -36,6 +36,13 @@ export const HEDEF_ALANLAR: Record<AktarimTuru, HedefAlan[]> = {
     { ad: 'kritikStok', baslik: 'Kritik stok', esanlamlar: ['kritik stok', 'minimum stok', 'min stok', 'asgari stok', 'emniyet stogu'] },
     { ad: 'miktar', baslik: 'Açılış stoğu', esanlamlar: ['miktar', 'stok', 'stok miktari', 'mevcut', 'kalan', 'acilis stogu', 'bakiye'] },
     { ad: 'birimMaliyet', baslik: 'Birim maliyet', esanlamlar: ['maliyet', 'birim maliyet', 'alis fiyati', 'birim fiyat', 'fiyat'] },
+  ],
+  hesap: [
+    { ad: 'kod', baslik: 'Hesap kodu', zorunlu: true, esanlamlar: ['kod', 'kodu', 'hesap kodu', 'hesap kod', 'muhasebe kodu', 'account code', 'code'] },
+    { ad: 'ad', baslik: 'Hesap adı', zorunlu: true, esanlamlar: ['ad', 'adi', 'hesap adi', 'aciklama 1', 'account name', 'name', 'unvan'] },
+    { ad: 'bakiyeTuru', baslik: 'Bakiye türü (borçlu/alacaklı/serbest)', esanlamlar: ['bakiye turu', 'calisma sekli', 'hesap turu', 'tur', 'tip'] },
+    { ad: 'aktif', baslik: 'Aktif', esanlamlar: ['aktif', 'durum', 'kullanimda'] },
+    { ad: 'aciklama', baslik: 'Açıklama', esanlamlar: ['aciklama', 'not', 'notlar'] },
   ],
 };
 

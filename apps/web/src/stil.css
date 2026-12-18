@@ -1197,3 +1197,26 @@ table.stack tr.devir td{background:var(--bg);font-weight:600;color:var(--soluk)}
 .ornek-dosyalar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;padding:10px 12px;border:1px dashed var(--cizgi,#cfd8e3);border-radius:8px;background:var(--bg)}
 .ornek-dosyalar .ipucu{color:var(--soluk,#5b6b7f);font-size:13px}
 .ornek-dosyalar small.ipucu{flex-basis:100%}
+
+/* ---------------------------------------------------------------- Muhasebe */
+.hesap-secici { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.hesap-secici input { width: 100%; }
+.hesap-secici small { font-size: 11.5px; color: var(--soluk, #6b7280); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 1em; font-weight: 400; }
+.uyari-yazi, .hesap-secici small.uyari-yazi { color: #b45309; }
+p.uyari-yazi { font-weight: 600; margin: 8px 0 0; }
+tr.ana-hesap td { background: rgba(37, 99, 235, 0.04); }
+tr.devir td { color: var(--soluk, #6b7280); background: rgba(0, 0, 0, 0.025); }
+tr.uyari-satir td { background: rgba(245, 158, 11, 0.08); }
+.muh-fis-satir td { vertical-align: top; }
+.muh-fis-satir td input { width: 100%; }
+.muh-fis-satir td:nth-child(2) { min-width: 240px; }
+.muh-fis-satir td:nth-child(4), .muh-fis-satir td:nth-child(5) { width: 140px; }
+.muh-fis-satir input.s { text-align: right; }
+.muh-fis-form > .panel, .muh-ayar > .panel { margin-bottom: 12px; }
+.muh-fis-form > .dugmeler, .muh-ayar > .dugmeler { display: flex; gap: 8px; }
+.muh-ayar-izgara { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+#ma-kdv td { min-width: 150px; vertical-align: top; }
+.hata-listesi { margin: 0 0 8px; padding-left: 20px; color: #b91c1c; }
+@media print {
+  .yan, .serit-menu, .filtre, .islemler, .maskot { display: none !important; }
+}

@@ -13,6 +13,7 @@ import {
 import { IsHatasi, bulunamadi } from '../hata.js';
 import { firmaIzniGerekli, type Yetki } from '../yetki.js';
 import { degisiklikKaydet } from '../kayit.js';
+import { kartHesabiDenetle, otomatikMuhasebe } from './muhasebe.js';
 
 const firmaParam = z.object({ firmaId: z.string().uuid() });
 const idParam = firmaParam.extend({ id: z.string().uuid() });
@@ -34,6 +35,7 @@ const hesapGirdisi = z.object({
   komisyonOrani: z.preprocess(bos, z.coerce.number().min(0).max(100).optional()),
   aciklama: z.preprocess(bos, z.string().trim().max(500).optional()),
   aktif: z.boolean().default(true),
+  muhasebeKodu: z.preprocess(bos, z.string().trim().max(60).optional()),
 });
 
 const satirGirdisi = z.object({
@@ -61,7 +63,7 @@ type EvrakGirdisi = z.infer<typeof evrakGirdisi>;
 
 const HESAP_ALANLARI = `h.id, h.tur, h.kod, h.ad, h.para_birimi AS "paraBirimi", h.banka_adi AS "bankaAdi", h.sube, h.hesap_no AS "hesapNo", h.iban,
   h.banka_hesap_id AS "bankaHesapId", (SELECT ad FROM erp.finans_hesap WHERE id = h.banka_hesap_id) AS "bankaHesapAdi",
-  h.komisyon_orani::float8 AS "komisyonOrani", h.aciklama, h.aktif,
+  h.komisyon_orani::float8 AS "komisyonOrani", h.aciklama, h.aktif, h.muhasebe_kodu AS "muhasebeKodu",
   coalesce(b.giris, 0)::float8 AS giris, coalesce(b.cikis, 0)::float8 AS cikis, coalesce(b.bakiye, 0)::float8 AS bakiye,
   (SELECT max(e.tarih)::text FROM erp.finans_satir s JOIN erp.finans_evrak e ON e.id = s.evrak_id WHERE s.hesap_id = h.id) AS "sonHareket"`;
 
@@ -153,6 +155,7 @@ async function evrakIsle(tx: TxSql, yetki: Yetki, firmaId: string, g: EvrakGirdi
       WHERE b.hesap_id = ANY(${kasalar}::uuid[]) AND b.bakiye < 0 LIMIT 1`;
     if (eksi) throw new IsHatasi(409, 'kasa_eksi', `${eksi.ad} bakiyesi yetersiz; bu işlemle ${tutarYaz(Math.abs(eksi.bakiye))} eksiye düşer.`);
   }
+  await otomatikMuhasebe(tx, yetki, firmaId, 'finans', e.id);
   const detay = await evrakDetay(tx, firmaId, e.id);
   await degisiklikKaydet(tx, yetki, { firmaId, islem: 'ekle', tablo: 'finans_evrak', kayitId: e.id, sonraki: detay, olay: 'FinansEvrakiOlustu' });
   return detay;
@@ -187,7 +190,9 @@ export async function finansRotalari(app: FastifyInstance): Promise<void> {
       }
       const v = { kod: g.kod, ad: g.ad, para_birimi: g.paraBirimi, banka_adi: g.tur === 'kasa' ? null : g.bankaAdi ?? null, sube: g.sube ?? null,
         hesap_no: g.hesapNo ?? null, iban: g.tur === 'banka' ? g.iban ?? null : null, banka_hesap_id: g.tur === 'pos' ? g.bankaHesapId ?? null : null,
-        komisyon_orani: g.tur === 'pos' ? g.komisyonOrani ?? null : null, aciklama: g.aciklama ?? null, aktif: g.aktif };
+        komisyon_orani: g.tur === 'pos' ? g.komisyonOrani ?? null : null, aciklama: g.aciklama ?? null, aktif: g.aktif,
+        muhasebe_kodu: g.muhasebeKodu ?? null };
+      await kartHesabiDenetle(tx, firmaId, g.muhasebeKodu);
       const [{ id: kid }] = id
         ? await tx`UPDATE erp.finans_hesap SET ${tx(v)} WHERE id = ${id} RETURNING id`
         : await tx`INSERT INTO erp.finans_hesap ${tx({ ...v, firma_id: firmaId, tur: g.tur })} RETURNING id`;

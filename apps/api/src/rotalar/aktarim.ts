@@ -2,12 +2,13 @@ import { evrakAc } from './evrak.js';
 import type { FastifyInstance } from 'fastify';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { aktarimPlanla, cariSatiriDogrula, urunSatiriDogrula, type AktarimSonucu } from '@erp/ortak';
+import { aktarimPlanla, cariSatiriDogrula, eksikUstHesaplar, hesapSatiriDogrula, urunSatiriDogrula, type AktarimSonucu } from '@erp/ortak';
+import { otomatikMuhasebe } from './muhasebe.js';
 import { IsHatasi, bulunamadi } from '../hata.js';
 import { firmaIzniGerekli } from '../yetki.js';
 import { degisiklikKaydet } from '../kayit.js';
 
-const parametre = z.object({ firmaId: z.string().uuid(), tur: z.enum(['cari', 'urun']) });
+const parametre = z.object({ firmaId: z.string().uuid(), tur: z.enum(['cari', 'urun', 'hesap']) });
 const govde = z.object({
   satirlar: z.array(z.record(z.unknown())).max(5000, 'Tek seferde en fazla 5000 satır aktarılabilir'),
   kaydet: z.boolean().default(false),
@@ -23,7 +24,7 @@ const govde = z.object({
 export async function aktarimRotalari(app: FastifyInstance): Promise<void> {
   app.post('/firmalar/:firmaId/aktarim/:tur', async (istek) => {
     const { firmaId, tur } = parametre.parse(istek.params);
-    const yetki = firmaIzniGerekli(istek.yetki, firmaId, tur === 'cari' ? 'cari.yaz' : 'stok.yaz');
+    const yetki = firmaIzniGerekli(istek.yetki, firmaId, tur === 'cari' ? 'cari.yaz' : tur === 'hesap' ? 'muhasebe.yaz' : 'stok.yaz');
     const g = govde.parse(istek.body);
 
     return app.baglamla(istek, async (tx): Promise<AktarimSonucu> => {
@@ -41,8 +42,33 @@ export async function aktarimRotalari(app: FastifyInstance): Promise<void> {
           firma_id: firmaId, cari_id: idler.get(v.kod)!, belge_turu: 'acilis', aciklama: 'Aktarım açılış bakiyesi',
           borc: v.bakiye! > 0 ? v.bakiye! : 0, alacak: v.bakiye! < 0 ? -v.bakiye! : 0, olusturan: yetki.kullaniciId,
         }));
-        if (acilis.length) await tx`INSERT INTO erp.cari_hareket ${tx(acilis)}`;
+        if (acilis.length) {
+          const h = await tx`INSERT INTO erp.cari_hareket ${tx(acilis)} RETURNING id`;
+          for (const r of h) await otomatikMuhasebe(tx, yetki, firmaId, 'cari', r.id);
+        }
         await ozetKaydet(tx, yetki, firmaId, 'cari', g.kaynak, sonuc);
+        return { ...sonuc, kaydedildi: true };
+      }
+
+      if (tur === 'hesap') {
+        const mevcutKodlar = (await tx`SELECT kod FROM erp.muhasebe_hesap WHERE firma_id = ${firmaId}`).map((r) => r.kod as string);
+        const mevcut = new Set(mevcutKodlar.map((k) => k.toLocaleUpperCase('tr')));
+        const { gecerli, sonuc } = aktarimPlanla(g.satirlar, hesapSatiriDogrula, mevcut);
+        // Üst hesabı ne dosyada ne planda olan satırlar hatalı sayılır.
+        const tumu = new Set([...mevcutKodlar, ...gecerli.map((x) => x.veri.kod)]);
+        const eksik = new Set(eksikUstHesaplar(tumu));
+        const uygun = gecerli.filter((x) => {
+          const yok = eksik.size ? [...eksik].find((u) => x.veri.kod.startsWith(u + '.')) : undefined;
+          if (yok) sonuc.hatalar.push({ satir: x.satir, mesajlar: [`Üst hesap ${yok} dosyada ve planda yok`] });
+          return !yok;
+        });
+        sonuc.hatali = sonuc.hatalar.length; sonuc.eklenecek = uygun.length;
+        sonuc.hatalar.sort((a, b) => a.satir - b.satir);
+        if (!g.kaydet || uygun.length === 0) return { ...sonuc, kaydedildi: false };
+        await tx`INSERT INTO erp.muhasebe_hesap ${tx(uygun.map(({ veri: v }) => ({
+          firma_id: firmaId, kod: v.kod, ad: v.ad, bakiye_turu: v.bakiyeTuru, aktif: v.aktif, aciklama: v.aciklama ?? null,
+        })))}`;
+        await ozetKaydet(tx, yetki, firmaId, 'hesap', g.kaynak, sonuc);
         return { ...sonuc, kaydedildi: true };
       }
 
@@ -68,6 +94,7 @@ export async function aktarimRotalari(app: FastifyInstance): Promise<void> {
         birim_maliyet: v.birimMaliyet ?? null, aciklama: 'Aktarım açılış stoğu', olusturan: yetki.kullaniciId,
       }));
       if (acilis.length) await tx`INSERT INTO erp.stok_hareket ${tx(acilis)}`;
+      if (ev) await otomatikMuhasebe(tx, yetki, firmaId, 'stok', ev.id);
       await ozetKaydet(tx, yetki, firmaId, 'urun', g.kaynak, sonuc);
       return { ...sonuc, kaydedildi: true };
     });

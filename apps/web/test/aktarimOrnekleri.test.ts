@@ -4,7 +4,7 @@ import { otomatikEsle } from '@erp/ortak';
 import { sablonXlsx, ornekXlsx, STANDART } from '../src/sayfalar/aktarimOrnekleri';
 
 test('örnek şablonlar okunur ve tüm sütunlar otomatik eşleşir', async () => {
-  for (const tur of ['cari', 'urun'] as const) {
+  for (const tur of ['cari', 'urun', 'hesap'] as const) {
     const satirlar = await readXlsxFile(Buffer.from(sablonXlsx(tur)));
     expect(satirlar.length).toBe(STANDART[tur].satirlar.length + 1);
     const esleme = otomatikEsle(tur, satirlar[0].map(String));

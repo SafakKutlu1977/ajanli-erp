@@ -5,6 +5,7 @@ import { satirTutari, siparisToplamlari } from '@erp/ortak';
 import { IsHatasi, bulunamadi } from '../hata.js';
 import { firmaIzniGerekli, type Yetki } from '../yetki.js';
 import { degisiklikKaydet } from '../kayit.js';
+import { otomatikMuhasebe } from './muhasebe.js';
 import { faturaNo, ublFaturaXml } from '@erp/ortak';
 import {
   coz, entegratorOlustur, sifrele, sifrelemeHazir, type Entegrator, type EntegratorAyari, type GonderimSonucu,
@@ -358,6 +359,7 @@ async function faturaKes(tx: TxSql, yetki: Yetki, firmaId: string, k: {
   await tx`INSERT INTO erp.cari_hareket (firma_id, cari_id, tarih, belge_turu, belge_no, aciklama, borc, alacak, olusturan, fatura_id)
     VALUES (${firmaId}, ${k.cariId}, ${tarih}, 'fatura', ${no}, ${aciklama},
             ${satis ? t.genelToplam : 0}, ${satis ? 0 : t.genelToplam}, ${yetki.kullaniciId}, ${fa.id})`;
+  await otomatikMuhasebe(tx, yetki, firmaId, 'fatura', fa.id);
   const d = await faturaDetay(tx, firmaId, fa.id);
   await degisiklikKaydet(tx, yetki, { firmaId, islem: 'ekle', tablo: 'fatura', kayitId: fa.id, sonraki: { ...d, satirlar: undefined }, olay: 'FaturaKesildi' });
   return d;

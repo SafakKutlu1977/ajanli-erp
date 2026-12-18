@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { KartMuhasebeAlanlari } from '../bilesenler/HesapSecici';
 import { magazaIciBarkod } from '@erp/ortak';
 import { useBaglam } from '../baglam';
 import { Ikon, type IkonAdi } from '../bilesenler/Ikon';
@@ -279,6 +280,12 @@ export function UrunKartiSayfasi({ id }: { id: string }) {
                     <label>ÖTV oranı (%)<SayiKutusu {...sayi('otvOrani')} /></label>
                     <label>GTİP no<input maxLength={20} placeholder="ör. 1602.50.95" {...metin('gtipNo')} /></label>
                     <label>Menşei<input maxLength={60} {...metin('mensei')} /></label>
+                  </div>
+                </Grup>
+                <Grup baslik="Muhasebe" ikon="muhasebe" aciklama="Alış, satış, iade ve fire fişlerinde bu kartın hesapları kullanılır. Hesap boşsa bağlantı kodunun, o da yoksa genel bağlantının hesabı geçerlidir.">
+                  <div className="izgara">
+                    <KartMuhasebeAlanlari tur="stok" kod={g.muhasebeKodu ?? ''} baglantiId={g.muhBaglantiId ?? ''} disabled={kilitli}
+                      degistir={(x) => { if (x.kod !== undefined) set('muhasebeKodu', x.kod || null); if (x.baglantiId !== undefined) set('muhBaglantiId', x.baglantiId || null); }} />
                   </div>
                 </Grup>
                 <Grup baslik="Takip ve iade" ikon="onay">

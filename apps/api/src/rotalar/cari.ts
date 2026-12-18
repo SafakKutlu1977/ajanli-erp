@@ -4,6 +4,7 @@ import { IsHatasi, bulunamadi } from '../hata.js';
 import { firmaIzniGerekli } from '../yetki.js';
 import { degisiklikKaydet } from '../kayit.js';
 import { grupDenetle } from './fiyat.js';
+import { kartHesabiDenetle, otomatikMuhasebe } from './muhasebe.js';
 
 const firmaParam = z.object({ firmaId: z.string().uuid() });
 const cariParam = firmaParam.extend({ cariId: z.string().uuid() });
@@ -27,6 +28,12 @@ const cariGirdisi = z.object({
   satisFiyatGrubuId: z.preprocess(bosuNullYap, z.string().uuid().optional()),
   alisFiyatGrubuId: z.preprocess(bosuNullYap, z.string().uuid().optional()),
   sinif: z.enum(['normal', 'perakende', 'aday']).default('normal'),
+  muhasebeKodu: z.preprocess(bosuNullYap, z.string().trim().max(60).optional()),
+  muhBaglantiId: z.preprocess(bosuNullYap, z.string().uuid().optional()),
+});
+const muhasebeGirdisi = z.object({
+  muhasebeKodu: z.preprocess(bosuNullYap, z.string().trim().max(60).nullable().default(null)),
+  muhBaglantiId: z.preprocess(bosuNullYap, z.string().uuid().nullable().default(null)),
 });
 
 const hareketGirdisi = z.object({
@@ -45,7 +52,20 @@ const CARI_ALANLARI = `c.id, c.kod, c.tur, c.unvan, c.vergi_no AS "vergiNo", c.v
   c.satis_fiyat_grubu_id AS "satisFiyatGrubuId", c.alis_fiyat_grubu_id AS "alisFiyatGrubuId",
   (SELECT ad FROM erp.fiyat_grubu WHERE id = c.satis_fiyat_grubu_id) AS "satisFiyatGrubu",
   (SELECT ad FROM erp.fiyat_grubu WHERE id = c.alis_fiyat_grubu_id) AS "alisFiyatGrubu",
-  c.sinif, coalesce(b.bakiye, 0)::float8 AS bakiye`;
+  c.sinif, c.muhasebe_kodu AS "muhasebeKodu", c.muh_baglanti_id AS "muhBaglantiId",
+  (SELECT ad FROM erp.muhasebe_hesap WHERE firma_id = c.firma_id AND kod = c.muhasebe_kodu) AS "muhasebeHesapAdi",
+  (SELECT kod || ' ' || ad FROM erp.muhasebe_baglanti WHERE id = c.muh_baglanti_id) AS "muhBaglanti",
+  coalesce(b.bakiye, 0)::float8 AS bakiye`;
+
+/** Muhasebe hesabı planda ve muavin olmalı; bağlantı kodu firmaya ve türe ait olmalı. */
+export async function muhasebeDenetle(tx: Parameters<typeof kartHesabiDenetle>[0], firmaId: string, kod: string | null | undefined,
+  baglantiId: string | null | undefined, tur: 'cari' | 'stok') {
+  await kartHesabiDenetle(tx, firmaId, kod);
+  if (baglantiId) {
+    const [b] = await tx`SELECT tur FROM erp.muhasebe_baglanti WHERE id = ${baglantiId} AND firma_id = ${firmaId}`;
+    if (!b || b.tur !== tur) throw new IsHatasi(400, 'gecersiz_girdi', 'Muhasebe bağlantı kodu bulunamadı.');
+  }
+}
 
 export async function cariRotalari(app: FastifyInstance): Promise<void> {
   app.get('/firmalar/:firmaId/cariler', async (istek) => {
@@ -66,13 +86,14 @@ export async function cariRotalari(app: FastifyInstance): Promise<void> {
     const g = cariGirdisi.parse(istek.body);
     const cari = await app.baglamla(istek, async (tx) => {
       await grupDenetle(tx, firmaId, g.tur, g.satisFiyatGrubuId, g.alisFiyatGrubuId);
+      await muhasebeDenetle(tx, firmaId, g.muhasebeKodu, g.muhBaglantiId, 'cari');
       const [c] = await tx`
         INSERT INTO erp.cari (firma_id, kod, tur, unvan, vergi_no, vergi_dairesi, telefon, eposta, adres, risk_limiti,
-                              il, ilce, efatura_mukellefi, efatura_etiket, eirsaliye_etiket, satis_fiyat_grubu_id, alis_fiyat_grubu_id, sinif)
+                              il, ilce, efatura_mukellefi, efatura_etiket, eirsaliye_etiket, satis_fiyat_grubu_id, alis_fiyat_grubu_id, sinif, muhasebe_kodu, muh_baglanti_id)
         VALUES (${firmaId}, ${g.kod}, ${g.tur}, ${g.unvan}, ${g.vergiNo ?? null}, ${g.vergiDairesi ?? null},
                 ${g.telefon ?? null}, ${g.eposta ?? null}, ${g.adres ?? null}, ${g.riskLimiti ?? null},
                 ${g.il ?? null}, ${g.ilce ?? null}, ${g.efaturaMukellefi}, ${g.efaturaEtiket ?? null}, ${g.eirsaliyeEtiket ?? null},
-                ${g.satisFiyatGrubuId ?? null}, ${g.alisFiyatGrubuId ?? null}, ${g.sinif})
+                ${g.satisFiyatGrubuId ?? null}, ${g.alisFiyatGrubuId ?? null}, ${g.sinif}, ${g.muhasebeKodu ?? null}, ${g.muhBaglantiId ?? null})
         RETURNING id`;
       const [tam] = await tx`SELECT ${tx.unsafe(CARI_ALANLARI)} FROM erp.cari c
         LEFT JOIN erp.cari_bakiye b ON b.cari_id = c.id WHERE c.id = ${c.id}`;
@@ -115,6 +136,7 @@ export async function cariRotalari(app: FastifyInstance): Promise<void> {
         VALUES (${firmaId}, ${cariId}, ${g.tarih ?? tx`current_date`}, ${g.belgeTuru}, ${g.belgeNo ?? null},
                 ${g.aciklama ?? null}, ${g.borc}, ${g.alacak}, ${g.vade ?? null}, ${yetki.kullaniciId})
         RETURNING id, tarih::text, belge_turu AS "belgeTuru", belge_no AS "belgeNo", aciklama, vade::text, borc::float8, alacak::float8`;
+      await otomatikMuhasebe(tx, yetki, firmaId, 'cari', h.id);
       await degisiklikKaydet(tx, yetki, {
         firmaId, islem: 'ekle', tablo: 'cari_hareket', kayitId: h.id, sonraki: { ...h, cariId }, olay: 'CariHareketOlustu',
       });
@@ -146,6 +168,23 @@ export async function cariRotalari(app: FastifyInstance): Promise<void> {
       await degisiklikKaydet(tx, yetki, { firmaId, islem: 'guncelle', tablo: 'cari', kayitId: cariId,
         onceki: { aktif: c.aktif }, sonraki: { aktif }, olay: aktif ? 'CariAktifEdildi' : 'CariPasifeAlindi' });
       return { id: cariId, aktif };
+    });
+  });
+
+  /** Carinin muhasebe hesabı ve muhasebe bağlantı kodu. */
+  app.put('/firmalar/:firmaId/cariler/:cariId/muhasebe', async (istek) => {
+    const { firmaId, cariId } = cariParam.parse(istek.params);
+    const yetki = firmaIzniGerekli(istek.yetki, firmaId, 'cari.yaz');
+    const g = muhasebeGirdisi.parse(istek.body);
+    return app.baglamla(istek, async (tx) => {
+      const [c] = await tx`SELECT id, muhasebe_kodu, muh_baglanti_id FROM erp.cari WHERE id = ${cariId} AND firma_id = ${firmaId}`;
+      if (!c) throw bulunamadi('Cari');
+      await muhasebeDenetle(tx, firmaId, g.muhasebeKodu, g.muhBaglantiId, 'cari');
+      await tx`UPDATE erp.cari SET muhasebe_kodu = ${g.muhasebeKodu}, muh_baglanti_id = ${g.muhBaglantiId} WHERE id = ${cariId}`;
+      await degisiklikKaydet(tx, yetki, { firmaId, islem: 'guncelle', tablo: 'cari', kayitId: cariId,
+        onceki: { muhasebeKodu: c.muhasebe_kodu, muhBaglantiId: c.muh_baglanti_id }, sonraki: g });
+      const [tam] = await tx`SELECT ${tx.unsafe(CARI_ALANLARI)} FROM erp.cari c LEFT JOIN erp.cari_bakiye b ON b.cari_id = c.id WHERE c.id = ${cariId}`;
+      return tam;
     });
   });
 

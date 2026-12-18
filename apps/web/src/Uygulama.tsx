@@ -32,12 +32,15 @@ import { ekranAnahtari } from './bilesenler/ekranBilgileri';
 import { MaliAnalizRaporu, MaliKalemler } from './sayfalar/Analiz';
 import { FinansMenusu, finansRotasiMi } from './bilesenler/FinansMenusu';
 import { BabsIzleme, CariVadeliHareketler, CekSenetListesi, FinansEkstresiSayfasi, FinansEvrakDetaySayfasi, FinansEvrakFormu, FinansEvrakListesi, FinansHareketListesi, FinansHesaplari, HizliCari } from './sayfalar/Finans';
-import { finansEvrakTuruMu, finansHesapTuruMu } from '@erp/ortak';
+import { finansEvrakTuruMu, finansHesapTuruMu, MUH_FIS_TURLERI, type MuhFisTuru } from '@erp/ortak';
+import { MuhasebeMenusu, muhasebeRotasiMi } from './bilesenler/MuhasebeMenusu';
+import { EvrakMuhasebelestirme, Mizan, MuhasebeBaglantilari, MuhasebeFisDetay, MuhasebeFisFormu, MuhasebeFisleri, MuhasebeGenelBaglantilar, MuhasebeHareketleri, MuhasebeHesaplari } from './sayfalar/Muhasebe';
 
 const MENU: { rota: string; ad: string; izin: string; ikon: IkonAdi; hedef?: string }[] = [
   { rota: 'panel', ad: 'Özet', izin: '', ikon: 'ozet' },
   { rota: 'asistan', ad: 'Asistan', izin: 'cari.oku|stok.oku', ikon: 'asistan' },
   { rota: 'finans', ad: 'Finans', izin: 'cari.oku', ikon: 'finans', hedef: 'cariler' },
+  { rota: 'muhasebe', ad: 'Muhasebe', izin: 'muhasebe.oku', ikon: 'muhasebe', hedef: 'muhhesaplar' },
   { rota: 'teklifler', ad: 'Teklifler', izin: 'siparis.oku', ikon: 'teklif' },
   { rota: 'siparisler', ad: 'Siparişler', izin: 'siparis.oku', ikon: 'siparisler' },
   { rota: 'sevkiyat', ad: 'Sevkiyat', izin: 'siparis.oku', ikon: 'kamyon' },
@@ -48,7 +51,7 @@ const MENU: { rota: string; ad: string; izin: string; ikon: IkonAdi; hedef?: str
   { rota: 'yonetim', ad: 'Yönetim', izin: 'cari.oku', ikon: 'yonetim' },
   { rota: 'analiz', ad: 'Analiz', izin: 'cari.oku', ikon: 'analiz' },
   { rota: 'raporlar', ad: 'Raporlar', izin: 'cari.oku|stok.oku', ikon: 'raporlar' },
-  { rota: 'aktarim', ad: 'Veri aktarımı', izin: 'cari.yaz|stok.yaz', ikon: 'aktarim' },
+  { rota: 'aktarim', ad: 'Veri aktarımı', izin: 'cari.yaz|stok.yaz|muhasebe.yaz', ikon: 'aktarim' },
 ];
 
 const hashOku = () => location.hash.slice(1) || 'panel';
@@ -92,7 +95,7 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
 
   const anaRota = rota.startsWith('urun') || rota.startsWith('evrak') || rota.startsWith('stok') || rota === 'fiyatgruplari' || rota.startsWith('fiyatlistesi') || rota === 'birimtanimlari' ? 'stok'
     : rota.startsWith('rapor') ? 'raporlar' : rota.startsWith('analiz') ? 'analiz' : rota.startsWith('fatura-') ? 'faturalar' : rota.startsWith('irsaliye-') ? 'irsaliyeler' : rota.startsWith('siparis-') ? 'siparisler' : rota.startsWith('teklif-') ? 'teklifler'
-    : finansRotasiMi(rota) ? 'finans' : rota.startsWith('sevk') ? 'sevkiyat' : rota;
+    : muhasebeRotasiMi(rota) ? 'muhasebe' : finansRotasiMi(rota) ? 'finans' : rota.startsWith('sevk') ? 'sevkiyat' : rota;
   const ek = (onEk: string) => (rota.startsWith(`${onEk}-`) ? rota.slice(onEk.length + 1) : undefined);
   let sayfa;
   if (rota.startsWith('urun-')) sayfa = <UrunKartiSayfasi key={rota} id={rota.slice(5)} />;
@@ -136,6 +139,15 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
   }
   else if (rota === 'ceksenet' || rota === 'ceksenet-acik') sayfa = <CekSenetListesi key={rota} acik={rota.endsWith('acik')} />;
   else if (rota === 'babs') sayfa = <BabsIzleme />;
+  else if (rota === 'muhhesaplar') sayfa = <MuhasebeHesaplari />;
+  else if (rota === 'muhhareket' || rota.startsWith('muhhareket-')) sayfa = <MuhasebeHareketleri key={rota} kod={ek('muhhareket')} />;
+  else if (rota === 'muhfisler') sayfa = <MuhasebeFisleri />;
+  else if (rota.startsWith('muhfis-')) sayfa = <MuhasebeFisDetay key={rota} id={rota.slice(7)} />;
+  else if (rota.startsWith('muhfisyeni-') && rota.slice(11) in MUH_FIS_TURLERI) sayfa = <MuhasebeFisFormu key={rota} tur={rota.slice(11) as MuhFisTuru} />;
+  else if (rota === 'muhbekleyen') sayfa = <EvrakMuhasebelestirme />;
+  else if (rota === 'muhbaglanti-stok' || rota === 'muhbaglanti-cari') sayfa = <MuhasebeBaglantilari key={rota} tur={rota.slice(12) as 'stok'} />;
+  else if (rota === 'muhayar') sayfa = <MuhasebeGenelBaglantilar />;
+  else if (rota === 'mizan') sayfa = <Mizan />;
   else if (rota === 'siparisler') sayfa = <Siparisler />;
   else if (rota === 'teklifler') sayfa = <Teklifler />;
   else if (rota.startsWith('teklif-')) sayfa = <TeklifDetaySayfasi key={rota} id={rota.slice(7)} />;
@@ -187,7 +199,7 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
             {demo && sifirla && <button onClick={() => { sifirla(); location.reload(); }}><Ikon ad="yenile" boyut={18} />Örnek veriyi sıfırla</button>}
           </div>
         </aside>
-        <main key={firmaId}>{anaRota === 'stok' && <StokMenusu rota={rota} />}{anaRota === 'finans' && <FinansMenusu rota={rota} />}{sayfa}</main>
+        <main key={firmaId}>{anaRota === 'stok' && <StokMenusu rota={rota} />}{anaRota === 'finans' && <FinansMenusu rota={rota} />}{anaRota === 'muhasebe' && <MuhasebeMenusu rota={rota} />}{sayfa}</main>
       </div>
       <OnayKutusu />
       <Maskot sayfa={anaRota} ekran={ekranAnahtari(rota)} asistanaGit={() => { location.hash = 'asistan'; }} />

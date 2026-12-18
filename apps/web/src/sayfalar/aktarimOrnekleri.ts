@@ -16,6 +16,27 @@ export const STANDART: Record<AktarimTuru, OrnekTablo> = {
       ['T-0003', 'Kuzey İçecek Dağıtım', 'Her ikisi', '4567890123', 'Ümraniye', '0216 555 60 60', '', 'Dudullu OSB Ümraniye/İstanbul', 25000, ''],
     ],
   },
+  hesap: {
+    sutunlar: ['Hesap kodu', 'Hesap adı', 'Bakiye türü', 'Aktif', 'Açıklama'],
+    satirlar: [
+      ['100', 'KASA', 'Borçlu', 'Evet', ''],
+      ['100.01', 'MERKEZ TL KASA', 'Borçlu', 'Evet', 'Muavin hesap: hareket görür'],
+      ['102', 'BANKALAR', 'Borçlu', 'Evet', ''],
+      ['102.01', 'ZİRAAT BANKASI TL', 'Borçlu', 'Evet', ''],
+      ['120', 'ALICILAR', 'Borçlu', 'Evet', ''],
+      ['120.01', 'YURT İÇİ ALICILAR', 'Borçlu', 'Evet', 'Cari kartlarına bunun altında hesap açılabilir'],
+      ['153', 'TİCARİ MALLAR', 'Borçlu', 'Evet', ''],
+      ['153.01', 'TİCARİ MALLAR', 'Borçlu', 'Evet', ''],
+      ['191', 'İNDİRİLECEK KDV', 'Borçlu', 'Evet', ''],
+      ['191.20', '%20 İNDİRİLECEK KDV', 'Borçlu', 'Evet', ''],
+      ['320', 'SATICILAR', 'Alacaklı', 'Evet', ''],
+      ['320.01', 'YURT İÇİ SATICILAR', 'Alacaklı', 'Evet', ''],
+      ['391', 'HESAPLANAN KDV', 'Alacaklı', 'Evet', ''],
+      ['391.20', '%20 HESAPLANAN KDV', 'Alacaklı', 'Evet', ''],
+      ['600', 'YURT İÇİ SATIŞLAR', 'Alacaklı', 'Evet', ''],
+      ['600.20', '%20 KDV\'Lİ SATIŞLAR', 'Alacaklı', 'Evet', ''],
+    ],
+  },
   urun: {
     sutunlar: ['Stok kodu', 'Ürün adı', 'Barkod', 'Birim', 'KDV oranı', 'Kritik stok', 'Açılış stoğu', 'Birim maliyet'],
     satirlar: [
@@ -43,6 +64,13 @@ const ACIKLAMA: Record<AktarimTuru, Record<string, string>> = {
     riskLimiti: 'TL cinsinden. Boş bırakılabilir.',
     bakiye: 'Açılış bakiyesi. Pozitif: cari bize borçlu. Negatif: biz cariye borçluyuz.',
   },
+  hesap: {
+    kod: 'Hesap kodu: 3 haneli ana hesap ve noktayla ayrılmış alt kırılımlar (ör. 120.01.001). Üst hesap da dosyada ya da planda olmalı.',
+    ad: 'Hesabın adı.',
+    bakiyeTuru: 'Borçlu, Alacaklı veya Serbest. Boşsa hesap grubundan tahmin edilir (1-2 borçlu, 3-5 alacaklı…).',
+    aktif: 'Evet / Hayır (Seçili de kabul edilir). Boşsa aktif.',
+    aciklama: 'Serbest not.',
+  },
   urun: {
     kod: 'Benzersiz stok kodu. Sistemde aynı kod varsa satır atlanır.',
     ad: 'Ürünün adı.',
@@ -69,19 +97,20 @@ function aciklamaSayfasi(tur: AktarimTuru, sutunlar: string[]): Sayfa {
   };
 }
 
-export const SABLON_ADI: Record<AktarimTuru, string> = { cari: 'dawn-cari-sablonu.xlsx', urun: 'dawn-stok-sablonu.xlsx' };
-export const ORNEK_ADI: Record<AktarimTuru, string> = { cari: 'logo-cari-listesi-ornek.xlsx', urun: 'mikro-stok-listesi-ornek.xlsx' };
+export const SABLON_ADI: Record<AktarimTuru, string> = { cari: 'dawn-cari-sablonu.xlsx', urun: 'dawn-stok-sablonu.xlsx', hesap: 'dawn-hesap-plani-sablonu.xlsx' };
+export const ORNEK_ADI: Record<AktarimTuru, string> = { cari: 'logo-cari-listesi-ornek.xlsx', urun: 'mikro-stok-listesi-ornek.xlsx', hesap: 'hesap-plani-ornek.xlsx' };
+const SAYFA_ADI: Record<AktarimTuru, [string, string]> = { cari: ['Cariler', 'Cari Listesi'], urun: ['Stok kartları', 'Stok Listesi'], hesap: ['Hesap planı', 'Hesap Planı'] };
 
 /** Standart şablon: veri sayfası + açıklamalar. */
 export function sablonXlsx(tur: AktarimTuru): Uint8Array {
   const t = STANDART[tur];
   return xlsxYaz([
-    { ad: tur === 'cari' ? 'Cariler' : 'Stok kartları', satirlar: [t.sutunlar, ...t.satirlar] },
+    { ad: SAYFA_ADI[tur][0], satirlar: [t.sutunlar, ...t.satirlar] },
     aciklamaSayfasi(tur, t.sutunlar),
   ]);
 }
 
 /** Başka programdan alınmış gibi görünen örnek (farklı sütun adları, birkaç hatalı satır). */
 export function ornekXlsx(tur: AktarimTuru, t: OrnekTablo): Uint8Array {
-  return xlsxYaz([{ ad: tur === 'cari' ? 'Cari Listesi' : 'Stok Listesi', satirlar: [t.sutunlar, ...t.satirlar] }]);
+  return xlsxYaz([{ ad: SAYFA_ADI[tur][1], satirlar: [t.sutunlar, ...t.satirlar] }]);
 }

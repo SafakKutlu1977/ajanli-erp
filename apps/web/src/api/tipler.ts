@@ -2,6 +2,7 @@ export type FirmaTuru = 'merkez' | 'franchise' | 'bagimsiz';
 export type CariTuru = 'musteri' | 'tedarikci' | 'her_ikisi';
 export type BelgeTuru = 'acilis' | 'fatura' | 'tahsilat' | 'odeme' | 'iade' | 'duzeltme' | 'cek' | 'mahsup';
 import type { CariSinifi, CekDurumu, CekTuru, CekYonu, FinansEvrakTuru, FinansHesapTuru, FinansSatirGirdisi } from '@erp/ortak';
+import type { BakiyeTuru, BaglantiTuru, MizanSatiri, MuhFisTuru, MuhKaynakTuru, MuhasebeAyari } from '@erp/ortak';
 export type StokHareketTuru = 'acilis' | 'giris' | 'cikis' | 'sayim_fazlasi' | 'sayim_eksigi' | 'fire' | 'transfer' | 'sevk' | 'kabul';
 export type Birim = 'ADET' | 'KG' | 'GR' | 'LT' | 'ML' | 'PAKET' | 'KOLI' | 'PORSIYON';
 
@@ -21,6 +22,7 @@ export interface Cari {
   il?: string | null; ilce?: string | null; efaturaMukellefi?: boolean; efaturaEtiket?: string | null; eirsaliyeEtiket?: string | null;
   satisFiyatGrubuId?: string | null; alisFiyatGrubuId?: string | null; satisFiyatGrubu?: string | null; alisFiyatGrubu?: string | null;
   sinif?: CariSinifi;
+  muhasebeKodu?: string | null; muhBaglantiId?: string | null; muhasebeHesapAdi?: string | null; muhBaglanti?: string | null;
 }
 export interface CariHareket {
   id: string; tarih: string; belgeTuru: BelgeTuru; belgeNo: string | null;
@@ -31,11 +33,11 @@ export interface CariHareket {
 export interface FinansHesap {
   id: string; tur: FinansHesapTuru; kod: string; ad: string; paraBirimi: string; bankaAdi: string | null; sube: string | null; hesapNo: string | null;
   iban: string | null; bankaHesapId: string | null; bankaHesapAdi: string | null; komisyonOrani: number | null; aciklama: string | null; aktif: boolean;
-  giris: number; cikis: number; bakiye: number; sonHareket: string | null;
+  giris: number; cikis: number; bakiye: number; sonHareket: string | null; muhasebeKodu?: string | null;
 }
 export interface FinansHesapGirdisi {
   tur: FinansHesapTuru; kod: string; ad: string; paraBirimi?: string; bankaAdi?: string; sube?: string; hesapNo?: string; iban?: string;
-  bankaHesapId?: string; komisyonOrani?: number; aciklama?: string; aktif?: boolean;
+  bankaHesapId?: string; komisyonOrani?: number; aciklama?: string; aktif?: boolean; muhasebeKodu?: string;
 }
 export interface FinansHareket {
   id: string; tarih: string; evrakId: string; evrakNo: string; evrakTuru: FinansEvrakTuru; belgeNo: string | null; aciklama: string | null;
@@ -109,7 +111,7 @@ export interface FiyatYaniti {
 }
 /** Stok kartının kaydedilen hali (POST/PUT gövdesi). */
 export interface UrunKartGirdisi {
-  kod: string; ad: string; kisaAd?: string | null; digerAd?: string | null; barkod?: string | null; birim: Birim;
+  kod: string; ad: string; muhasebeKodu?: string | null; muhBaglantiId?: string | null; muhasebeHesapAdi?: string | null; kisaAd?: string | null; digerAd?: string | null; barkod?: string | null; birim: Birim;
   kdvOrani: number; alisKdv: number; iadeKdv: number; otvOrani: number;
   kritikStok: number; optimumStok: number; tedarikGun: number; tuketimGun: number;
   marka?: string | null; model?: string | null; kategori1?: string | null; kategori2?: string | null; kategori3?: string | null;
@@ -192,6 +194,7 @@ export interface CariGirdisi {
   telefon?: string; eposta?: string; adres?: string; riskLimiti?: number;
   il?: string; ilce?: string; efaturaMukellefi?: boolean; efaturaEtiket?: string; eirsaliyeEtiket?: string;
   satisFiyatGrubuId?: string | null; alisFiyatGrubuId?: string | null; sinif?: CariSinifi;
+  muhasebeKodu?: string | null; muhBaglantiId?: string | null;
 }
 export interface CariHareketGirdisi { tarih?: string; belgeTuru: BelgeTuru; belgeNo?: string; aciklama?: string; borc: number; alacak: number; vade?: string }
 export interface DepoGirdisi { kod: string; ad: string; subeId?: string }
@@ -489,7 +492,50 @@ export interface Api {
   cekler(firmaId: string, f?: { acik?: boolean; yon?: CekYonu }): Promise<CekSenet[]>;
   vadeliHareketler(firmaId: string, cariId?: string): Promise<VadeliKalem[]>;
   babs(firmaId: string, ay: string, esik?: number): Promise<BabsSatiri[]>;
+  muhasebeHesaplari(firmaId: string): Promise<MuhasebeHesabi[]>;
+  muhasebeHesapKaydet(firmaId: string, g: MuhasebeHesapGirdisi, id?: string): Promise<unknown>;
+  muhasebeHesapSil(firmaId: string, id: string): Promise<void>;
+  standartHesapPlani(firmaId: string): Promise<{ eklenen: number }>;
+  muhasebeHareketleri(firmaId: string, f: MuhasebeFiltresi & { kod?: string }): Promise<{ devir: number; satirlar: MuhasebeHareketi[] }>;
+  mizan(firmaId: string, f: MuhasebeFiltresi & { seviye?: number; hareketsiz?: boolean }): Promise<MizanSatiri[]>;
+  muhasebeFisleri(firmaId: string, f?: MuhasebeFiltresi & { tur?: MuhFisTuru; kaynakTur?: MuhKaynakTuru | 'elle' }): Promise<MuhasebeFisOzeti[]>;
+  muhasebeFisi(firmaId: string, id: string): Promise<MuhasebeFisi>;
+  muhasebeFisEkle(firmaId: string, g: MuhasebeFisGirdisi): Promise<MuhasebeFisi>;
+  muhasebeFisSil(firmaId: string, id: string): Promise<void>;
+  muhasebeBekleyenler(firmaId: string, f?: MuhasebeFiltresi & { tur?: MuhKaynakTuru }): Promise<MuhasebeBekleyen[]>;
+  muhasebelestir(firmaId: string, kaynaklar?: { tur: MuhKaynakTuru; id: string }[]): Promise<{ olusan: number; fisler: string[]; hatali: { tur: string; id: string; hatalar: string[] }[] }>;
+  muhasebeKaynak(firmaId: string, tur: MuhKaynakTuru, id: string): Promise<{ fisId: string | null; fisNo: string | null; gerekmez?: boolean; hatalar: string[] }>;
+  muhasebeBaglantilari(firmaId: string, tur?: BaglantiTuru): Promise<MuhasebeBaglantisi[]>;
+  muhasebeBaglantiKaydet(firmaId: string, g: Omit<MuhasebeBaglantisi, 'id' | 'kullanim'>, id?: string): Promise<MuhasebeBaglantisi>;
+  muhasebeBaglantiSil(firmaId: string, id: string): Promise<void>;
+  muhasebeAyari(firmaId: string): Promise<MuhasebeAyari>;
+  muhasebeAyarKaydet(firmaId: string, g: MuhasebeAyari): Promise<MuhasebeAyari>;
+  cariMuhasebeKaydet(firmaId: string, cariId: string, g: { muhasebeKodu: string | null; muhBaglantiId: string | null }): Promise<Cari>;
 }
+
+// ---------------------------------------------------------------- Muhasebe
+export interface MuhasebeHesabi {
+  id: string; kod: string; ad: string; bakiyeTuru: BakiyeTuru; aktif: boolean; aciklama: string | null;
+  seviye: number; altVar: boolean; borc: number; alacak: number; bakiye: number;
+}
+export interface MuhasebeHesapGirdisi { kod: string; ad: string; bakiyeTuru: BakiyeTuru; aktif?: boolean; aciklama?: string }
+export interface MuhasebeFisOzeti {
+  id: string; tur: MuhFisTuru; no: string; tarih: string; aciklama: string | null; kaynakTur: MuhKaynakTuru | null; kaynakId: string | null;
+  kaynakNo: string | null; tutar: number; olusturmaZamani: string; olusturan: string | null;
+}
+export interface MuhasebeFisSatiri { sira: number; hesapKodu: string; hesapAdi: string; aciklama: string | null; borc: number; alacak: number }
+export interface MuhasebeFisi extends MuhasebeFisOzeti { satirlar: MuhasebeFisSatiri[] }
+export interface MuhasebeFisGirdisi { tur: MuhFisTuru; tarih?: string; aciklama?: string; satirlar: { hesapKodu: string; aciklama?: string; borc: number; alacak: number }[] }
+export interface MuhasebeHareketi {
+  id: string; fisId: string; fisNo: string; fisTuru: MuhFisTuru; tarih: string; hesapKodu: string; hesapAdi: string; aciklama: string | null;
+  borc: number; alacak: number; bakiye: number; kaynakTur: MuhKaynakTuru | null; kaynakId: string | null; kaynakNo: string | null;
+}
+export interface MuhasebeBekleyen {
+  kaynakTur: MuhKaynakTuru; kaynakId: string; no: string; tarih: string; aciklama: string; tutar: number; fisTuru: MuhFisTuru;
+  hatalar: string[]; satirlar: { hesapKodu: string; aciklama?: string; borc: number; alacak: number }[]; yeniHesaplar: string[];
+}
+export interface MuhasebeBaglantisi { id: string; tur: BaglantiTuru; kod: string; ad: string; hesaplar: Record<string, string>; aktif: boolean; kullanim?: number }
+export interface MuhasebeFiltresi { baslangic?: string; bitis?: string; ara?: string }
 
 export class ApiHatasi extends Error {
   constructor(public durum: number, public kod: string, mesaj: string) { super(mesaj); }

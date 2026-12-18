@@ -103,6 +103,9 @@ importers:
 
   packages/db:
     dependencies:
+      '@erp/ortak':
+        specifier: workspace:*
+        version: link:../ortak
       bcryptjs:
         specifier: ^2.4.3
         version: 2.4.3

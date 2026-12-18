@@ -6,6 +6,7 @@ import { AltPanel, Islem, IslemGrubu, Kunye, ListeDuzeni, ListeSecenekleri, Ozet
 import { useBaglam } from '../baglam';
 import { Baslik, Durum, Pencere, bugun, hataMesaji, tarih, tl, useForm, useVeri } from '../bilesenler/ortak';
 import { onayla } from '../bilesenler/Onay';
+import { KartMuhasebeAlanlari } from '../bilesenler/HesapSecici';
 import type { CariSinifi } from '@erp/ortak';
 
 export const CARI_TURLERI: Record<CariTuru, string> = { musteri: 'Müşteri', tedarikci: 'Tedarikçi', her_ikisi: 'Müşteri ve tedarikçi' };
@@ -27,7 +28,7 @@ export function Cariler({ sinif = 'normal' }: { sinif?: CariSinifi }) {
   const [pasif, setPasif] = useKalici('erp.cariliste.pasif', false);
   const { veri, hata, yenile } = useVeri(() => api.cariler(firmaId, undefined, sinif), [firmaId, sinif]);
   const gruplar = useVeri(() => (acik ? api.fiyatGruplari(firmaId) : Promise.resolve(undefined)), [firmaId, acik]);
-  const form = useForm({ kod: '', tur: 'musteri', unvan: '', vergiNo: '', vergiDairesi: '', telefon: '', eposta: '', riskLimiti: '', adres: '', il: '', ilce: '', efaturaMukellefi: false, efaturaEtiket: '', eirsaliyeEtiket: '', satisFiyatGrubuId: '', alisFiyatGrubuId: '' });
+  const form = useForm({ kod: '', tur: 'musteri', unvan: '', vergiNo: '', vergiDairesi: '', telefon: '', eposta: '', riskLimiti: '', adres: '', il: '', ilce: '', efaturaMukellefi: false, efaturaEtiket: '', eirsaliyeEtiket: '', satisFiyatGrubuId: '', alisFiyatGrubuId: '', muhasebeKodu: '', muhBaglantiId: '' });
 
   const sutunlar: IzgaraSutunu<Cari>[] = [
     { ad: 'kod', baslik: 'Kod', deger: (c) => c.kod, goster: (c) => <span className="kod">{c.kod}</span> },
@@ -144,6 +145,7 @@ export function Cariler({ sinif = 'normal' }: { sinif?: CariSinifi }) {
           eirsaliyeEtiket: f.efaturaMukellefi ? f.eirsaliyeEtiket || undefined : undefined,
           satisFiyatGrubuId: f.tur !== 'tedarikci' ? f.satisFiyatGrubuId || undefined : undefined,
           alisFiyatGrubuId: f.tur !== 'musteri' ? f.alisFiyatGrubuId || undefined : undefined, sinif,
+          muhasebeKodu: f.muhasebeKodu || undefined, muhBaglantiId: f.muhBaglantiId || undefined,
         });
         yenile();
       }}>
@@ -162,6 +164,8 @@ export function Cariler({ sinif = 'normal' }: { sinif?: CariSinifi }) {
           <label>İlçe<input {...form.alan('ilce')} /></label>
           {form.f.tur !== 'tedarikci' && <label>Satış fiyat grubu<GrupSecimi tur="satis" gruplar={gruplar.veri} {...form.alan('satisFiyatGrubuId')} /></label>}
           {form.f.tur !== 'musteri' && <label>Alış fiyat grubu<GrupSecimi tur="alis" gruplar={gruplar.veri} {...form.alan('alisFiyatGrubuId')} /></label>}
+          {acik && izin('muhasebe.oku') && <KartMuhasebeAlanlari tur="cari" onEk="f" kod={form.f.muhasebeKodu} baglantiId={form.f.muhBaglantiId}
+            degistir={(x) => form.setF((y) => ({ ...y, ...(x.kod !== undefined ? { muhasebeKodu: x.kod } : {}), ...(x.baglantiId !== undefined ? { muhBaglantiId: x.baglantiId } : {}) }))} />}
         </div>
         <label>Adres<input {...form.alan('adres')} /></label>
         <label className="kutu"><input {...form.kutu('efaturaMukellefi')} />e-Fatura mükellefi (değilse e-Arşiv fatura kesilir)</label>
@@ -187,7 +191,10 @@ export function CariDetay({ cariId }: { cariId: string }) {
   const [grupAcik, setGrupAcik] = useState(false);
   const gruplar = useVeri(() => (grupAcik ? api.fiyatGruplari(firmaId) : Promise.resolve(undefined)), [firmaId, grupAcik]);
   const grupForm = useForm({ satisFiyatGrubuId: '', alisFiyatGrubuId: '' });
+  const [muhAcik, setMuhAcik] = useState(false);
+  const muhForm = useForm({ muhasebeKodu: '', muhBaglantiId: '' });
   const { veri, hata, yenile } = useVeri(() => api.cari(firmaId, cariId), [firmaId, cariId]);
+  const muhAc = () => { if (!veri) return; muhForm.setF({ muhasebeKodu: veri.muhasebeKodu ?? '', muhBaglantiId: veri.muhBaglantiId ?? '' }); setMuhAcik(true); };
   const form = useForm({ tarih: bugun(), belgeTuru: 'fatura', belgeNo: '', aciklama: '', yon: 'borc', tutar: '' });
   const risk = veri?.riskLimiti && veri.bakiye > veri.riskLimiti;
   const [aktiflikHata, setAktiflikHata] = useState<string>();
@@ -217,6 +224,8 @@ export function CariDetay({ cariId }: { cariId: string }) {
             </>}
             <Islem ikon="not" yazi="Finans evrakları" onClick={() => git(`finansevrak-cari~${cariId}`)} />
             {izin('cari.yaz') && <Islem ikon="etiket" yazi="Fiyat grubunu değiştir" onClick={grupAc} />}
+            {izin('cari.yaz') && izin('muhasebe.oku') && <Islem ikon="muhasebe" yazi="Muhasebe bilgileri" onClick={muhAc} />}
+            {izin('muhasebe.oku') && veri.muhasebeKodu && <Islem ikon="hareket" yazi="Muhasebe hareketleri" onClick={() => git(`muhhareket-${veri.muhasebeKodu}`)} />}
             <Islem ikon="kapat" yazi="Listeye dön" kisayol="Esc" onClick={() => git('cariler')} />
           </IslemGrubu>
           {izin('cari.yaz') && <IslemGrubu anahtar="caridetay.durum" baslik="Durum işlemleri">
@@ -239,6 +248,10 @@ export function CariDetay({ cariId }: { cariId: string }) {
             ['e-Fatura', veri.efaturaMukellefi ? 'Mükellef' : null],
             ['Satış fiyat grubu', veri.tur !== 'tedarikci' && (veri.satisFiyatGrubu ?? 'Genel fiyat')], ['Alış fiyat grubu', veri.tur !== 'musteri' && (veri.alisFiyatGrubu ?? 'Genel fiyat')],
             ['Adres', veri.adres],
+            ...(izin('muhasebe.oku') ? [
+              ['Muhasebe hesabı', veri.muhasebeKodu ? <a className="kod" href={`#muhhareket-${veri.muhasebeKodu}`}>{veri.muhasebeKodu}{veri.muhasebeHesapAdi ? ` · ${veri.muhasebeHesapAdi}` : ''}</a> : 'İlk evrakta otomatik açılır'],
+              ['Muh. bağlantısı', veri.muhBaglanti ?? 'Genel bağlantı'],
+            ] as [string, React.ReactNode][] : []),
           ]} />
           {aktiflikHata && <div className="hata" role="alert">{aktiflikHata}</div>}
           <OzetSerit ogeler={[
@@ -279,6 +292,16 @@ export function CariDetay({ cariId }: { cariId: string }) {
           {veri?.tur !== 'musteri' && <label>Alış fiyat grubu<GrupSecimi tur="alis" gruplar={gruplar.veri} {...grupForm.alan('alisFiyatGrubuId')} /></label>}
         </div>
         <p className="ipucu">Grupları <a href="#fiyatgruplari">Stok › Fiyat grupları</a> ekranından tanımlayabilirsiniz.</p>
+      </Pencere>
+      <Pencere baslik="Muhasebe bilgileri" acik={muhAcik} kapat={() => setMuhAcik(false)} onKaydet={async () => {
+        await api.cariMuhasebeKaydet(firmaId, cariId, { muhasebeKodu: muhForm.f.muhasebeKodu.trim() || null, muhBaglantiId: muhForm.f.muhBaglantiId || null });
+        yenile();
+      }}>
+        <div className="izgara">
+          {muhAcik && <KartMuhasebeAlanlari tur="cari" onEk="cm" kod={muhForm.f.muhasebeKodu} baglantiId={muhForm.f.muhBaglantiId}
+            degistir={(x) => muhForm.setF((y) => ({ ...y, ...(x.kod !== undefined ? { muhasebeKodu: x.kod } : {}), ...(x.baglantiId !== undefined ? { muhBaglantiId: x.baglantiId } : {}) }))} />}
+        </div>
+        <p className="ipucu">Hesap boş bırakılırsa ilk evrakta bağlantının (yoksa genel müşteri / tedarikçi ana hesabının) altında bu cariye özel hesap açılır. Hareket görmüş hesabı değiştirmek eski fişleri değiştirmez.</p>
       </Pencere>
       <Pencere baslik="Cari hareket ekle" acik={acik} kapat={() => setAcik(false)} onKaydet={async () => {
         const f = form.f; const t = Number(f.tutar);

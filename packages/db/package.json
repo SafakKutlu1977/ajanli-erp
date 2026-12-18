@@ -6,7 +6,10 @@
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "exports": {
-    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" }
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
@@ -16,7 +19,8 @@
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
-    "postgres": "^3.4.5"
+    "postgres": "^3.4.5",
+    "@erp/ortak": "workspace:*"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",

@@ -187,4 +187,23 @@ describe('demo API', () => {
     expect(sonra.devir + sonra.satirlar.reduce((x, h) => x + h.borc - h.alacak, 0)).toBeCloseTo(t.sonBakiye);
     expect((await api.cariHareketleri('f-merkez', { cariId: 'c1' })).every((h) => h.cariUnvan.startsWith('Anadolu'))).toBe(true);
   });
+  it('evraklar arka planda muhasebeleşir, mizan denk kalır', async () => {
+    await api.giris('merkez@ornek.test', 'demo');
+    const once = await api.muhasebeFisleri('f-merkez');
+    expect(once.length).toBeGreaterThan(0);
+    const e = await api.finansEvrakEkle('f-merkez', { tur: 'kasa_tahsilat', satirlar: [{ hesapId: 'fh-kasa', borc: 700, alacak: 0 }, { cariId: 'c3', borc: 0, alacak: 700 }] });
+    const k = await api.muhasebeKaynak('f-merkez', 'finans', e.id);
+    expect(k.fisNo).toMatch(/^TF-\d{4}-\d{5}$/);
+    const fis = await api.muhasebeFisi('f-merkez', k.fisId!);
+    expect(fis.satirlar.find((s) => s.hesapKodu === '100.01')?.borc).toBe(700);
+    const c3 = await api.cari('f-merkez', 'c3');
+    expect(c3.muhasebeKodu).toMatch(/^120\./);
+    const mizan = await api.mizan('f-merkez', { seviye: 1 });
+    const b = mizan.reduce((t, x) => t + x.borc, 0); const a = mizan.reduce((t, x) => t + x.alacak, 0);
+    expect(Math.round((b - a) * 100)).toBe(0);
+    await api.muhasebeFisSil('f-merkez', fis.id);
+    expect((await api.muhasebeBekleyenler('f-merkez')).some((x) => x.kaynakId === e.id)).toBe(true);
+    const r = await api.muhasebelestir('f-merkez', [{ tur: 'finans', id: e.id }]);
+    expect(r.olusan).toBe(1);
+  });
 });

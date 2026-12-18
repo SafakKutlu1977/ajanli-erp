@@ -11,3 +11,4 @@ export * from './teklif.js';
 export * from './stokTanim.js';
 export * from './maliAnaliz.js';
 export * from './finans.js';
+export * from './muhasebe.js';

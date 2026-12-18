@@ -13,6 +13,7 @@ import type { IzgaraSutunu } from '../bilesenler/IzgaraAraclari';
 import { Ikon, type IkonAdi } from '../bilesenler/Ikon';
 import { AltPanel, Islem, IslemGrubu, Kunye, ListeDuzeni, ListeSecenekleri, OzetSerit, SayfaSerit, SecenekKutusu, useKalici, useKisayollar, useListeIzgarasi } from '../bilesenler/ListeDuzeni';
 import { onayla } from '../bilesenler/Onay';
+import { HesapSecici, useHesapPlani } from '../bilesenler/HesapSecici';
 import { Durum, Pencere, bugun, hataMesaji, tarih, tl, useForm, useVeri } from '../bilesenler/ortak';
 import { useBaglam } from '../baglam';
 import { BELGE_TURLERI, CARI_TURLERI } from './Cariler';
@@ -40,8 +41,9 @@ export function FinansHesaplari({ tur }: { tur: FinansHesapTuru }) {
   const bankalar = useVeri(() => (tur === 'pos' ? api.finansHesaplari(firmaId, 'banka') : Promise.resolve([] as FinansHesap[])), [firmaId, tur]);
   const [pencere, setPencere] = useState<{ id?: string }>();
   const [mesaj, setMesaj] = useState<{ hata?: boolean; metin: string }>();
-  const form = useForm({ kod: '', ad: '', bankaAdi: '', sube: '', hesapNo: '', iban: '', bankaHesapId: '', komisyonOrani: '', aciklama: '', paraBirimi: 'TRY' });
+  const form = useForm({ kod: '', ad: '', bankaAdi: '', sube: '', hesapNo: '', iban: '', bankaHesapId: '', komisyonOrani: '', aciklama: '', paraBirimi: 'TRY', muhasebeKodu: '' });
   const yazabilir = izin('cari.yaz');
+  const plan = useHesapPlani();
   const sutunlar: IzgaraSutunu<FinansHesap>[] = [
     { ad: 'kod', baslik: 'Kod', deger: (h) => h.kod, goster: (h) => <span className="kod">{h.kod}</span> },
     { ad: 'ad', baslik: 'Hesap adı', deger: (h) => h.ad, goster: (h) => <b>{h.ad}</b> },
@@ -54,6 +56,7 @@ export function FinansHesaplari({ tur }: { tur: FinansHesapTuru }) {
     { ad: 'cikis', baslik: 'Çıkış', s: true, deger: (h) => h.cikis, metin: (h) => tl(h.cikis), goster: (h) => tl(h.cikis) },
     { ad: 'bakiye', baslik: 'Bakiye', s: true, deger: (h) => h.bakiye, metin: (h) => tl(h.bakiye), goster: (h) => <b><Tutar n={h.bakiye} isaretli /></b> },
     { ad: 'sonHareket', baslik: 'Son hareket', deger: (h) => h.sonHareket ?? '', metin: (h) => (h.sonHareket ? tarih(h.sonHareket) : ''), goster: (h) => (h.sonHareket ? tarih(h.sonHareket) : '') },
+    { ad: 'muhasebeKodu', baslik: 'Muhasebe hesabı', deger: (h) => h.muhasebeKodu ?? '', goster: (h) => <span className="kod">{h.muhasebeKodu ?? ''}</span> },
     { ad: 'aciklama', baslik: 'Açıklama', deger: (h) => h.aciklama },
   ];
   const iz = useListeIzgarasi<FinansHesap>({
@@ -66,7 +69,7 @@ export function FinansHesaplari({ tur }: { tur: FinansHesapTuru }) {
   const ac = (h?: FinansHesap) => {
     form.sifirla();
     if (h) form.setF({ kod: h.kod, ad: h.ad, bankaAdi: h.bankaAdi ?? '', sube: h.sube ?? '', hesapNo: h.hesapNo ?? '', iban: h.iban ?? '', bankaHesapId: h.bankaHesapId ?? '',
-      komisyonOrani: h.komisyonOrani == null ? '' : String(h.komisyonOrani), aciklama: h.aciklama ?? '', paraBirimi: h.paraBirimi });
+      komisyonOrani: h.komisyonOrani == null ? '' : String(h.komisyonOrani), aciklama: h.aciklama ?? '', paraBirimi: h.paraBirimi, muhasebeKodu: h.muhasebeKodu ?? '' });
     setPencere({ id: h?.id });
   };
   const aktiflik = async () => {
@@ -76,7 +79,7 @@ export function FinansHesaplari({ tur }: { tur: FinansHesapTuru }) {
     try {
       await api.finansHesapKaydet(firmaId, { tur, kod: sec.kod, ad: sec.ad, paraBirimi: sec.paraBirimi, bankaAdi: sec.bankaAdi ?? undefined, sube: sec.sube ?? undefined,
         hesapNo: sec.hesapNo ?? undefined, iban: sec.iban ?? undefined, bankaHesapId: sec.bankaHesapId ?? undefined, komisyonOrani: sec.komisyonOrani ?? undefined,
-        aciklama: sec.aciklama ?? undefined, aktif: !sec.aktif }, sec.id);
+        aciklama: sec.aciklama ?? undefined, muhasebeKodu: sec.muhasebeKodu ?? undefined, aktif: !sec.aktif }, sec.id);
       setMesaj({ metin: `${sec.ad} ${sec.aktif ? 'pasife alındı' : 'aktif edildi'}.` }); yenile();
     } catch (e) { setMesaj({ hata: true, metin: hataMesaji(e) }); }
   };
@@ -131,7 +134,7 @@ export function FinansHesaplari({ tur }: { tur: FinansHesapTuru }) {
         const onceki = veri?.find((h) => h.id === pencere?.id);
         await api.finansHesapKaydet(firmaId, { tur, kod: f.kod, ad: f.ad, paraBirimi: f.paraBirimi || 'TRY', bankaAdi: f.bankaAdi || undefined, sube: f.sube || undefined,
           hesapNo: f.hesapNo || undefined, iban: f.iban || undefined, bankaHesapId: f.bankaHesapId || undefined,
-          komisyonOrani: f.komisyonOrani ? Number(f.komisyonOrani) : undefined, aciklama: f.aciklama || undefined, aktif: onceki?.aktif ?? true }, pencere?.id);
+          komisyonOrani: f.komisyonOrani ? Number(f.komisyonOrani) : undefined, aciklama: f.aciklama || undefined, muhasebeKodu: f.muhasebeKodu.trim() || undefined, aktif: onceki?.aktif ?? true }, pencere?.id);
         yenile();
       }}>
         <div className="izgara">
@@ -150,6 +153,10 @@ export function FinansHesaplari({ tur }: { tur: FinansHesapTuru }) {
           <option value="">Seçilmedi</option>{(bankalar.veri ?? []).filter((b) => b.aktif).map((b) => <option key={b.id} value={b.id}>{b.kod} · {b.ad}</option>)}
         </select></label>}
         <label>Açıklama<input {...form.alan('aciklama')} /></label>
+        {pencere && izin('muhasebe.oku') && <label>Muhasebe hesabı
+          <HesapSecici id="f-muhasebeKodu" value={form.f.muhasebeKodu} onChange={(k) => form.setF((x) => ({ ...x, muhasebeKodu: k }))} hesaplar={plan.veri} yalnizMuavin
+            placeholder={tur === 'kasa' ? '100.01' : tur === 'banka' ? '102.01' : '108.01'} />
+        </label>}
       </Pencere>
     </>
   );

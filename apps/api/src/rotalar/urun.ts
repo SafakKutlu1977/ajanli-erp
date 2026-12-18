@@ -3,6 +3,7 @@ import type { TxSql } from '@erp/db';
 import { z } from 'zod';
 import { IsHatasi, bulunamadi, yasak } from '../hata.js';
 import { firmaIzniGerekli, type Yetki } from '../yetki.js';
+import { muhasebeDenetle } from './cari.js';
 import { degisiklikKaydet } from '../kayit.js';
 import { pasifEngeli } from './evrak.js';
 
@@ -58,6 +59,8 @@ const kartGirdisi = z.object({
   teraziUrunu: z.boolean().default(false),
   teraziCarpani: z.coerce.number().positive().default(1),
   aciklama: metin(4000),
+  muhasebeKodu: metin(60),
+  muhBaglantiId: z.preprocess(bos, z.string().uuid().optional()),
   ekAciklama: metin(4000),
   ozelAlanlar: z.record(z.string().trim().min(1).max(50), z.string().max(500)).default({})
     .refine((o) => Object.keys(o).length <= 30, 'En fazla 30 özel alan tanımlanabilir'),
@@ -156,7 +159,8 @@ export function imzaUygun(tur: string, v: Buffer): boolean {
 }
 const kartParam = z.object({ firmaId: z.string().uuid(), id: z.string().uuid() });
 
-const KART_ALANLARI = `u.id, u.kod, u.ad, u.kisa_ad AS "kisaAd", u.diger_ad AS "digerAd", u.barkod, u.birim,
+const KART_ALANLARI = `u.id, u.kod, u.ad, u.muhasebe_kodu AS "muhasebeKodu", u.muh_baglanti_id AS "muhBaglantiId",
+  (SELECT ad FROM erp.muhasebe_hesap WHERE firma_id = u.firma_id AND kod = u.muhasebe_kodu) AS "muhasebeHesapAdi", u.kisa_ad AS "kisaAd", u.diger_ad AS "digerAd", u.barkod, u.birim,
   u.kdv_orani AS "kdvOrani", u.alis_kdv AS "alisKdv", u.iade_kdv AS "iadeKdv", u.otv_orani::float8 AS "otvOrani",
   u.kritik_stok::float8 AS "kritikStok", u.optimum_stok::float8 AS "optimumStok",
   u.tedarik_gun AS "tedarikGun", u.tuketim_gun AS "tuketimGun", u.marka, u.model,
@@ -299,6 +303,7 @@ function tutarlilikDenetle(k: Kart) {
 
 /** Ürüne ait alanları ve alt tabloları yazar (sahip firma). */
 async function urunKisminiYaz(tx: TxSql, id: string, sahipFirmaId: string, k: Kart) {
+  await muhasebeDenetle(tx, sahipFirmaId, k.muhasebeKodu, k.muhBaglantiId, 'stok');
   const tumBarkodlar = [...(k.barkod ? [k.barkod] : []), ...k.barkodlar.map((b) => b.barkod), ...k.varyantlar.flatMap((v) => (v.barkod ? [v.barkod] : []))];
   if (tumBarkodlar.length) {
     const [cakisan] = await tx`
@@ -324,6 +329,7 @@ async function urunKisminiYaz(tx: TxSql, id: string, sahipFirmaId: string, k: Ka
       seri_takibi = ${k.seriTakibi}, bakiye_kontrolu = ${k.bakiyeKontrolu}, iade_gun = ${k.iadeGun},
       iade_edilemez = ${k.iadeEdilemez}, pos_kodu = ${k.posKodu ?? null}, posa_gitsin = ${k.posaGitsin},
       terazi_urunu = ${k.teraziUrunu}, terazi_carpani = ${k.teraziCarpani}, aciklama = ${k.aciklama ?? null},
+      muhasebe_kodu = ${k.muhasebeKodu ?? null}, muh_baglanti_id = ${k.muhBaglantiId ?? null},
       ek_aciklama = ${k.ekAciklama ?? null}, ozel_alanlar = ${tx.json(k.ozelAlanlar)}, aktif = ${k.aktif},
       boyutlar = ${tx.json(k.boyutlar)}, eticaret = ${tx.json(k.eticaret as never)},
       guncelleme = clock_timestamp()

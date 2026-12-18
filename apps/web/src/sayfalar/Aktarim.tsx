@@ -29,6 +29,7 @@ async function dosyaOku(f: File): Promise<Dosya> {
 }
 
 // Önizlemede dosya yüklemeden denemek için Logo / Mikro dışa aktarımına benzeyen örnekler.
+const ORNEK_HESAP_SUTUNLARI = ['Aktif', 'Kodu', 'Adı', 'Bakiye Türü', 'Aciklama'];
 const ORNEK: Record<AktarimTuru, Dosya> = {
   cari: {
     ad: 'logo-cari-listesi.xlsx (örnek)',
@@ -41,6 +42,22 @@ const ORNEK: Record<AktarimTuru, Dosya> = {
       ['320.01.003', 'Kuzey İçecek Dağıtım', 'Toptancı', '4567890123', 'Ümraniye', '', ''],
       ['120.01.001', 'Moda Kafe (mükerrer)', 'Alıcı', '', '', '', ''],
     ].map((r) => Object.fromEntries(['Cari Kodu', 'Cari Adı/Ünvanı', 'Cari Tipi', 'Vergi No', 'Vergi Dairesi', 'Telefon 1', 'Bakiye'].map((s, i) => [s, r[i]]))),
+  },
+  hesap: {
+    ad: 'hesap-plani.xlsx (örnek)',
+    sutunlar: ORNEK_HESAP_SUTUNLARI,
+    satirlar: [
+      ['Seçili', '', 'ÖRNEK FİRMA', 'Serbest', ''],
+      ['Seçili', '100', 'KASA HESABI', 'Borclu', ''],
+      ['Seçili', '100.01', 'MERKEZ KASA HESABI', 'Borclu', ''],
+      ['Seçili', '100.01.001', 'MERKEZ TL KASA', 'Borclu', ''],
+      ['Seçili', '120', 'ALICILAR', 'Borclu', ''],
+      ['Seçili', '120.01', 'YURT İÇİ MÜŞTERİLER', 'Borclu', ''],
+      ['Seçili', '120.01.0001', 'A SANAYİ TİCARET LTD. ŞTİ.', 'Borclu', ''],
+      ['Seçili', '320.01.0001', 'B MARKETÇİLİK A.Ş.', 'Alacakli', 'Üst hesabı (320, 320.01) dosyada yok'],
+      ['Seçili', '391.01.020', 'HESAPLANAN KDV %20', 'Alacaklı', ''],
+      ['Seçili', '600.03.20', '%20 KDV\'Lİ TİCARİ MAL SATIŞLARI', 'Alacakli', ''],
+    ].map((r) => Object.fromEntries(ORNEK_HESAP_SUTUNLARI.map((s, i) => [s, r[i]]))),
   },
   urun: {
     ad: 'mikro-stok-listesi.xlsx (örnek)',
@@ -66,7 +83,17 @@ function sablonYaz(tur: AktarimTuru, sutunlar: string[], esleme: Record<string, 
 
 export function Aktarim() {
   const { api, firmaId, izin, git } = useBaglam();
-  const [tur, setTur] = useState<AktarimTuru>(izin('cari.yaz') ? 'cari' : 'urun');
+  const ilkTur = (): AktarimTuru => {
+    const h = location.hash.replace(/^#/, '');
+    if (h === 'aktarim-hesap' && izin('muhasebe.yaz')) return 'hesap';
+    return izin('cari.yaz') ? 'cari' : izin('stok.yaz') ? 'urun' : 'hesap';
+  };
+  const [tur, setTur] = useState<AktarimTuru>(ilkTur);
+  const TUR_ADI: Record<AktarimTuru, { sablon: string; ornek: string; hedef: string; git: string }> = {
+    cari: { sablon: 'cari', ornek: 'Logo cari', hedef: 'Carilere', git: 'cariler' },
+    urun: { sablon: 'stok', ornek: 'Mikro stok', hedef: 'Stok kartlarına', git: 'stokkartlari' },
+    hesap: { sablon: 'hesap planı', ornek: 'hesap planı', hedef: 'Hesap planına', git: 'muhhesaplar' },
+  };
   const [dosya, setDosya] = useState<Dosya>();
   const [esleme, setEsleme] = useState<Record<string, string>>({});
   const [sablondan, setSablondan] = useState(false);
@@ -107,6 +134,7 @@ export function Aktarim() {
         <div className="secenekler">
           {izin('cari.yaz') && <label className="kutu"><input type="radio" name="tur" id="tur-cari" checked={tur === 'cari'} onChange={() => { setTur('cari'); setDosya(undefined); setSonuc(undefined); }} /> Cariler ve açılış bakiyeleri</label>}
           {izin('stok.yaz') && <label className="kutu"><input type="radio" name="tur" id="tur-urun" checked={tur === 'urun'} onChange={() => { setTur('urun'); setDosya(undefined); setSonuc(undefined); }} /> Stok kartları ve açılış stoğu</label>}
+          {izin('muhasebe.yaz') && <label className="kutu"><input type="radio" name="tur" id="tur-hesap" checked={tur === 'hesap'} onChange={() => { setTur('hesap'); setDosya(undefined); setSonuc(undefined); }} /> Muhasebe hesap planı</label>}
         </div>
         <div className="filtre">
           <label>Dosya (.xlsx veya .csv)
@@ -115,15 +143,15 @@ export function Aktarim() {
               try { yukle(await dosyaOku(f)); } catch (x) { setHata(hataMesaji(x)); }
             }} />
           </label>
-          <div><button type="button" onClick={() => yukle(ORNEK[tur])}>Örnek {tur === 'cari' ? 'Logo cari' : 'Mikro stok'} dosyasıyla dene</button></div>
+          <div><button type="button" onClick={() => yukle(ORNEK[tur])}>Örnek {TUR_ADI[tur].ornek} dosyasıyla dene</button></div>
         </div>
         <div className="ornek-dosyalar">
           <span className="ipucu">Örnek Excel dosyaları:</span>
           <button type="button" id="sablon-indir" onClick={() => indir(SABLON_ADI[tur], sablonXlsx(tur))}>
-            ⬇ Dawn {tur === 'cari' ? 'cari' : 'stok'} şablonu (.xlsx)
+            ⬇ Dawn {TUR_ADI[tur].sablon} şablonu (.xlsx)
           </button>
           <button type="button" id="ornek-indir" onClick={() => indir(ORNEK_ADI[tur], ornekXlsx(tur, { sutunlar: ORNEK[tur].sutunlar, satirlar: ORNEK[tur].satirlar.map((r) => ORNEK[tur].sutunlar.map((s) => r[s] as string)) }))}>
-            ⬇ {tur === 'cari' ? 'Logo cari' : 'Mikro stok'} örneği (.xlsx)
+            ⬇ {TUR_ADI[tur].ornek} örneği (.xlsx)
           </button>
           <small className="ipucu">Şablonu indirip kendi kayıtlarınızla doldurun, sonra yukarıdan yükleyin. Sütunlar otomatik eşleşir; ikinci sayfada her sütunun açıklaması var.</small>
         </div>
@@ -178,7 +206,7 @@ export function Aktarim() {
           <div className="dugmeler">
             {!sonuc.kaydedildi && <button className="ana" disabled={mesgul || sonuc.eklenecek === 0} onClick={() => calistir(true)}>
               {mesgul ? 'Aktarılıyor…' : `${sonuc.eklenecek} kaydı aktar`}</button>}
-            {sonuc.kaydedildi && <button className="ana" onClick={() => git(tur === 'cari' ? 'cariler' : 'stokkartlari')}>{tur === 'cari' ? 'Carilere' : 'Stok kartlarına'} git</button>}
+            {sonuc.kaydedildi && <button className="ana" onClick={() => git(TUR_ADI[tur].git)}>{TUR_ADI[tur].hedef} git</button>}
             {sonuc.kaydedildi && <button onClick={() => { setDosya(undefined); setSonuc(undefined); }}>Yeni aktarım</button>}
           </div>
         </section>

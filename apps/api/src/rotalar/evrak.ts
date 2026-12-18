@@ -3,6 +3,7 @@ import type { TxSql } from '@erp/db';
 import { z } from 'zod';
 import { IsHatasi, bulunamadi } from '../hata.js';
 import { firmaIzniGerekli, type Yetki } from '../yetki.js';
+import { kaynakFisiniSil, otomatikMuhasebe } from './muhasebe.js';
 import { degisiklikKaydet } from '../kayit.js';
 import { depoKontrol, hareketYaz, urunKontrol } from './stok.js';
 
@@ -198,6 +199,7 @@ export async function evrakRotalari(app: FastifyInstance): Promise<void> {
       await girdiDenetle(tx, firmaId, g);
       const ev = await evrakAc(tx, yetki, firmaId, g);
       await evrakSatirlariniYaz(tx, yetki, firmaId, ev.id, g);
+      await otomatikMuhasebe(tx, yetki, firmaId, 'stok', ev.id);
       await degisiklikKaydet(tx, yetki, { firmaId, islem: 'ekle', tablo: 'stok_evrak', kayitId: ev.id, sonraki: { no: ev.no, ...g }, olay: 'StokEvrakiOlustu' });
       return evrakOku(tx, firmaId, ev.id);
     });
@@ -218,6 +220,8 @@ export async function evrakRotalari(app: FastifyInstance): Promise<void> {
         belge_no = ${g.belgeNo ?? null}, aciklama = ${g.aciklama ?? null}, guncelleme_zamani = now() WHERE id = ${id}`;
       await evrakSatirlariniYaz(tx, yetki, firmaId, id, g);
       await eksiStokDenetle(tx, eski as never);
+      await kaynakFisiniSil(tx, firmaId, 'stok', id);
+      await otomatikMuhasebe(tx, yetki, firmaId, 'stok', id);
       const sonraki = await evrakOku(tx, firmaId, id);
       await degisiklikKaydet(tx, yetki, { firmaId, islem: 'guncelle', tablo: 'stok_evrak', kayitId: id, onceki, sonraki, olay: 'StokEvrakiDegisti' });
       return sonraki;
@@ -232,6 +236,7 @@ export async function evrakRotalari(app: FastifyInstance): Promise<void> {
       const eski = await tx`DELETE FROM erp.stok_hareket WHERE evrak_id = ${id} RETURNING depo_id AS "depoId", urun_id AS "urunId"`;
       for (const c of eski) await tx`SELECT pg_advisory_xact_lock(hashtextextended(${c.depoId + ':' + c.urunId}, 0))`;
       await eksiStokDenetle(tx, eski as never);
+      await kaynakFisiniSil(tx, firmaId, 'stok', id);
       await tx`DELETE FROM erp.stok_evrak WHERE id = ${id}`;
       await degisiklikKaydet(tx, yetki, { firmaId, islem: 'sil', tablo: 'stok_evrak', kayitId: id, onceki, olay: 'StokEvrakiSilindi' });
     });
