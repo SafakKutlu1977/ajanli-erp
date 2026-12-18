@@ -53,25 +53,25 @@ import { EvrakMuhasebelestirme, Mizan, MuhasebeBaglantilari, MuhasebeFisDetay, M
 
 const MENU: { rota: string; ad: string; izin: string; ikon: IkonAdi; hedef?: string }[] = [
   { rota: 'panel', ad: 'Özet', izin: '', ikon: 'ozet' },
-  { rota: 'uyarilar', ad: 'Uyarılar', izin: '', ikon: 'uyari' },
-  { rota: 'asistan', ad: 'Asistan', izin: 'cari.oku|stok.oku', ikon: 'asistan' },
   { rota: 'finans', ad: 'Finans', izin: 'cari.oku', ikon: 'finans', hedef: 'cariler' },
-  { rota: 'musterimerkezi', ad: 'Müşteri Merkezi', izin: 'cari.oku', ikon: 'cariler' },
   { rota: 'muhasebe', ad: 'Muhasebe', izin: 'muhasebe.oku', ikon: 'muhasebe', hedef: 'muhhesaplar' },
-  { rota: 'satis', ad: 'Satış', izin: 'fatura.oku|siparis.oku', ikon: 'satis', hedef: 'satisfaturalari' },
-  { rota: 'satinalma', ad: 'Satınalma', izin: 'fatura.oku|siparis.oku', ikon: 'satinalma', hedef: 'alisfaturalari' },
+  { rota: 'stok', ad: 'Stok', izin: 'stok.oku', ikon: 'stok', hedef: 'stokkartlari' },
   { rota: 'teklifler', ad: 'Teklifler', izin: 'siparis.oku', ikon: 'teklif' },
   { rota: 'siparisler', ad: 'Siparişler', izin: 'siparis.oku', ikon: 'siparisler' },
-  { rota: 'sevkiyat', ad: 'Sevkiyat', izin: 'siparis.oku', ikon: 'kamyon' },
-  { rota: 'irsaliyeler', ad: 'İrsaliyeler', izin: 'siparis.oku', ikon: 'irsaliye' },
+  { rota: 'satis', ad: 'Satış', izin: 'fatura.oku|siparis.oku', ikon: 'satis', hedef: 'satisfaturalari' },
+  { rota: 'satinalma', ad: 'Satınalma', izin: 'fatura.oku|siparis.oku', ikon: 'satinalma', hedef: 'alisfaturalari' },
   { rota: 'edevlet', ad: 'E-Devlet', izin: 'fatura.oku|siparis.oku', ikon: 'gonder', hedef: 'efatura' },
+  { rota: 'sevkiyat', ad: 'Sevkiyat', izin: 'siparis.oku', ikon: 'kamyon' },
   { rota: 'depolar', ad: 'Depolar', izin: 'stok.oku', ikon: 'depolar' },
-  { rota: 'stok', ad: 'Stok', izin: 'stok.oku', ikon: 'stok', hedef: 'stokkartlari' },
+  { rota: 'musterimerkezi', ad: 'Müşteri Merkezi', izin: 'cari.oku', ikon: 'cariler' },
   { rota: 'yonetim', ad: 'Yönetim', izin: 'cari.oku', ikon: 'yonetim' },
   { rota: 'analiz', ad: 'Analiz', izin: 'cari.oku', ikon: 'analiz' },
   { rota: 'raporlar', ad: 'Raporlar', izin: 'cari.oku|stok.oku', ikon: 'raporlar' },
+  { rota: 'asistan', ad: 'Asistan', izin: 'cari.oku|stok.oku', ikon: 'asistan' },
   { rota: 'aktarim', ad: 'Veri aktarımı', izin: 'cari.yaz|stok.yaz|muhasebe.yaz', ikon: 'aktarim' },
   { rota: 'sistem', ad: 'Sistem', izin: 'firma.oku', ikon: 'ayarlar', hedef: 'devreyealma' },
+  { rota: 'uyarilar', ad: 'Uyarılar', izin: '', ikon: 'uyari' },
+  { rota: 'irsaliyeler', ad: 'İrsaliyeler', izin: 'siparis.oku', ikon: 'irsaliye' },
 ];
 
 const hashOku = () => location.hash.slice(1) || 'panel';
