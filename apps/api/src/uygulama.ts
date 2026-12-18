@@ -8,6 +8,7 @@ import { yetkiYukle, type Yetki } from './yetki.js';
 import { organizasyonRotalari } from './rotalar/organizasyon.js';
 import { cariRotalari } from './rotalar/cari.js';
 import { satisRotalari } from './rotalar/satis.js';
+import { numaralandirmaRotalari } from './rotalar/numaralandirma.js';
 import { satinalmaRotalari } from './rotalar/satinalma.js';
 import { stokRotalari } from './rotalar/stok.js';
 import { urunRotalari } from './rotalar/urun.js';
@@ -145,6 +146,7 @@ export function uygulamaOlustur(ayar: UygulamaAyarlari): FastifyInstance {
   app.register(organizasyonRotalari);
   app.register(cariRotalari);
   app.register(satisRotalari);
+  app.register(numaralandirmaRotalari);
   app.register(satinalmaRotalari);
   app.register(stokRotalari);
   app.register(urunRotalari);

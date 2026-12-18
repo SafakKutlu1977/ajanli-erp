@@ -5,6 +5,7 @@ import { Ikon } from '../bilesenler/Ikon';
 import type { IzgaraSutunu } from '../bilesenler/IzgaraAraclari';
 import { AltPanel, Islem, IslemGrubu, ListeDuzeni, ListeSecenekleri, OzetSerit, SayfaSerit, SecenekKutusu, useKalici, useKisayollar, useListeIzgarasi } from '../bilesenler/ListeDuzeni';
 import type { Fatura, FaturaAyarGirdisi, FaturaDurumu, FaturaSenaryo } from '../api/tipler';
+import { SeriSecPenceresi } from './EDevlet';
 import { ISTISNA_KODLARI, TEVKIFAT_KODLARI, alisFaturaTuru, satisFaturaTuru } from '@erp/ortak';
 
 const DURUM: Record<FaturaDurumu, { ad: string; sinif: string }> = {
@@ -186,6 +187,7 @@ export function FaturaDetaySayfasi({ id }: { id: string }) {
   const [yenile, setYenile] = useState(0);
   const [mesgul, setMesgul] = useState(false);
   const [islemHata, setIslemHata] = useState<string>();
+  const [seriAcik, setSeriAcik] = useState(false);
   const { veri: f, hata } = useVeri(() => api.fatura(firmaId, id), [firmaId, id, yenile]);
 
   const islem = async (fn: () => Promise<unknown>) => {
@@ -213,7 +215,7 @@ export function FaturaDetaySayfasi({ id }: { id: string }) {
       {f && (
         <ListeDuzeni panel={<>
           <IslemGrubu anahtar="faturadetay.islem" baslik="İşlemler">
-            {izin('fatura.yaz') && gonderilebilir && <Islem ikon="gonder" yazi={mesgul ? 'Gönderiliyor…' : 'Entegratöre gönder'} disabled={mesgul} onClick={() => islem(() => api.faturaGonder(firmaId, id))} />}
+            {izin('fatura.yaz') && gonderilebilir && <Islem ikon="gonder" yazi={mesgul ? 'Gönderiliyor…' : 'Onayla ve gönder'} disabled={mesgul} onClick={() => setSeriAcik(true)} />}
             {izin('fatura.yaz') && f.durum === 'gonderildi' && <Islem ikon="yenile" yazi="Durumu sorgula" disabled={mesgul} onClick={() => islem(() => api.faturaDurum(firmaId, id))} />}
             {f.yon === 'satis' && f.senaryo !== 'KAGIT' && <Islem ikon="indir" yazi="XML indir" disabled={mesgul} onClick={xmlIndir} />}
             <Islem ikon="yazdir" yazi="Yazdır" kisayol="Ctrl+P" onClick={() => print()} />
@@ -230,8 +232,11 @@ export function FaturaDetaySayfasi({ id }: { id: string }) {
           <div className={`durum-bandi ${DURUM[f.durum].sinif}`}>
             <FaturaDurumEtiketi durum={f.durum} />
             <span>{f.entegratorMesaj ?? (f.yon === 'alis' ? 'Alış faturası kaydedildi ve tedarikçinin cari hesabına işlendi.' : 'Fatura kesildi ve cari hesaba işlendi. Entegratöre gönderilmeyi bekliyor.')}</span>
+            {f.ebelgeNo && <span className="kod">e-Belge no <b>{f.ebelgeNo}</b></span>}
             <span className="kod">ETTN {f.ettn}</span>
           </div>
+          {f.yon === 'satis' && f.senaryo !== 'KAGIT' && <SeriSecPenceresi acik={seriAcik} kapat={() => setSeriAcik(false)} faturalar={[f]}
+            gonder={async (seriId) => { await api.faturaGonder(firmaId, id, seriId); setYenile((x) => x + 1); }} />}
           <section className="panel">
             <div className="fatura-taraflar">
               <div><small>{f.yon === 'satis' ? 'Alıcı' : 'Satıcı'}</small><b>{f.cariUnvan}</b>{f.cariVergiNo && <span className="kod">VKN/TCKN {f.cariVergiNo}</span>}</div>

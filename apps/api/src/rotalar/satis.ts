@@ -7,7 +7,7 @@ import type { FastifyInstance } from 'fastify';
 import type { TxSql } from '@erp/db';
 import { z } from 'zod';
 import {
-  ISTISNA_KODLARI, SATIS_FATURA_TURLERI, TEVKIFAT_KODLARI, faturaNo, gibTipi, iadeFisNo, satisFaturaHatasi, satisFaturaHesapla,
+  ISTISNA_KODLARI, SATIS_FATURA_TURLERI, TEVKIFAT_KODLARI, gibTipi, satisFaturaHatasi, satisFaturaHesapla,
   satisFaturaTuru, ublFaturaXml, alisFaturaTuru, type SatisFaturaGirdisi, type SatisFaturaTuru,
 } from '@erp/ortak';
 import { IsHatasi, bulunamadi } from '../hata.js';
@@ -16,6 +16,7 @@ import { degisiklikKaydet } from '../kayit.js';
 import { otomatikMuhasebe } from './muhasebe.js';
 import { depoKontrol, hareketYaz, urunKontrol } from './stok.js';
 import { faturaDetay } from './fatura.js';
+import { sistemNo } from './numaralandirma.js';
 
 const firmaParam = z.object({ firmaId: z.string().uuid() });
 const idParam = firmaParam.extend({ id: z.string().uuid() });
@@ -95,7 +96,7 @@ export async function satisFaturasiKes(tx: TxSql, yetki: Yetki, firmaId: string,
   const [{ sira }] = iade
     ? await tx`SELECT coalesce(max(sira), 0) + 1 AS sira FROM erp.fatura WHERE firma_id = ${firmaId} AND yon = 'satis' AND evrak_turu = 'iade'`
     : await tx`SELECT coalesce(max(sira), 0) + 1 AS sira FROM erp.fatura WHERE firma_id = ${firmaId} AND yon = 'satis' AND evrak_turu <> 'iade'`;
-  const no = iade ? iadeFisNo(Number(tarih.slice(0, 4)), sira) : faturaNo(firma.fatura_on_eki, Number(tarih.slice(0, 4)), sira);
+  const no = await sistemNo(tx, firmaId, iade ? 'satis_iade' : 'satis_fatura', tarih, sira);
   const [fa] = await tx`
     INSERT INTO erp.fatura (firma_id, yon, senaryo, tip, sira, no, cari_id, tarih, saat, ara_toplam, kdv_toplam, genel_toplam, aciklama, olusturan,
       evrak_turu, depo_id, satis_personeli_id, iade_nedeni_id, istisna_kodu, tevkifat_kodu, tevkifat_orani, tevkifat_tutari, iade_fatura_no, iade_fatura_tarihi)

@@ -131,7 +131,9 @@ describe('faturalama', () => {
     const fa = r.json();
     // 60×24 = 1440 (%1 KDV 14,40) + 1000×2×0,9 = 1800 (%20 KDV 360)
     expect(fa).toMatchObject({ yon: 'satis', senaryo: 'TICARIFATURA', durum: 'kesildi', araToplam: 3240, kdvToplam: 374.4, genelToplam: 3614.4 });
-    expect(fa.no).toMatch(/^ORB\d{4}0{8}1$/);
+    // Kesimde sistem numarası; GİB numarası gönderimde seriden verilir.
+    expect(fa.no).toMatch(/^SF-\d{4}-00001$/);
+    expect(fa.ebelgeNo).toBeNull();
     const [sonra] = await o.admin`SELECT coalesce(sum(borc - alacak), 0)::float8 AS b FROM erp.cari_hareket WHERE cari_id = ${k.musteri}`;
     expect(sonra.b - once.b).toBeCloseTo(3614.4, 2);
 
@@ -151,7 +153,11 @@ describe('faturalama', () => {
     expect(ikinci.satirlar).toHaveLength(1);
 
     const g = (await o.istek(merkez, 'POST', f(`/faturalar/${fa.id}/gonder`))).json();
-    expect(g).toMatchObject({ durum: 'gonderildi', entegrator: 'test' });
+    expect(g).toMatchObject({ durum: 'gonderildi', entegrator: 'test', ebelgeSeri: 'ORB' });
+    expect(g.ebelgeNo).toMatch(/^ORB\d{4}0{8}1$/);
+    const gx = await o.istek(merkez, 'GET', f(`/faturalar/${fa.id}/xml`));
+    expect(gx.body).toContain(`<cbc:ID>${g.ebelgeNo}</cbc:ID>`);
+    expect(gx.body).not.toContain(fa.no);
     expect((await o.istek(merkez, 'POST', f(`/faturalar/${fa.id}/gonder`))).statusCode).toBe(409);
     expect((await o.istek(merkez, 'POST', f(`/faturalar/${fa.id}/durum`))).json().durum).toBe('kabul');
   });

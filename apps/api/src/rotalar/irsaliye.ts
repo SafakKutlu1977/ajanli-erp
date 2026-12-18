@@ -7,6 +7,7 @@ import { firmaIzniGerekli, izinVarMi, type Yetki } from '../yetki.js';
 import { degisiklikKaydet } from '../kayit.js';
 import { depoKontrol, hareketYaz, urunKontrol } from './stok.js';
 import { tanimKontrol } from './satis.js';
+import { onEkGetir, seriSec } from './numaralandirma.js';
 
 const firmaParam = z.object({ firmaId: z.string().uuid() });
 const idParam = firmaParam.extend({ id: z.string().uuid() });
@@ -40,10 +41,13 @@ export async function irsaliyeNumarasi(tx: TxSql, firmaId: string, yon: 'satis' 
   await tx`SELECT pg_advisory_xact_lock(hashtextextended(${firmaId + ':irsaliye'}, 0))`;
   const yil = tarih.slice(0, 4);
   const [f] = await tx`SELECT irsaliye_on_eki FROM erp.firma WHERE id = ${firmaId}`;
-  const onEk: string | null = yon === 'satis' ? f?.irsaliye_on_eki ?? null : null;
-  const kalip = onEk ? `${onEk}${yil}%` : `${yon === 'satis' ? 'IRS' : 'AIR'}-${yil}-%`;
+  // e-İrsaliye numarası varsayılan e-İrsaliye serisinden (yoksa ayarlardaki ön ekten); kâğıt irsaliye sistem ön ekiyle.
+  const seri = yon === 'satis' ? (await seriSec(tx, firmaId, ['eirsaliye']))?.kod ?? f?.irsaliye_on_eki ?? null : null;
+  const onEk: string | null = seri;
+  const ic = await onEkGetir(tx, firmaId, yon === 'satis' ? 'irsaliye_satis' : 'irsaliye_alis');
+  const kalip = onEk ? `${onEk}${yil}%` : `${ic}-${yil}-%`;
   const [{ sira }] = await tx`SELECT coalesce(max(sira), 0) + 1 AS sira FROM erp.irsaliye WHERE firma_id = ${firmaId} AND no LIKE ${kalip}`;
-  const no = onEk ? irsaliyeNo(onEk, Number(yil), sira) : `${yon === 'satis' ? 'IRS' : 'AIR'}-${yil}-${String(sira).padStart(5, '0')}`;
+  const no = onEk ? irsaliyeNo(onEk, Number(yil), sira) : `${ic}-${yil}-${String(sira).padStart(5, '0')}`;
   return { sira: sira as number, no, gib: !!onEk };
 }
 

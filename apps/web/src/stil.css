@@ -1393,3 +1393,20 @@ tr.uyari-satir td { background: rgba(245, 158, 11, 0.08); }
 .ebelge-ayar.eksik b{color:#b45309}
 .ebelge-eslestirme{display:grid;gap:14px}
 .islem-grubu-icerik button.ebelge-durum span{white-space:normal;line-height:1.25;overflow:visible;text-overflow:clip}
+
+/* ---------------------------------------------------------------- Seri tanımları ve evrak numaraları */
+.seri-tablo .seri-grup th{background:var(--vurgu-acik);color:var(--ink);text-align:left;font-weight:700;padding:8px 10px}
+.seri-tablo .seri-grup th .ikon{vertical-align:-3px;color:var(--vurgu)}
+.seri-tablo .seri-grup small{color:var(--soluk);font-weight:400;margin-left:6px}
+.seri-tablo tr.secili td{background:light-dark(#fff4ec,#3a2028)}
+.seri-tablo .ikon{color:var(--iyi)}
+.seri-son{font-size:13px;margin:4px}
+.seri-form{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px}
+.secenek-kartlari.dikey{grid-template-columns:1fr}
+.secenek-kartlari button.secili,.secenek-kartlari button[aria-checked="true"]{border-color:var(--vurgu);box-shadow:inset 0 0 0 1px var(--vurgu)}
+.seri-alanlar{display:grid;gap:12px;align-content:start}
+.seri-kod{font-size:22px;letter-spacing:.3em;text-transform:uppercase;max-width:140px}
+input.on-ek{max-width:110px;letter-spacing:.15em}
+input.gecersiz{border-color:var(--vurgu)}
+.hata-metin{color:var(--vurgu)}
+@media (max-width:700px){.seri-form{grid-template-columns:1fr}}

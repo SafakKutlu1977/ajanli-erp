@@ -17,7 +17,7 @@ import { SirketBilgileriSayfasi } from './sayfalar/SirketBilgileri';
 import { DevreyeAlma } from './sayfalar/DevreyeAlma';
 import { SistemMenusu, sistemRotasiMi } from './bilesenler/SistemMenusu';
 import { EDevletMenusu, edevletRotasiMi } from './bilesenler/EDevletMenusu';
-import { EBelgeAyarlari, EBelgeEslestirme, EBelgeKutusu, type Kutu } from './sayfalar/EDevlet';
+import { EBelgeAyarlari, EBelgeEslestirme, EBelgeKutusu, EBelgeSeriTanimlari, EvrakNumaralari, type Kutu } from './sayfalar/EDevlet';
 import { Urunler } from './sayfalar/Urunler';
 import { UrunKartiSayfasi } from './sayfalar/UrunKarti';
 import { Depolar } from './sayfalar/Depolar';
@@ -197,6 +197,8 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
   else if (rota === 'efatura-gelen' || rota === 'eirsaliye-gelen') sayfa = <EBelgeKutusu key={rota} kutu={rota.slice(0, -6) as Kutu} gelen />;
   else if (rota === 'ebelgeeslestirme') sayfa = <EBelgeEslestirme />;
   else if (rota === 'ebelgeayarlari') sayfa = <EBelgeAyarlari />;
+  else if (rota === 'ebelgeseriler') sayfa = <EBelgeSeriTanimlari />;
+  else if (rota === 'numaralandirma') sayfa = <EvrakNumaralari />;
   else if (rota === 'irsaliyeler') sayfa = <Irsaliyeler />;
   else if (rota.startsWith('irsaliye-')) sayfa = <IrsaliyeDetaySayfasi key={rota} id={rota.slice(9)} />;
   else if (rota.startsWith('sevk-')) sayfa = <SevkiyatDetaySayfasi key={rota} id={rota.slice(5)} />;

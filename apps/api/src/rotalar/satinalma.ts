@@ -6,7 +6,8 @@
 import type { FastifyInstance } from 'fastify';
 import type { TxSql } from '@erp/db';
 import { z } from 'zod';
-import { ALIS_FATURA_TURLERI, alisFaturaHatasi, alisFaturaHesapla, alisFaturaTuru, alisIadeFisNo, type AlisFaturaGirdisi, type AlisFaturaTuru } from '@erp/ortak';
+import { ALIS_FATURA_TURLERI, alisFaturaHatasi, alisFaturaHesapla, alisFaturaTuru, type AlisFaturaGirdisi, type AlisFaturaTuru } from '@erp/ortak';
+import { sistemNo } from './numaralandirma.js';
 import { IsHatasi, bulunamadi } from '../hata.js';
 import { firmaIzniGerekli, type Yetki } from '../yetki.js';
 import { degisiklikKaydet } from '../kayit.js';
@@ -72,7 +73,7 @@ export async function alisFaturasiKaydet(tx: TxSql, yetki: Yetki, firmaId: strin
   const [{ sira }] = iade
     ? await tx`SELECT coalesce(max(sira), 0) + 1 AS sira FROM erp.fatura WHERE firma_id = ${firmaId} AND yon = 'alis' AND evrak_turu = 'alis_iade'`
     : await tx`SELECT coalesce(max(sira), 0) + 1 AS sira FROM erp.fatura WHERE firma_id = ${firmaId} AND yon = 'alis' AND evrak_turu <> 'alis_iade'`;
-  const no = iade ? alisIadeFisNo(Number(tarih.slice(0, 4)), sira) : g.belgeNo!.trim();
+  const no = iade ? await sistemNo(tx, firmaId, 'alis_iade', tarih, sira) : g.belgeNo!.trim();
   const [cakisan] = await tx`SELECT 1 FROM erp.fatura WHERE firma_id = ${firmaId} AND yon = 'alis' AND no = ${no}`;
   if (cakisan) throw new IsHatasi(409, 'belge_no_kullaniliyor', `${no} numaralı alış faturası zaten kayıtlı.`);
   const [fa] = await tx`

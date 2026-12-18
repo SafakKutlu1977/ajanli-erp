@@ -14,6 +14,7 @@ import { bosFiyatAyar, bosKart } from './urunKarti';
 import { epostaGecerliMi, teklifEpostaKonusu, teklifNo } from '@erp/ortak';
 import type { TeklifDetay, TeklifGirdisi, TeklifSatir, StokTanim, StokParti, FiyatListesiSatiri, TopluGuncellemeAlanlari } from './tipler';
 import type { CariGirdisi, SatisTanim, SatisRaporSatiri } from './tipler';
+import { EVRAK_NUMARALARI, ebelgeNo, evrakNo, evrakOnEki, ublNoDegistir, uygunSeriTurleri, type EBelgeSeriTuru, type EvrakNumaraTuru } from '@erp/ortak';
 import { irsaliyeHatasi, irsaliyeTuru, type IrsaliyeTuru, type SiparissizIrsaliyeGirdisi } from '@erp/ortak';
 import { alisFaturaHatasi, alisFaturaHesapla, alisFaturaTuru, alisIadeFisNo, type AlisFaturaGirdisi } from '@erp/ortak';
 import { ISTISNA_KODLARI, TEVKIFAT_KODLARI, type SatisFaturaGirdisi, gibTipi, iadeFisNo, satisFaturaHatasi, satisFaturaHesapla, satisFaturaTuru } from '@erp/ortak';
@@ -62,7 +63,10 @@ interface DemoCek {
   id: string; firmaId: string; tur: CekTuru; yon: CekYonu; no: string; banka: string | null; sube: string | null; hesapNo: string | null; kesideci: string | null;
   tutar: number; vade: string; durum: CekDurumu; cariId: string | null; sonCariId: string | null; girisEvrakId: string; sonEvrakId: string;
 }
+interface DemoSeri { id: string; firmaId: string; tur: EBelgeSeriTuru; kod: string; aciklama: string | null; aktif: boolean; varsayilan: boolean; zaman: number }
 interface Durum extends MuhasebeDurumu {
+  ebelgeSeriler?: DemoSeri[];
+  evrakNumaralari?: Partial<Record<EvrakNumaraTuru, string>>;
   finansHesaplar?: DemoFinansHesap[];
   finansEvraklar?: DemoFinansEvrak[];
   cekler?: DemoCek[];
@@ -350,7 +354,7 @@ export function demoApi(): Api & { sifirla(): void } {
     const tek = siparisler.length === 1;
     const irsNolar = [...new Set(kalemler.filter((k) => k.ir).map((k) => k.ir!.no))];
     const sira = Math.max(0, ...d.faturalar.filter((x) => x.firmaId === firmaId && x.yon === yon && x.evrakTuru !== 'iade' && x.evrakTuru !== 'alis_iade').map((x) => x.sira)) + 1;
-    const no = satis ? faturaNo(firma.ayar!.faturaOnEki, Number(tarih.slice(0, 4)), sira) : g.belgeNo!;
+    const no = satis ? evrakNo(onEk('satis_fatura'), Number(tarih.slice(0, 4)), sira) : g.belgeNo!;
     const fs = kalemler.map(({ x, miktar }, i) => ({ id: yeniId(), sira: i + 1, urunId: x.urunId, urunKodu: x.urunKodu, urunAdi: x.urunAdi, birim: x.birim,
       miktar, birimFiyat: x.birimFiyat, iskontoOrani: x.iskontoOrani, kdvOrani: x.kdvOrani,
       tutar: satirTutari({ miktar, birimFiyat: x.birimFiyat, iskontoOrani: x.iskontoOrani, kdvOrani: x.kdvOrani }) }));
@@ -420,16 +424,42 @@ export function demoApi(): Api & { sifirla(): void } {
       faturalar: i.faturaIdler.map((fid) => d.faturalar.find((f) => f.id === fid)).filter((f): f is DemoFatura => !!f)
         .map((f) => ({ id: f.id, no: f.no, tarih: f.tarih, genelToplam: f.genelToplam, durum: f.durum })) };
   };
-  /** Satışta e-İrsaliye ön eki varsa GİB numarası, yoksa IRS-/AIR- sırası. */
+  // ---------------------------------------------------------------- Numaralandırma
+  const onEk = (evrak: EvrakNumaraTuru) => evrakOnEki(evrak, d.evrakNumaralari);
+  /** e-Belge seri grupları; ilk açılışta fatura ayarlarındaki ön eklerden ve örnek serilerden kurulur. */
+  const seriler = () => {
+    if (!d.ebelgeSeriler) {
+      const l: DemoSeri[] = (d.ebelgeSeriler = []);
+      const ekle = (firmaId: string, tur: EBelgeSeriTuru, kod: string, aciklama: string, varsayilan = false) => {
+        if (!l.some((x) => x.firmaId === firmaId && x.kod === kod)) l.push({ id: yeniId(), firmaId, tur, kod, aciklama, aktif: true, varsayilan, zaman: Date.now() + l.length });
+      };
+      for (const f of d.firmalar) {
+        if (f.ayar?.faturaOnEki) ekle(f.id, 'efatura', f.ayar.faturaOnEki, 'e-Fatura serisi', true);
+        if (f.ayar?.irsaliyeOnEki) ekle(f.id, 'eirsaliye', f.ayar.irsaliyeOnEki, 'e-İrsaliye serisi', true);
+      }
+      if (d.firmalar.some((f) => f.id === 'f-merkez')) {
+        ekle('f-merkez', 'efatura', 'ORY', 'e-Fatura yedek serisi');
+        ekle('f-merkez', 'earsiv', 'ORA', 'e-Arşiv faturası', true);
+        ekle('f-merkez', 'eticaret', 'ORT', 'E-ticaret e-Arşiv faturası', true);
+        ekle('f-merkez', 'eihracat', 'ORX', 'İhracat faturası', true);
+      }
+      // Eski veride e-Belge faturalarının numarası GİB numarasıdır.
+      for (const fa of d.faturalar) if (fa.yon === 'satis' && fa.senaryo !== 'KAGIT' && /^[A-Z0-9]{3}\d{13}$/.test(fa.no)) fa.ebelgeNo = fa.no;
+    }
+    return d.ebelgeSeriler;
+  };
+  const varsayilanSeri = (firmaId: string, turler: EBelgeSeriTuru[]) => seriler().filter((x) => x.firmaId === firmaId && x.aktif && turler.includes(x.tur))
+    .sort((a, b) => turler.indexOf(a.tur) - turler.indexOf(b.tur) || Number(b.varsayilan) - Number(a.varsayilan) || a.zaman - b.zaman)[0];
+  /** Satışta e-İrsaliye serisi varsa GİB numarası, yoksa sistem ön ekiyle (IRS-/AIR-) sıra. */
   const irsaliyeNumarasi = (firmaId: string, yon: 'satis' | 'alis', tarih: string, gib = true) => {
     const yil = tarih.slice(0, 4);
     const liste = irsaliyeListesi().filter((x) => x.firmaId === firmaId);
-    const onEk = gib && yon === 'satis' ? d.firmalar.find((f) => f.id === firmaId)?.ayar?.irsaliyeOnEki : undefined;
-    if (onEk) {
-      const sira = Math.max(0, ...liste.filter((x) => x.no.startsWith(onEk + yil)).map((x) => x.sira)) + 1;
-      return { sira, no: irsaliyeNo(onEk, Number(yil), sira), gib: true };
+    const seri = gib && yon === 'satis' ? varsayilanSeri(firmaId, ['eirsaliye'])?.kod ?? d.firmalar.find((f) => f.id === firmaId)?.ayar?.irsaliyeOnEki : undefined;
+    if (seri) {
+      const sira = Math.max(0, ...liste.filter((x) => x.no.startsWith(seri + yil)).map((x) => x.sira)) + 1;
+      return { sira, no: irsaliyeNo(seri, Number(yil), sira), gib: true };
     }
-    const on = `${yon === 'satis' ? 'IRS' : 'AIR'}-${yil}-`;
+    const on = `${onEk(yon === 'satis' ? 'irsaliye_satis' : 'irsaliye_alis')}-${yil}-`;
     const sira = Math.max(0, ...liste.filter((x) => x.no.startsWith(on)).map((x) => x.sira)) + 1;
     return { sira, no: on + String(sira).padStart(5, '0'), gib: false };
   };
@@ -1197,7 +1227,7 @@ export function demoApi(): Api & { sifirla(): void } {
     const istisnaKodu = tur.kdvSifir ? (tur.istisnaKodu ?? g.istisnaKodu ?? null) : null;
     const senaryo: FaturaSenaryo = iade ? 'KAGIT' : cari.efaturaMukellefi ? 'TICARIFATURA' : 'EARSIVFATURA';
     const sira = Math.max(0, ...d.faturalar.filter((x) => x.firmaId === firmaId && x.yon === 'satis' && (x.evrakTuru === 'iade') === iade).map((x) => x.sira)) + 1;
-    const no = iade ? iadeFisNo(Number(tarih.slice(0, 4)), sira) : faturaNo(firma.ayar!.faturaOnEki, Number(tarih.slice(0, 4)), sira);
+    const no = evrakNo(onEk(iade ? 'satis_iade' : 'satis_fatura'), Number(tarih.slice(0, 4)), sira);
     const ettn = crypto.randomUUID();
     const fs = hesap.satirlar.map((x, i) => ({ id: yeniId(), sira: i + 1, urunId: urunler[i].id, urunKodu: urunler[i].kod, urunAdi: urunler[i].ad, birim: urunler[i].birim,
       miktar: x.miktar, birimFiyat: x.birimFiyat, iskontoOrani: x.iskontoOrani, kdvOrani: x.kdvOrani, tutar: x.tutar, aciklama: g.satirlar[i].aciklama ?? null }));
@@ -1266,7 +1296,7 @@ export function demoApi(): Api & { sifirla(): void } {
     const n = new Date();
     const saat = `${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}:00`;
     const sira = Math.max(0, ...d.faturalar.filter((x) => x.firmaId === firmaId && x.yon === 'alis' && (x.evrakTuru === 'alis_iade') === iade).map((x) => x.sira)) + 1;
-    const no = iade ? alisIadeFisNo(Number(tarih.slice(0, 4)), sira) : g.belgeNo!.trim();
+    const no = iade ? evrakNo(onEk('alis_iade'), Number(tarih.slice(0, 4)), sira) : g.belgeNo!.trim();
     if (d.faturalar.some((x) => x.firmaId === firmaId && x.yon === 'alis' && x.no === no)) throw hata(409, 'belge_no_kullaniliyor', `${no} numaralı alış faturası zaten kayıtlı.`);
     const fs = hesap.satirlar.map((x, i) => ({ id: yeniId(), sira: i + 1, urunId: urunler[i].id, urunKodu: urunler[i].kod, urunAdi: urunler[i].ad, birim: urunler[i].birim,
       miktar: x.miktar, birimFiyat: x.birimFiyat, iskontoOrani: x.iskontoOrani, kdvOrani: x.kdvOrani, tutar: x.tutar, aciklama: g.satirlar[i].aciklama ?? null }));
@@ -2243,17 +2273,79 @@ export function demoApi(): Api & { sifirla(): void } {
       if (!f.xml) throw hata(404, 'bulunamadi', 'Fatura XML bulunamadı.');
       return bekle(f.xml);
     },
-    async faturaGonder(firmaId, id) {
+    async faturaGonder(firmaId, id, seriId) {
       izin(firmaId, 'fatura.yaz');
       const f = faturaBul(firmaId, id);
       if (f.yon !== 'satis' || f.senaryo === 'KAGIT') throw hata(409, 'gecersiz_durum', 'Yalnızca e-Fatura ve e-Arşiv satış faturaları gönderilir.');
       if (!['kesildi', 'hata'].includes(f.durum)) throw hata(409, 'gecersiz_durum', 'Bu fatura zaten gönderildi.');
+      // GİB numarası ilk gönderimde seçilen seriden verilir.
+      if (!f.ebelgeNo) {
+        const turler = uygunSeriTurleri(f.senaryo, f.evrakTuru);
+        const seri = seriId ? seriler().find((x) => x.id === seriId && x.firmaId === firmaId && x.aktif && turler.includes(x.tur))
+          : varsayilanSeri(firmaId, turler) ?? (f.senaryo === 'EARSIVFATURA' ? varsayilanSeri(firmaId, ['efatura']) : undefined);
+        if (seriId && !seri) throw hata(400, 'gecersiz_girdi', 'Seçilen seri bu fatura için kullanılamaz.');
+        if (!seri) throw hata(409, 'seri_yok', 'Önce E-Devlet › Seri tanımlarından bu belge türü için seri ekleyin.');
+        const yil = Number(f.tarih.slice(0, 4));
+        const sira = Math.max(0, ...d.faturalar.filter((x) => x.firmaId === firmaId && x.ebelgeNo?.startsWith(`${seri.kod}${yil}`)).map((x) => Number(x.ebelgeNo!.slice(7)))) + 1;
+        f.ebelgeNo = ebelgeNo(seri.kod, yil, sira);
+        f.ebelgeSeri = seri.kod;
+        if (f.xml) f.xml = ublNoDegistir(f.xml, f.no, f.ebelgeNo);
+      }
       const earsiv = f.senaryo === 'EARSIVFATURA';
       Object.assign(f, { durum: earsiv ? 'kabul' : 'gonderildi', entegrator: 'test', gonderimZamani: new Date().toISOString(),
         entegratorMesaj: earsiv ? 'Test: e-Arşiv faturası oluşturuldu ve rapora eklendi' : 'Test: fatura alıcının posta kutusuna iletildi' });
       kaydet();
       await new Promise((r) => setTimeout(r, 500));
       return bekle(faturaDisari(f));
+    },
+    async ebelgeSeriler(firmaId) {
+      izin(firmaId, 'fatura.oku');
+      const son = (kod: string) => {
+        const m = new Map<number, { yil: number; sira: number; tarih: string }>();
+        const nolar = [...d.faturalar.filter((x) => x.firmaId === firmaId && x.ebelgeNo).map((x) => ({ no: x.ebelgeNo!, tarih: x.tarih })),
+          ...irsaliyeListesi().filter((x) => x.firmaId === firmaId).map((x) => ({ no: x.no, tarih: x.tarih }))];
+        for (const { no, tarih } of nolar) {
+          if (!no.startsWith(kod) || !/^[A-Z0-9]{3}\d{13}$/.test(no)) continue;
+          const yil = Number(no.slice(3, 7)); const sira = Number(no.slice(7));
+          const o = m.get(yil);
+          m.set(yil, { yil, sira: Math.max(o?.sira ?? 0, sira), tarih: o && o.tarih > tarih ? o.tarih : tarih });
+        }
+        return [...m.values()].sort((a, b) => b.yil - a.yil);
+      };
+      return bekle(seriler().filter((x) => x.firmaId === firmaId).sort((a, b) => a.tur.localeCompare(b.tur) || a.kod.localeCompare(b.kod))
+        .map(({ firmaId: _f, zaman: _z, ...x }) => ({ ...x, sonNumaralar: son(x.kod) })));
+    },
+    async ebelgeSeriKaydet(firmaId, g, id) {
+      izin(firmaId, 'fatura.yaz');
+      const kod = (g.kod ?? '').trim().toUpperCase();
+      if (!/^[A-Z0-9]{3}$/.test(kod)) throw hata(400, 'gecersiz_girdi', 'Seri tam 3 harf ya da rakam olmalı (ör. AYM).');
+      const l = seriler();
+      if (l.some((x) => x.firmaId === firmaId && x.kod === kod && x.id !== id)) throw hata(409, 'kod_kullaniliyor', `${kod} serisi zaten tanımlı.`);
+      const once = id ? l.find((x) => x.id === id && x.firmaId === firmaId) : undefined;
+      if (id && !once) throw hata(404, 'bulunamadi', 'Seri bulunamadı.');
+      if (once && (once.kod !== kod || once.tur !== g.tur) && d.faturalar.some((x) => x.firmaId === firmaId && x.ebelgeNo?.startsWith(once.kod))) {
+        throw hata(409, 'cakisma', 'Bu seriyle belge gönderildi; kodu ve türü değiştirilemez. Pasife alıp yeni seri ekleyin.');
+      }
+      const aktif = g.aktif ?? true; const varsayilan = !!g.varsayilan && aktif;
+      if (varsayilan) l.forEach((x) => { if (x.firmaId === firmaId && x.tur === g.tur) x.varsayilan = false; });
+      const x: DemoSeri = { id: id ?? yeniId(), firmaId, tur: g.tur, kod, aciklama: g.aciklama?.trim() || null, aktif, varsayilan, zaman: once?.zaman ?? Date.now() };
+      if (once) Object.assign(once, x); else l.push(x);
+      kaydet();
+      const { firmaId: _f, zaman: _z, ...disari } = x;
+      return bekle(disari);
+    },
+    async evrakNumaralari(firmaId) {
+      izin(firmaId, 'fatura.oku');
+      return bekle(EVRAK_NUMARALARI.map((e) => ({ evrak: e.evrak, onEk: onEk(e.evrak) })));
+    },
+    async evrakNumaraKaydet(firmaId, g) {
+      izin(firmaId, 'fatura.yaz');
+      const l = g.map((x) => ({ evrak: x.evrak, onEk: x.onEk.trim().toUpperCase() }));
+      if (l.some((x) => !/^[A-Z]{2,4}$/.test(x.onEk))) throw hata(400, 'gecersiz_girdi', 'Ön ek 2-4 büyük harf olmalı (ör. SF).');
+      if (new Set(l.map((x) => x.onEk)).size !== l.length) throw hata(400, 'gecersiz_girdi', 'Her evrak türünün ön eki farklı olmalı.');
+      d.evrakNumaralari = { ...d.evrakNumaralari, ...Object.fromEntries(l.map((x) => [x.evrak, x.onEk])) };
+      kaydet();
+      return bekle({ tamam: true });
     },
     async faturaDurum(firmaId, id) {
       izin(firmaId, 'fatura.yaz');

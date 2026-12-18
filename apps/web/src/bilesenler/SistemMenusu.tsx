@@ -9,11 +9,11 @@ export const SISTEM_MENUSU: Grup[] = [
     [{ yazi: 'Uyarılar', rota: 'uyarilar', ikon: 'uyari' }, { yazi: 'Veri aktarımı', rota: 'aktarim', ikon: 'aktarim' }],
   ] },
   { baslik: 'Ayarlar', sutunlar: [
-    [{ yazi: 'e-Belge ayarları', rota: 'ebelgeayarlari', ikon: 'ayarlar' }],
+    [{ yazi: 'e-Belge ayarları', rota: 'ebelgeayarlari', ikon: 'ayarlar' }, { yazi: 'Evrak numaraları', rota: 'numaralandirma', ikon: 'etiket' }],
   ] },
 ];
 
-export const sistemRotasiMi = (rota: string) => rota === 'sistem' || rota === 'devreyealma' || rota === 'sirketbilgileri' || rota === 'ebelgeayarlari';
+export const sistemRotasiMi = (rota: string) => rota === 'sistem' || rota === 'devreyealma' || rota === 'sirketbilgileri' || rota === 'ebelgeayarlari' || rota === 'numaralandirma';
 
 export function SistemMenusu({ rota }: { rota: string }) {
   return <SeritMenu modul="Sistem" ikon="ayarlar" anahtar="erp.sistemmenu.acik" menu={SISTEM_MENUSU} rota={rota} aktifMi={(o: Oge, r: string) => o.rota === r || (r === 'sistem' && o.rota === 'devreyealma')} />;

@@ -5,13 +5,13 @@
  */
 import { useMemo, useState, type ReactNode } from 'react';
 import { useBaglam } from '../baglam';
-import { Durum, bugun, hataMesaji, tarih, tl, useVeri } from '../bilesenler/ortak';
+import { Durum, Pencere, bugun, hataMesaji, tarih, tl, useVeri } from '../bilesenler/ortak';
 import { Ikon, type IkonAdi } from '../bilesenler/Ikon';
 import type { IzgaraSutunu } from '../bilesenler/IzgaraAraclari';
 import { Islem, IslemGrubu, ListeDuzeni, OzetSerit, SayfaSerit, useKisayollar, useListeIzgarasi } from '../bilesenler/ListeDuzeni';
 import { FaturaAyarlari } from './Faturalar';
-import type { Fatura, FaturaDurumu, Irsaliye } from '../api/tipler';
-import { ALIS_FATURA_TURLERI, IRSALIYE_TURLERI, SATIS_FATURA_TURLERI, alisFaturaTuru, irsaliyeTuru, satisFaturaTuru } from '@erp/ortak';
+import type { EBelgeSeri, Fatura, FaturaDurumu, Irsaliye } from '../api/tipler';
+import { ALIS_FATURA_TURLERI, EBELGE_SERI_TURLERI, EVRAK_NUMARALARI, IRSALIYE_TURLERI, SATIS_FATURA_TURLERI, alisFaturaTuru, evrakNo, evrakOnEkiHatasi, irsaliyeTuru, satisFaturaTuru, uygunSeriTurleri, type EBelgeSeriTuru } from '@erp/ortak';
 
 export type Kutu = 'efatura' | 'earsiv' | 'eirsaliye';
 /** Posta kutusunda tek satır: fatura ya da irsaliye. */
@@ -20,6 +20,7 @@ interface Belge {
   tutar: number; durum: string; mesaj: string | null; ettn: string | null; xml: boolean;
   /** İrsaliye sevkiyattan doğduysa gönderim sevkiyat üzerinden yapılır. */
   sevkiyatId?: string | null; ac: string;
+  ebelgeNo?: string | null; evrakTuru?: string | null;
 }
 interface DurumSecenegi { kod: string; ad: string; ikon: IkonAdi; sinif: string; kosul: (b: Belge) => boolean }
 
@@ -69,7 +70,8 @@ const faturaTurAdi = (f: Fatura) => (f.yon === 'alis' ? alisFaturaTuru(f.evrakTu
 const senaryoAdi = (s: string) => ({ TICARIFATURA: 'Ticari', TEMELFATURA: 'Temel', EARSIVFATURA: 'e-Arşiv', KAGIT: 'Kâğıt' }[s] ?? s);
 
 const faturadan = (f: Fatura): Belge => ({ id: f.id, no: f.no, tarih: f.tarih, cariId: f.cariId, cariKodu: f.cariKodu ?? '', cariUnvan: f.cariUnvan,
-  tur: faturaTurAdi(f), senaryo: f.senaryo, tutar: f.genelToplam, durum: f.durum, mesaj: f.entegratorMesaj, ettn: f.ettn, xml: f.yon === 'satis', ac: `fatura-${f.id}` });
+  tur: faturaTurAdi(f), senaryo: f.senaryo, tutar: f.genelToplam, durum: f.durum, mesaj: f.entegratorMesaj, ettn: f.ettn, xml: f.yon === 'satis', ac: `fatura-${f.id}`,
+  ebelgeNo: f.yon === 'satis' ? f.ebelgeNo ?? null : f.no, evrakTuru: f.evrakTuru ?? null });
 const irsaliyeden = (i: Irsaliye): Belge => ({ id: i.id, no: i.no, tarih: i.tarih, cariId: i.cariId, cariKodu: i.cariKodu, cariUnvan: i.cariUnvan,
   tur: irsaliyeTuru(i.evrakTuru, i.yon).ad, senaryo: i.sevkiyatNo ? `Sevkiyat ${i.sevkiyatNo}` : 'Temel irsaliye', tutar: i.tutar,
   durum: i.eDurum ?? 'kagit', mesaj: i.entegratorMesaj ?? null, ettn: i.ettn, xml: i.xmlVar, sevkiyatId: i.sevkiyatId, ac: `irsaliye-${i.id}` });
@@ -100,7 +102,9 @@ export function EBelgeKutusu({ kutu, gelen = false }: { kutu: Kutu; gelen?: bool
   const gonderilebilir = (b: Belge) => !gelen && (kutu === 'eirsaliye' ? ['hazir', 'hata'].includes(b.durum) : ['kesildi', 'hata'].includes(b.durum));
   const sorgulanabilir = (b: Belge) => !gelen && b.durum === 'gonderildi';
   const sutunlar: IzgaraSutunu<Belge>[] = [
-    { ad: 'no', baslik: kutu === 'eirsaliye' ? 'İrsaliye no' : 'Fatura no', deger: (b) => b.no, goster: (b) => <span className="kod">{b.no}</span> },
+    { ad: 'no', baslik: kutu === 'eirsaliye' ? 'İrsaliye no' : 'Evrak no', deger: (b) => b.no, goster: (b) => <span className="kod">{b.no}</span> },
+    ...(kutu !== 'eirsaliye' ? [{ ad: 'ebelge', baslik: 'e-Belge no', deger: (b: Belge) => b.ebelgeNo ?? '',
+      goster: (b: Belge) => (b.ebelgeNo ? <span className="kod"><b>{b.ebelgeNo}</b></span> : <small className="soluk">Gönderimde verilir</small>) }] : []),
     { ad: 'tarih', baslik: 'Tarih', deger: (b) => b.tarih, metin: (b) => tarih(b.tarih), goster: (b) => tarih(b.tarih) },
     { ad: 'cariKodu', baslik: 'Cari kodu', deger: (b) => b.cariKodu, goster: (b) => <span className="kod">{b.cariKodu}</span> },
     { ad: 'cari', baslik: 'Cari hesap adı', deger: (b) => b.cariUnvan, goster: (b) => <b>{b.cariUnvan}</b> },
@@ -136,7 +140,8 @@ export function EBelgeKutusu({ kutu, gelen = false }: { kutu: Kutu; gelen?: bool
     setMesaj(hatalar.length ? { hata: true, metin: <>{l.length - hatalar.length} belge {ad}; {hatalar.length} hata: {hatalar.join(' · ')}</> }
       : { metin: `${l.length} belge ${ad}.` });
   };
-  const gonder = () => toplu('entegratöre gönderildi', gonderilebilir, (b) => (kutu !== 'eirsaliye' ? api.faturaGonder(firmaId, b.id)
+  const [seriAcik, setSeriAcik] = useState(false);
+  const gonder = (seriId?: string) => toplu('entegratöre gönderildi', gonderilebilir, (b) => (kutu !== 'eirsaliye' ? api.faturaGonder(firmaId, b.id, seriId)
     : b.sevkiyatId ? api.irsaliyeGonder(firmaId, b.sevkiyatId) : api.irsaliyeEGonder(firmaId, b.id)));
   const sorgula = () => toplu('sorgulandı', sorgulanabilir, (b) => (kutu !== 'eirsaliye' ? api.faturaDurum(firmaId, b.id)
     : b.sevkiyatId ? api.irsaliyeDurum(firmaId, b.sevkiyatId) : api.irsaliyeEDurum(firmaId, b.id)));
@@ -189,7 +194,7 @@ export function EBelgeKutusu({ kutu, gelen = false }: { kutu: Kutu; gelen?: bool
         )}
         <IslemGrubu anahtar={`ebelge.${kutu}.islem`} baslik="İşlemler">
           {yetki && !gelen && <Islem ikon="gonder" yazi={hedef.filter(gonderilebilir).length > 1 ? `Onayla ve gönder (${hedef.filter(gonderilebilir).length})` : 'Onayla ve gönder'}
-            disabled={mesgul || !hedef.some(gonderilebilir)} onClick={gonder} />}
+            disabled={mesgul || !hedef.some(gonderilebilir)} onClick={() => (kutu === 'eirsaliye' ? gonder() : setSeriAcik(true))} />}
           {yetki && !gelen && <Islem ikon="yenile" yazi="Durum sorgula" disabled={mesgul || !hedef.some(sorgulanabilir)} onClick={sorgula} />}
           <Islem ikon="not" yazi="Belgeyi aç" kisayol="F4" disabled={!sec} onClick={() => sec && git(sec.ac)} />
           <Islem ikon="indir" yazi="XML indir" disabled={!sec?.xml} onClick={xmlIndir} />
@@ -205,6 +210,7 @@ export function EBelgeKutusu({ kutu, gelen = false }: { kutu: Kutu; gelen?: bool
         <Durum hata={hata} yukleniyor={!veri} />
         {veri && iz.izgara}
       </ListeDuzeni>
+      {kutu !== 'eirsaliye' && <SeriSecPenceresi acik={seriAcik} kapat={() => setSeriAcik(false)} faturalar={hedef.filter(gonderilebilir)} gonder={gonder} />}
     </>
   );
 }
@@ -276,6 +282,8 @@ export function EBelgeAyarlari() {
             <Islem ikon="fatura" yazi="e-Arşiv toplu işlemler" onClick={() => git('earsiv')} />
             <Islem ikon="irsaliye" yazi="e-İrsaliye posta kutusu" onClick={() => git('eirsaliye')} />
             <Islem ikon="etiket" yazi="Evrak türü eşleştirmesi" onClick={() => git('ebelgeeslestirme')} />
+            <Islem ikon="etiket" yazi="Seri tanımları" onClick={() => git('ebelgeseriler')} />
+            <Islem ikon="etiket" yazi="Evrak numaraları" onClick={() => git('numaralandirma')} />
           </IslemGrubu>
         </>}>
           <section className="panel">
@@ -290,10 +298,10 @@ export function EBelgeAyarlari() {
           <section className="panel">
             <h3 className="ara-baslik"><Ikon ad="etiket" boyut={18} /> Numaralandırma</h3>
             <div className="ebelge-ayarlar">
-              {satir('Fatura ön eki (e-Fatura / e-Arşiv)', veri.firma.faturaOnEki && <span className="kod">{veri.firma.faturaOnEki}{new Date().getFullYear()}000000001</span>, !veri.firma.faturaOnEki)}
-              {satir('e-İrsaliye ön eki', veri.firma.irsaliyeOnEki && <span className="kod">{veri.firma.irsaliyeOnEki}{new Date().getFullYear()}000000001</span>, !veri.firma.irsaliyeOnEki)}
-              {satir('Satış iade fişi', <span className="kod">SIF-{new Date().getFullYear()}-00001</span>)}
-              {satir('Satınalma iade fişi', <span className="kod">SAIF-{new Date().getFullYear()}-00001</span>)}
+              {satir('e-Belge serileri', <button type="button" className="sade" onClick={() => git('ebelgeseriler')}>Seri tanımlarını aç →</button>)}
+              {satir('Sistem evrak numaraları', <button type="button" className="sade" onClick={() => git('numaralandirma')}>SF-{new Date().getFullYear()}-00001 · düzenle →</button>)}
+              {satir('Varsayılan e-Fatura serisi', veri.firma.faturaOnEki && <span className="kod">{veri.firma.faturaOnEki}{new Date().getFullYear()}000000001</span>, !veri.firma.faturaOnEki)}
+              {satir('Varsayılan e-İrsaliye serisi', veri.firma.irsaliyeOnEki && <span className="kod">{veri.firma.irsaliyeOnEki}{new Date().getFullYear()}000000001</span>, !veri.firma.irsaliyeOnEki)}
             </div>
           </section>
           <section className="panel">
@@ -308,6 +316,185 @@ export function EBelgeAyarlari() {
         </ListeDuzeni>
       )}
       <FaturaAyarlari acik={acik} kapat={() => setAcik(false)} />
+    </>
+  );
+}
+
+// ===================================================================== Seri tanımları
+const SERI_TUR_AD: Record<EBelgeSeriTuru, string> = Object.fromEntries(EBELGE_SERI_TURLERI.map((t) => [t.tur, t.ad])) as Record<EBelgeSeriTuru, string>;
+
+/** E-Devlet › Seri tanımları: e-Fatura, e-Arşiv, e-İhracat ve e-İrsaliye seri grupları (3 karakter). */
+export function EBelgeSeriTanimlari() {
+  const { api, firmaId, izin } = useBaglam();
+  const { veri, hata, yenile } = useVeri(() => api.ebelgeSeriler(firmaId), [firmaId]);
+  const [secId, setSecId] = useState<string>();
+  const [form, setForm] = useState<{ id?: string; tur: EBelgeSeriTuru; kod: string; aciklama: string; aktif: boolean; varsayilan: boolean }>();
+  const sec = veri?.find((s) => s.id === secId) ?? veri?.[0];
+  const yazabilir = izin('fatura.yaz');
+  const ac = (s?: EBelgeSeri) => setForm(s ? { id: s.id, tur: s.tur, kod: s.kod, aciklama: s.aciklama ?? '', aktif: s.aktif, varsayilan: s.varsayilan }
+    : { tur: 'efatura', kod: '', aciklama: '', aktif: true, varsayilan: false });
+  useKisayollar({ F5: yenile, Insert: yazabilir && (() => ac()), F4: yazabilir && !!sec && (() => ac(sec)) });
+
+  return (
+    <>
+      <SayfaSerit ikon="etiket" baslik="E-Devlet seri tanımları" sayi={veri && `${veri.length} seri`} />
+      <ListeDuzeni panel={<>
+        <IslemGrubu anahtar="ebelgeseri.islem" baslik="İşlemler">
+          {yazabilir && <Islem ikon="arti" yazi="Yeni seri ekle" kisayol="Ins" onClick={() => ac()} />}
+          {yazabilir && <Islem ikon="not" yazi="Düzenle" kisayol="F4" disabled={!sec} onClick={() => sec && ac(sec)} />}
+          <Islem ikon="yenile" yazi="Yenile" kisayol="F5" onClick={yenile} />
+        </IslemGrubu>
+        {sec && (
+          <IslemGrubu anahtar="ebelgeseri.son" baslik={`${sec.kod} · son numaralar`}>
+            <table className="veri-izgara kucuk-izgara seri-son">
+              <thead><tr><th>Yıl</th><th className="s">Sıra no</th><th>Tarih</th></tr></thead>
+              <tbody>{sec.sonNumaralar?.length ? sec.sonNumaralar.map((x) => (
+                <tr key={x.yil}><td>{x.yil}</td><td className="s"><b>{x.sira}</b></td><td>{tarih(x.tarih)}</td></tr>
+              )) : <tr><td colSpan={3} className="bos">Henüz kullanılmadı</td></tr>}</tbody>
+            </table>
+          </IslemGrubu>
+        )}
+      </>}>
+        <Durum hata={hata} yukleniyor={!veri && !hata} />
+        <div className="ebelge-baslik">Seri grubu tanımları [ bütün iş yerleri ve depolar için ]</div>
+        {veri && (
+          <section className="panel">
+            <div className="scroll"><table className="veri-izgara seri-tablo" id="seri-tablo">
+              <thead><tr><th>Aktif</th><th>Varsayılan</th><th>Seri</th><th>Açıklama</th><th>Örnek numara</th><th>Son sıra</th></tr></thead>
+              {EBELGE_SERI_TURLERI.map((t) => {
+                const l = veri.filter((s) => s.tur === t.tur);
+                return (
+                  <tbody key={t.tur}>
+                    <tr className="seri-grup"><th colSpan={6}><Ikon ad={t.tur === 'eirsaliye' ? 'irsaliye' : 'fatura'} boyut={16} /> Seri grubu türü: {t.ad} <small>{l.length} seri</small></th></tr>
+                    {l.length ? l.map((s) => (
+                      <tr key={s.id} className={`tik${s.id === sec?.id ? ' secili' : ''}${s.aktif ? '' : ' soluk'}`} onClick={() => setSecId(s.id)} onDoubleClick={() => yazabilir && ac(s)}>
+                        <td>{s.aktif ? <Ikon ad="onay" boyut={16} /> : ''}</td>
+                        <td>{s.varsayilan ? <span className="etiket durum yesil">Varsayılan</span> : ''}</td>
+                        <td className="kod"><b>{s.kod}</b></td>
+                        <td>{s.aciklama ?? ''}</td>
+                        <td className="kod soluk">{s.kod}{new Date().getFullYear()}000000001</td>
+                        <td>{s.sonNumaralar?.[0] ? `${s.sonNumaralar[0].yil} / ${s.sonNumaralar[0].sira}` : '–'}</td>
+                      </tr>
+                    )) : <tr><td colSpan={6} className="bos">Tanımlı seri yok. {t.aciklama}</td></tr>}
+                  </tbody>
+                );
+              })}
+            </table></div>
+          </section>
+        )}
+        <p className="ipucu">Fatura kesilince sistem içi evrak numarası alır; GİB numarası e-Fatura / e-Arşiv gönderilirken seçilen seriden verilir. Bir seriyle belge gönderildikten sonra kodu değiştirilemez, pasife alınabilir.</p>
+      </ListeDuzeni>
+      <Pencere genis baslik={form?.id ? `${form.kod} serisini düzenle` : 'E-Devlet seri şablonu tanımı'} acik={!!form} kapat={() => setForm(undefined)}
+        onKaydet={async () => {
+          if (!form) return;
+          const s = await api.ebelgeSeriKaydet(firmaId, { tur: form.tur, kod: form.kod, aciklama: form.aciklama || null, aktif: form.aktif, varsayilan: form.varsayilan }, form.id);
+          setSecId(s.id); yenile();
+        }}>
+        {form && (
+          <div className="seri-form">
+            <div className="secenek-kartlari dikey" role="radiogroup" aria-label="Seri grubu türü">
+              {EBELGE_SERI_TURLERI.map((t) => (
+                <button type="button" key={t.tur} role="radio" aria-checked={form.tur === t.tur} className={form.tur === t.tur ? 'secili' : ''}
+                  onClick={() => setForm({ ...form, tur: t.tur })}><b>{t.ad}</b><small>{t.aciklama}</small></button>
+              ))}
+            </div>
+            <div className="seri-alanlar">
+              <label className="zorunlu">Seri grubu
+                <input id="seri-kod" required maxLength={3} minLength={3} pattern="[A-Za-z0-9]{3}" autoFocus placeholder="AYM" className="kod seri-kod"
+                  value={form.kod} onChange={(e) => setForm({ ...form, kod: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3) })} />
+                <small className="ipucu">Tam 3 harf ya da rakam. Numara: <b className="kod">{form.kod.padEnd(3, '_')}{new Date().getFullYear()}000000001</b></small>
+              </label>
+              <label>Açıklama<input id="seri-aciklama" maxLength={200} value={form.aciklama} onChange={(e) => setForm({ ...form, aciklama: e.target.value })} /></label>
+              <label className="kutu"><input id="seri-varsayilan" type="checkbox" checked={form.varsayilan} onChange={(e) => setForm({ ...form, varsayilan: e.target.checked })} />Varsayılan ({SERI_TUR_AD[form.tur]})</label>
+              <label className="kutu"><input id="seri-aktif" type="checkbox" checked={form.aktif} onChange={(e) => setForm({ ...form, aktif: e.target.checked })} />Aktif</label>
+            </div>
+          </div>
+        )}
+      </Pencere>
+    </>
+  );
+}
+
+/** Gönderim öncesi seri seçimi: uygun seriler, varsayılan seçili gelir. */
+export function SeriSecPenceresi({ acik, kapat, faturalar, gonder }: {
+  acik: boolean; kapat: () => void; faturalar: { no: string; senaryo: string; evrakTuru?: string | null; ebelgeNo?: string | null }[];
+  gonder: (seriId: string | undefined) => Promise<void>;
+}) {
+  const { api, firmaId, git } = useBaglam();
+  const { veri } = useVeri(() => (acik ? api.ebelgeSeriler(firmaId) : Promise.resolve(undefined)), [firmaId, acik]);
+  const turler = [...new Set(faturalar.filter((f) => !f.ebelgeNo).flatMap((f) => uygunSeriTurleri(f.senaryo, f.evrakTuru)))];
+  const uygun = (veri ?? []).filter((s) => s.aktif && turler.includes(s.tur))
+    .sort((a, b) => turler.indexOf(a.tur) - turler.indexOf(b.tur) || Number(b.varsayilan) - Number(a.varsayilan));
+  const [seriId, setSeriId] = useState('');
+  const secili = seriId && uygun.some((s) => s.id === seriId) ? seriId : uygun[0]?.id ?? '';
+  const numarali = faturalar.filter((f) => f.ebelgeNo).length;
+  return (
+    <Pencere baslik="Onayla ve gönder" kaydetYazi={`${faturalar.length} belgeyi gönder`} acik={acik} kapat={kapat} onKaydet={() => gonder(secili || undefined)}>
+      <p className="not">Seçilen belgeler entegratöre gönderilir. GİB numarası bu seriden sırayla verilir; numara verildikten sonra değişmez.</p>
+      {turler.length > 0 ? (
+        <label className="zorunlu">Seri
+          <select id="gonder-seri" value={secili} onChange={(e) => setSeriId(e.target.value)}>
+            {!uygun.length && <option value="">Uygun seri yok</option>}
+            {uygun.map((s) => <option key={s.id} value={s.id}>{s.kod} · {SERI_TUR_AD[s.tur]}{s.varsayilan ? ' (varsayılan)' : ''}{s.aciklama ? ` · ${s.aciklama}` : ''}</option>)}
+          </select>
+        </label>
+      ) : null}
+      {veri && turler.length > 0 && !uygun.length && <p className="hata">Bu belge türü için tanımlı seri yok. <button type="button" className="sade" onClick={() => { kapat(); git('ebelgeseriler'); }}>Seri tanımlarına git</button></p>}
+      {numarali > 0 && <p className="ipucu">{numarali} belge daha önce numara aldı; aynı numarayla yeniden gönderilir.</p>}
+      <ul className="irs-ozet">{faturalar.slice(0, 8).map((f) => <li key={f.no}><span className="kod">{f.no}</span><span>{senaryoAdi(f.senaryo)}</span><span className="kod">{f.ebelgeNo ?? '→ yeni numara'}</span></li>)}</ul>
+    </Pencere>
+  );
+}
+
+/** Sistem › Evrak numaraları: sistem içi evrak ön ekleri. */
+export function EvrakNumaralari() {
+  const { api, firmaId, izin } = useBaglam();
+  const { veri, hata, yenile } = useVeri(() => api.evrakNumaralari(firmaId), [firmaId]);
+  const [degerler, setDegerler] = useState<Record<string, string>>({});
+  const [mesaj, setMesaj] = useState<{ hata?: boolean; metin: string }>();
+  const deger = (e: string) => degerler[e] ?? veri?.find((x) => x.evrak === e)?.onEk ?? '';
+  const yil = new Date().getFullYear();
+  const kaydet = async () => {
+    setMesaj(undefined);
+    try {
+      await api.evrakNumaraKaydet(firmaId, EVRAK_NUMARALARI.map((e) => ({ evrak: e.evrak, onEk: deger(e.evrak) })));
+      setDegerler({}); yenile(); setMesaj({ metin: 'Evrak numaraları kaydedildi. Yeni evraklar bu ön eklerle numaralanır.' });
+    } catch (e) { setMesaj({ hata: true, metin: hataMesaji(e) }); }
+  };
+  useKisayollar({ F2: izin('fatura.yaz') && kaydet });
+  return (
+    <>
+      <SayfaSerit ikon="etiket" baslik="Evrak numaraları" sayi="Sistem içi" />
+      <ListeDuzeni panel={<>
+        <IslemGrubu anahtar="evraknumara.islem" baslik="İşlemler">
+          {izin('fatura.yaz') && <Islem ikon="kaydet" yazi="Kaydet" kisayol="F2" onClick={kaydet} />}
+          <Islem ikon="yenile" yazi="Yenile" onClick={() => { setDegerler({}); yenile(); }} />
+        </IslemGrubu>
+      </>}>
+        {mesaj && <div className={mesaj.hata ? 'hata' : 'basari'} role="status">{!mesaj.hata && <Ikon ad="onay" />}{mesaj.metin}</div>}
+        <Durum hata={hata} yukleniyor={!veri && !hata} />
+        {veri && (
+          <section className="panel">
+            <table className="veri-izgara" id="evrak-numaralari">
+              <thead><tr><th>Evrak</th><th>Ön ek</th><th>Örnek</th><th>Açıklama</th></tr></thead>
+              <tbody>{EVRAK_NUMARALARI.map((e) => {
+                const v = deger(e.evrak);
+                const h = evrakOnEkiHatasi(v);
+                return (
+                  <tr key={e.evrak}>
+                    <td><b>{e.ad}</b></td>
+                    <td><input aria-label={`${e.ad} ön eki`} id={`on-${e.evrak}`} className={`kod on-ek${h ? ' gecersiz' : ''}`} maxLength={4} disabled={!izin('fatura.yaz')}
+                      value={v} onChange={(x) => setDegerler({ ...degerler, [e.evrak]: x.target.value.toUpperCase().replace(/[^A-Z]/g, '') })} /></td>
+                    <td className="kod">{h ? <small className="hata-metin">{h}</small> : evrakNo(v, yil, 1)}</td>
+                    <td><small className="soluk">{e.aciklama}</small></td>
+                  </tr>
+                );
+              })}</tbody>
+            </table>
+            <p className="ipucu">Bu numaralar sisteme özeldir ve evrak kaydedilince verilir. e-Fatura, e-Arşiv ve e-İrsaliye numaraları ise E-Devlet › Seri tanımlarındaki 3 karakterli serilerden gönderimde verilir. Sıra her evrak türünde kaldığı yerden devam eder.</p>
+          </section>
+        )}
+      </ListeDuzeni>
     </>
   );
 }

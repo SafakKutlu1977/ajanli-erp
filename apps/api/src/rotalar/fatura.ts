@@ -1,12 +1,13 @@
 import type { FastifyInstance } from 'fastify';
 import type { TxSql } from '@erp/db';
 import { z } from 'zod';
-import { alisIadeFisNo, iadeFisNo, satirTutari, siparisToplamlari } from '@erp/ortak';
+import { ebelgeNo, satirTutari, siparisToplamlari, ublNoDegistir, uygunSeriTurleri } from '@erp/ortak';
+import { seriSec, sistemNo } from './numaralandirma.js';
 import { IsHatasi, bulunamadi } from '../hata.js';
 import { firmaIzniGerekli, type Yetki } from '../yetki.js';
 import { degisiklikKaydet } from '../kayit.js';
 import { otomatikMuhasebe } from './muhasebe.js';
-import { faturaNo, ublFaturaXml } from '@erp/ortak';
+import { ublFaturaXml } from '@erp/ortak';
 import {
   coz, entegratorOlustur, sifrele, sifrelemeHazir, type Entegrator, type EntegratorAyari, type GonderimSonucu,
 } from '../efatura/entegrator.js';
@@ -26,7 +27,7 @@ const BASLIK = `fa.id, fa.yon, fa.senaryo, fa.tip, fa.no, fa.ettn, fa.tarih::tex
   fa.satis_personeli_id AS "satisPersoneliId", sp.ad AS "satisPersoneli", fa.iade_nedeni_id AS "iadeNedeniId", inn.ad AS "iadeNedeni",
   fa.istisna_kodu AS "istisnaKodu", fa.tevkifat_kodu AS "tevkifatKodu", fa.tevkifat_orani::float8 AS "tevkifatOrani",
   fa.tevkifat_tutari::float8 AS "tevkifatTutari", fa.iade_fatura_no AS "iadeFaturaNo", fa.iade_fatura_tarihi::text AS "iadeFaturaTarihi",
-  c.kod AS "cariKodu"`;
+  c.kod AS "cariKodu", fa.ebelge_no AS "ebelgeNo", (SELECT kod FROM erp.ebelge_seri es WHERE es.id = fa.ebelge_seri_id) AS "ebelgeSeri"`;
 const BAGLAR = `LEFT JOIN erp.depo dp ON dp.id = fa.depo_id LEFT JOIN erp.satis_tanim sp ON sp.id = fa.satis_personeli_id
   LEFT JOIN erp.satis_tanim inn ON inn.id = fa.iade_nedeni_id`;
 
@@ -105,6 +106,15 @@ export function faturaRotalari(fabrika: EntegratorFabrikasi = entegratorOlustur)
         }
         await tx`UPDATE erp.firma SET vergi_dairesi = ${g.vergiDairesi}, adres = ${g.adres}, il = ${g.il}, ilce = ${g.ilce},
           fatura_on_eki = ${g.faturaOnEki}, irsaliye_on_eki = ${g.irsaliyeOnEki ?? null} WHERE id = ${firmaId}`;
+        // Ön ekler seri tanımı yoksa varsayılan seri olur (E-Devlet › Seri tanımları).
+        await tx`INSERT INTO erp.ebelge_seri (firma_id, tur, kod, aciklama, varsayilan)
+          SELECT ${firmaId}, 'efatura', ${g.faturaOnEki}, 'e-Fatura serisi', true
+          WHERE NOT EXISTS (SELECT 1 FROM erp.ebelge_seri WHERE firma_id = ${firmaId} AND (tur = 'efatura' OR kod = ${g.faturaOnEki}))`;
+        if (g.irsaliyeOnEki) {
+          await tx`INSERT INTO erp.ebelge_seri (firma_id, tur, kod, aciklama, varsayilan)
+            SELECT ${firmaId}, 'eirsaliye', ${g.irsaliyeOnEki}, 'e-İrsaliye serisi', true
+            WHERE NOT EXISTS (SELECT 1 FROM erp.ebelge_seri WHERE firma_id = ${firmaId} AND (tur = 'eirsaliye' OR kod = ${g.irsaliyeOnEki}))`;
+        }
         const e = g.entegrator;
         await tx`
           INSERT INTO erp.entegrator_ayar (firma_id, saglayici, kullanici, parola_sifreli, test_ortami, gonderici_etiket)
@@ -183,16 +193,36 @@ export function faturaRotalari(fabrika: EntegratorFabrikasi = entegratorOlustur)
 
     app.post('/firmalar/:firmaId/faturalar/:id/gonder', async (istek) => {
       const { firmaId, id } = idParam.parse(istek.params);
+      const g = z.object({ seriId: z.string().uuid().optional() }).parse(istek.body ?? {});
       const yetki = firmaIzniGerekli(istek.yetki, firmaId, 'fatura.yaz');
       // 1) Kilitle ve "gönderiliyor" yap; ağ çağrısı transaction dışında yapılır.
       const hazir = await app.baglamla(istek, async (tx) => {
-        const [f] = await tx`SELECT fa.id, fa.yon, fa.durum, fa.senaryo, fa.no, fa.ettn, fa.xml, c.vergi_no, c.efatura_etiket, fi.vergi_no AS gvkn
+        const [f] = await tx`SELECT fa.id, fa.yon, fa.durum, fa.senaryo, fa.no, fa.ebelge_no, fa.evrak_turu, fa.tarih::text AS tarih, fa.ettn, fa.xml, c.vergi_no, c.efatura_etiket, fi.vergi_no AS gvkn
           FROM erp.fatura fa JOIN erp.cari c ON c.id = fa.cari_id JOIN erp.firma fi ON fi.id = fa.firma_id
           WHERE fa.id = ${id} AND fa.firma_id = ${firmaId} FOR UPDATE OF fa`;
         if (!f) throw bulunamadi('Fatura');
         if (f.yon !== 'satis' || f.senaryo === 'KAGIT') throw new IsHatasi(409, 'gecersiz_durum', 'Yalnızca e-Fatura ve e-Arşiv satış faturaları gönderilir.');
         if (!['kesildi', 'hata'].includes(f.durum)) throw new IsHatasi(409, 'gecersiz_durum', 'Bu fatura zaten gönderildi.');
         const ayar = await entegratorGetir(tx, firmaId);
+        // GİB numarası ilk gönderimde seçilen seriden verilir; hatadan sonra yeniden gönderimde aynı numara kalır.
+        if (!f.ebelge_no) {
+          const turler = uygunSeriTurleri(f.senaryo, f.evrak_turu);
+          let seri: { id: string; kod: string } | undefined;
+          if (g.seriId) {
+            [seri] = await tx`SELECT id, kod FROM erp.ebelge_seri WHERE id = ${g.seriId} AND firma_id = ${firmaId} AND aktif AND tur = ANY(${turler})`;
+            if (!seri) throw new IsHatasi(400, 'gecersiz_girdi', 'Seçilen seri bu fatura için kullanılamaz.');
+          } else {
+            seri = await seriSec(tx, firmaId, turler) ?? (f.senaryo === 'EARSIVFATURA' ? await seriSec(tx, firmaId, ['efatura']) : undefined);
+          }
+          if (!seri) throw new IsHatasi(409, 'seri_yok', 'Önce E-Devlet › Seri tanımlarından bu belge türü için seri ekleyin.');
+          await tx`SELECT pg_advisory_xact_lock(hashtextextended(${firmaId + ':ebelge:' + seri.kod}, 0))`;
+          const yil = Number(f.tarih.slice(0, 4));
+          const [{ sira }] = await tx`SELECT coalesce(max(substr(ebelge_no, 8)::int), 0) + 1 AS sira FROM erp.fatura
+            WHERE firma_id = ${firmaId} AND ebelge_no LIKE ${`${seri.kod}${yil}%`}`;
+          f.ebelge_no = ebelgeNo(seri.kod, yil, sira);
+          f.xml = ublNoDegistir(f.xml, f.no, f.ebelge_no);
+          await tx`UPDATE erp.fatura SET ebelge_no = ${f.ebelge_no}, ebelge_seri_id = ${seri.id}, xml = ${f.xml} WHERE id = ${id}`;
+        }
         await tx`UPDATE erp.fatura SET durum = 'gonderiliyor' WHERE id = ${id}`;
         return { f, ayar };
       });
@@ -200,7 +230,7 @@ export function faturaRotalari(fabrika: EntegratorFabrikasi = entegratorOlustur)
       let s: GonderimSonucu;
       try {
         s = await entegrator.gonder({
-          xml: hazir.f.xml, ettn: hazir.f.ettn, no: hazir.f.no, senaryo: hazir.f.senaryo, gondericiVkn: hazir.f.gvkn,
+          xml: hazir.f.xml, ettn: hazir.f.ettn, no: hazir.f.ebelge_no, senaryo: hazir.f.senaryo, gondericiVkn: hazir.f.gvkn,
           gondericiEtiket: hazir.ayar.gondericiEtiket, aliciVkn: hazir.f.vergi_no, aliciEtiket: hazir.f.efatura_etiket,
         });
       } catch (e) {
@@ -335,7 +365,7 @@ async function faturaKes(tx: TxSql, yetki: Yetki, firmaId: string, k: {
   // Satış faturası numarası seri içinde boşluksuz ilerler.
   await tx`SELECT pg_advisory_xact_lock(hashtextextended(${firmaId + ':fatura:' + k.yon}, 0))`;
   const [{ sira }] = await tx`SELECT coalesce(max(sira), 0) + 1 AS sira FROM erp.fatura WHERE firma_id = ${firmaId} AND yon = ${k.yon} AND evrak_turu NOT IN ('iade', 'alis_iade')`;
-  const no = satis ? faturaNo(firma.fatura_on_eki, Number(tarih.slice(0, 4)), sira) : g.belgeNo!;
+  const no = satis ? await sistemNo(tx, firmaId, 'satis_fatura', tarih, sira) : g.belgeNo!;
   const [fa] = await tx`
     INSERT INTO erp.fatura (firma_id, yon, senaryo, sira, no, cari_id, siparis_id, tarih, saat, ara_toplam, kdv_toplam, genel_toplam, aciklama, olusturan, evrak_turu)
     VALUES (${firmaId}, ${k.yon}, ${senaryo}, ${sira}, ${no}, ${k.cariId}, ${k.siparis?.id ?? null}, ${tarih}, ${saat},
@@ -403,7 +433,7 @@ async function iadeFisiKes(tx: TxSql, yetki: Yetki, firmaId: string, k: {
   const saat = new Date().toLocaleTimeString('sv-SE', { timeZone: 'Europe/Istanbul' });
   await tx`SELECT pg_advisory_xact_lock(hashtextextended(${firmaId + ':fatura:' + k.yon}, 0))`;
   const [{ sira }] = await tx`SELECT coalesce(max(sira), 0) + 1 AS sira FROM erp.fatura WHERE firma_id = ${firmaId} AND yon = ${k.yon} AND evrak_turu = ${k.evrakTuru}`;
-  const no = satis ? iadeFisNo(Number(tarih.slice(0, 4)), sira) : alisIadeFisNo(Number(tarih.slice(0, 4)), sira);
+  const no = await sistemNo(tx, firmaId, satis ? 'satis_iade' : 'alis_iade', tarih, sira);
   const irsaliyeIdler = [...new Set(kalemler.map((x) => x.irsaliyeId).filter((x): x is string => !!x))];
   const irs = (await tx`SELECT no, belge_no, iade_nedeni_id, depo_id FROM erp.irsaliye WHERE id = ANY(${irsaliyeIdler}) ORDER BY tarih, no`);
   const [fa] = await tx`

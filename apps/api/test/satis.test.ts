@@ -26,7 +26,7 @@ describe('satış faturaları', () => {
     expect(r.statusCode).toBe(201);
     const fa = r.json();
     expect(fa).toMatchObject({ evrakTuru: 'toptan', tip: 'SATIS', araToplam: 1000, kdvToplam: 200, genelToplam: 1200, depoAdi: expect.any(String) });
-    expect(fa.no).toMatch(/^[A-Z0-9]{3}2\d{3}\d{9}$/);
+    expect(fa.no).toMatch(/^SF-2\d{3}-\d{5}$/);
     expect(await stok()).toBe(once - 10);
     const [h] = await o.admin`SELECT borc::float8 FROM erp.cari_hareket WHERE fatura_id = ${fa.id}`;
     expect(h.borc).toBe(1200);

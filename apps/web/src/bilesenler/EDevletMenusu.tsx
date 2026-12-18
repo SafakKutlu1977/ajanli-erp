@@ -10,7 +10,8 @@ export const EDEVLET_MENUSU: Grup[] = [
     [{ yazi: 'e-İrsaliye posta kutusu', rota: 'eirsaliye', ikon: 'irsaliye' }, { yazi: 'Gelen e-İrsaliyeler', rota: 'eirsaliye-gelen', ikon: 'eposta' }],
   ] },
   { baslik: 'Tanımlar', sutunlar: [
-    [{ yazi: 'Evrak türü eşleştirmesi', rota: 'ebelgeeslestirme', ikon: 'etiket' }, { yazi: 'e-Belge ve fatura ayarları', rota: 'ebelgeayarlari', ikon: 'ayarlar' }],
+    [{ yazi: 'E-Devlet seri tanımları', rota: 'ebelgeseriler', ikon: 'etiket' }, { yazi: 'Evrak türü eşleştirmesi', rota: 'ebelgeeslestirme', ikon: 'etiket' }],
+    [{ yazi: 'e-Belge ve fatura ayarları', rota: 'ebelgeayarlari', ikon: 'ayarlar' }],
   ] },
 ];
 

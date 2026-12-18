@@ -1,3 +1,4 @@
+import type { EBelgeSeriTuru, EvrakNumaraTuru } from '@erp/ortak';
 export type FirmaTuru = 'merkez' | 'franchise' | 'bagimsiz';
 export type CariTuru = 'musteri' | 'tedarikci' | 'her_ikisi';
 export type BelgeTuru = 'acilis' | 'fatura' | 'tahsilat' | 'odeme' | 'iade' | 'duzeltme' | 'cek' | 'mahsup';
@@ -334,7 +335,14 @@ export interface Fatura {
   satisPersoneliId?: string | null; satisPersoneli?: string | null; iadeNedeniId?: string | null; iadeNedeni?: string | null;
   istisnaKodu?: string | null; tevkifatKodu?: string | null; tevkifatOrani?: number; tevkifatTutari?: number;
   iadeFaturaNo?: string | null; iadeFaturaTarihi?: string | null;
+  /** GİB (e-Fatura / e-Arşiv) numarası: gönderimde seçilen seriden verilir; `no` sistem içi evrak numarasıdır. */
+  ebelgeNo?: string | null; ebelgeSeri?: string | null;
 }
+export interface EBelgeSeri {
+  id: string; tur: EBelgeSeriTuru; kod: string; aciklama: string | null; aktif: boolean; varsayilan: boolean;
+  sonNumaralar?: { yil: number; sira: number; tarih: string }[];
+}
+export interface EBelgeSeriGirdisi { tur: EBelgeSeriTuru; kod: string; aciklama?: string | null; aktif?: boolean; varsayilan?: boolean }
 export interface FaturaSatir { id: string; sira: number; urunId: string; urunKodu: string; urunAdi: string; birim: string; miktar: number; birimFiyat: number; iskontoOrani: number; kdvOrani: number; tutar: number; aciklama?: string | null }
 export interface SatisTanim { id: string; tur: SatisTanimTuru; kod: string; ad: string; telefon: string | null; eposta: string | null; aktif: boolean }
 export interface SatisRaporSatiri { anahtar: string; evrakSayisi: number; miktar: number; satis: number; iade: number; net: number; kdv: number }
@@ -486,7 +494,12 @@ export interface Api {
   irsaliyeEDurum(firmaId: string, id: string): Promise<IrsaliyeDetay>;
   fatura(firmaId: string, id: string): Promise<FaturaDetay>;
   faturaXml(firmaId: string, id: string): Promise<string>;
-  faturaGonder(firmaId: string, id: string): Promise<FaturaDetay>;
+  /** seriId verilmezse türün varsayılan serisi kullanılır. */
+  faturaGonder(firmaId: string, id: string, seriId?: string): Promise<FaturaDetay>;
+  ebelgeSeriler(firmaId: string): Promise<EBelgeSeri[]>;
+  ebelgeSeriKaydet(firmaId: string, g: EBelgeSeriGirdisi, id?: string): Promise<EBelgeSeri>;
+  evrakNumaralari(firmaId: string): Promise<{ evrak: EvrakNumaraTuru; onEk: string }[]>;
+  evrakNumaraKaydet(firmaId: string, g: { evrak: EvrakNumaraTuru; onEk: string }[]): Promise<unknown>;
   faturaDurum(firmaId: string, id: string): Promise<FaturaDetay>;
   faturaAyarlari(firmaId: string): Promise<FaturaAyarlari>;
   faturaAyarKaydet(firmaId: string, g: FaturaAyarGirdisi): Promise<unknown>;

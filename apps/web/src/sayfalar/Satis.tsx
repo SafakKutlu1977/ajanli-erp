@@ -45,6 +45,7 @@ export function SatisFaturaListesi({ iade = false, yon = 'satis' }: { iade?: boo
     { ad: 'saat', baslik: 'Saat', deger: (f) => f.saat.slice(0, 5) },
     { ad: 'tur', baslik: 'Evrak türü', deger: turAdi, goster: (f) => <span className="etiket">{turAdi(f)}</span> },
     { ad: 'no', baslik: 'Evrak no', deger: (f) => f.no, goster: (f) => <span className="kod">{f.no}</span> },
+    ...(yon === 'satis' ? [{ ad: 'ebelge', baslik: 'e-Belge no', deger: (f: Fatura) => f.ebelgeNo ?? '', goster: (f: Fatura) => <span className="kod">{f.ebelgeNo ?? ''}</span> }] : []),
     { ad: 'cariKodu', baslik: 'Cari kodu', deger: (f) => f.cariKodu, goster: (f) => <span className="kod">{f.cariKodu ?? ''}</span> },
     { ad: 'cari', baslik: 'Cari adı', deger: (f) => f.cariUnvan, goster: (f) => <b>{f.cariUnvan}</b> },
     { ad: 'depo', baslik: 'Depo', deger: (f) => f.depoAdi },
@@ -327,7 +328,7 @@ export function SatisFaturaFormu({ tur: ilkTur, yon = 'satis' }: { tur?: string;
                 <label>İade edilen fatura no<input id="sf-iade-no" maxLength={30} value={ust.iadeFaturaNo} onChange={(e) => set('iadeFaturaNo', e.target.value)} /></label>
                 <label>İade edilen fatura tarihi<input type="date" value={ust.iadeFaturaTarihi} onChange={(e) => set('iadeFaturaTarihi', e.target.value)} /></label>
               </>}
-              <p className="ipucu tam">{t.aciklama} {t.eBelge ? 'Müşteri e-Fatura mükellefiyse e-Fatura, değilse e-Arşiv olarak kesilir; Faturalar ekranından entegratöre gönderilir.' : ''}</p>
+              <p className="ipucu tam">{t.aciklama} {t.eBelge ? 'Müşteri e-Fatura mükellefiyse e-Fatura, değilse e-Arşiv olarak kesilir; E-Devlet modülünden seri seçilerek entegratöre gönderilir.' : ''}</p>
             </div>
           )}
           {sekme === 'kdv' && (

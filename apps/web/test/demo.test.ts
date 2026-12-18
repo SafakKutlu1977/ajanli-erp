@@ -90,12 +90,22 @@ describe('demo API', () => {
     const f = await api.siparisFaturala('f-merkez', 'sp2', {});
     expect(f.senaryo).toBe('TICARIFATURA');
     expect(f.genelToplam).toBe(2424);
-    expect(f.no).toMatch(/^ORB\d{4}00000000\d$/);
+    expect(f.no).toMatch(/^SF-\d{4}-\d{5}$/);
+    expect(f.ebelgeNo ?? null).toBeNull();
     expect((await api.cari('f-merkez', 'c3')).bakiye).toBe(once + 2424);
     expect(await api.faturaXml('f-merkez', f.id)).toContain('<cbc:PayableAmount currencyID="TRY">2424.00</cbc:PayableAmount>');
     await expect(api.siparisFaturala('f-merkez', 'sp2', {})).rejects.toMatchObject({ durum: 409 });
-    expect((await api.faturaGonder('f-merkez', f.id)).durum).toBe('gonderildi');
+    // GİB numarası gönderimde seçilen seriden verilir
+    const seriler = await api.ebelgeSeriler('f-merkez');
+    const yedek = seriler.find((x) => x.kod === 'ORY')!;
+    const g = await api.faturaGonder('f-merkez', f.id, yedek.id);
+    expect(g.durum).toBe('gonderildi');
+    expect(g.ebelgeNo).toMatch(/^ORY\d{4}000000001$/);
+    expect(await api.faturaXml('f-merkez', f.id)).toContain(`<cbc:ID>${g.ebelgeNo}</cbc:ID>`);
     expect((await api.faturaDurum('f-merkez', f.id)).durum).toBe('kabul');
+    await expect(api.ebelgeSeriKaydet('f-merkez', { tur: 'efatura', kod: 'AB' })).rejects.toMatchObject({ durum: 400 });
+    await expect(api.ebelgeSeriKaydet('f-merkez', { tur: 'earsiv', kod: 'ORY' })).rejects.toMatchObject({ durum: 409 });
+    expect((await api.ebelgeSeriler('f-merkez')).find((x) => x.kod === 'ORY')!.sonNumaralar![0].sira).toBe(1);
   });
 
   it('sevkiyat: topla, yola çıkar, e-İrsaliye gönder, teslim et', async () => {
