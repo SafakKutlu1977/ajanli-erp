@@ -88,14 +88,20 @@ describe('franchise görünürlüğü (RLS)', () => {
 describe('yazma işlemleri', () => {
   it('franchise sahibi firma açamaz', async () => {
     const t = await giris('kadikoy@ornek.test');
-    const r = await istek(t, 'POST', '/firmalar', { tur: 'franchise', unvan: 'Yeni Ltd.', vergiNo: '4444444444' });
+    const r = await istek(t, 'POST', '/firmalar', { tur: 'bagimsiz', unvan: 'Yeni Ltd.', vergiNo: '4444444444' });
     expect(r.statusCode).toBe(403);
   });
 
-  it('merkez yeni franchise firması açar; denetim kaydı ve olay yazılır', async () => {
+  it('franchise şubesi firma olarak açılamaz; cari kart olarak tutulur', async () => {
+    const t = await giris('merkez@ornek.test');
+    const r = await istek(t, 'POST', '/firmalar', { tur: 'franchise', unvan: 'Bornova Burger Ltd. Şti.', vergiNo: '5555555555' });
+    expect(r.statusCode).toBe(400);
+  });
+
+  it('merkez yeni bağımsız firma açar; denetim kaydı ve olay yazılır', async () => {
     const t = await giris('merkez@ornek.test');
     const r = await istek(t, 'POST', '/firmalar', {
-      tur: 'franchise', unvan: 'Bornova Burger Ltd. Şti.', vergiNo: '5555555555', vergiDairesi: 'Bornova',
+      tur: 'bagimsiz', unvan: 'Bornova Burger Ltd. Şti.', vergiNo: '5555555555', vergiDairesi: 'Bornova',
     });
     expect(r.statusCode).toBe(201);
     const id = r.json().id;
@@ -107,13 +113,13 @@ describe('yazma işlemleri', () => {
 
   it('aynı vergi no ile ikinci firma 409 döner', async () => {
     const t = await giris('merkez@ornek.test');
-    const r = await istek(t, 'POST', '/firmalar', { tur: 'franchise', unvan: 'Kopya', vergiNo: '2222222222' });
+    const r = await istek(t, 'POST', '/firmalar', { tur: 'bagimsiz', unvan: 'Kopya', vergiNo: '2222222222' });
     expect(r.statusCode).toBe(409);
   });
 
   it('geçersiz vergi no 400 döner', async () => {
     const t = await giris('merkez@ornek.test');
-    const r = await istek(t, 'POST', '/firmalar', { tur: 'franchise', unvan: 'Hatalı', vergiNo: '12AB' });
+    const r = await istek(t, 'POST', '/firmalar', { tur: 'bagimsiz', unvan: 'Hatalı', vergiNo: '12AB' });
     expect(r.statusCode).toBe(400);
   });
 

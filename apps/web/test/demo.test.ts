@@ -7,10 +7,13 @@ describe('demo API', () => {
   let api: ReturnType<typeof demoApi>;
   beforeEach(() => { api = demoApi(); api.sifirla(); });
 
-  it('franchise sahibi yalnızca kendi firmasını görür', async () => {
-    await api.giris('kadikoy@ornek.test', 'demo');
-    expect((await api.ben()).firmalar.map((f) => f.id)).toEqual(['f-kadikoy']);
-    await expect(api.cariler('f-merkez')).rejects.toMatchObject({ durum: 404 });
+  it('ERP yalnızca merkezindir, franchise şubeleri cari kart olarak durur', async () => {
+    await expect(api.giris('kadikoy@ornek.test', 'demo')).rejects.toMatchObject({ durum: 401 });
+    await api.giris('merkez@ornek.test', 'demo');
+    expect((await api.ben()).firmalar.map((f) => f.id)).toEqual(['f-merkez']);
+    const kodlar = (await api.cariler('f-merkez')).map((c) => c.kod);
+    expect(kodlar).toEqual(expect.arrayContaining(['F-001', 'F-002']));
+    await expect(api.cariler('f-kadikoy')).rejects.toMatchObject({ durum: 404 });
   });
 
   it('yanlış parola reddedilir', async () => {
@@ -18,19 +21,14 @@ describe('demo API', () => {
   });
 
   it('eksi stoğa izin vermez, transfer iki depoyu günceller', async () => {
-    await api.giris('kadikoy@ornek.test', 'demo');
-    await expect(api.stokHareketEkle('f-kadikoy', { depoId: 'd-kdk', urunId: 'u1', tur: 'cikis', miktar: 99999 }))
+    await api.giris('merkez@ornek.test', 'demo');
+    await expect(api.stokHareketEkle('f-merkez', { depoId: 'd-ana', urunId: 'u1', tur: 'cikis', miktar: 99999 }))
       .rejects.toMatchObject({ kod: 'yetersiz_stok' });
-    await api.transfer('f-kadikoy', { kaynakDepoId: 'd-kdk', hedefDepoId: 'd-kdk-s', urunId: 'u1', miktar: 34 });
-    const stok = await api.stok('f-kadikoy');
-    expect(stok.find((s) => s.depoId === 'd-kdk' && s.urunId === 'u1')!.miktar).toBe(200);
-    expect(stok.find((s) => s.depoId === 'd-kdk-s' && s.urunId === 'u1')!.miktar).toBe(34);
-  });
-
-  it('franchise ortak ürün tanımlayamaz', async () => {
-    await api.giris('kadikoy@ornek.test', 'demo');
-    await expect(api.urunEkle('f-kadikoy', { kod: 'X', ad: 'X ürün', birim: 'ADET', kdvOrani: 20, kritikStok: 0, lotTakibi: false, sktTakibi: false, ortak: true }))
-      .rejects.toMatchObject({ durum: 403 });
+    const miktar = async (depoId: string) => (await api.stok('f-merkez')).find((s) => s.depoId === depoId && s.urunId === 'u1')?.miktar ?? 0;
+    const ana = await miktar('d-ana');
+    await api.transfer('f-merkez', { kaynakDepoId: 'd-ana', hedefDepoId: 'd-soguk', urunId: 'u1', miktar: 34 });
+    expect(await miktar('d-ana')).toBe(ana - 34);
+    expect(await miktar('d-soguk')).toBe(34);
   });
 
   it('cari bakiyesi yürüyen toplamla hesaplanır', async () => {
@@ -59,25 +57,25 @@ describe('demo API', () => {
   });
 
   it('önizleme asistanı açıkça işaretlenir, kritik stok ve rapor önerisi verir', async () => {
-    await api.giris('kadikoy@ornek.test', 'demo');
+    await api.giris('merkez@ornek.test', 'demo');
     const k = await api.ajanSor('Hangi ürünler kritik seviyede?');
     expect(k.onizleme).toBe(true);
-    expect(k.stokUyarilari!.every((u) => u.firma.startsWith('Kadıköy'))).toBe(true);
+    expect(k.stokUyarilari!.every((u) => u.firma.startsWith('Örnek'))).toBe(true);
     const r = await api.ajanSor('ürün bazında fire raporu');
     expect(r.raporOnerisi!.tanim.veriSeti).toBe('stok_hareketleri');
   });
 
   it('sipariş akışı: taslak, onay, kısmi sevk stoğu düşer', async () => {
-    await api.giris('kadikoy@ornek.test', 'demo');
-    const once = (await api.stok('f-kadikoy')).find((x) => x.depoId === 'd-kdk' && x.urunId === 'u1')!.miktar;
-    const s = await api.siparisEkle('f-kadikoy', { tur: 'satis', cariId: 'c5', depoId: 'd-kdk', satirlar: [{ urunId: 'u1', miktar: 20, birimFiyat: 30, iskontoOrani: 0 }] });
-    expect(s.no).toMatch(/^SS-\d{4}-00002$/);
-    await expect(api.siparisTeslim('f-kadikoy', s.id, { satirlar: [{ satirId: s.satirlar[0].id, miktar: 5 }] })).rejects.toMatchObject({ durum: 409 });
-    await api.siparisOnayla('f-kadikoy', s.id);
-    const t = await api.siparisTeslim('f-kadikoy', s.id, { satirlar: [{ satirId: s.satirlar[0].id, miktar: 5 }] });
+    await api.giris('merkez@ornek.test', 'demo');
+    const once = (await api.stok('f-merkez')).find((x) => x.depoId === 'd-ana' && x.urunId === 'u1')!.miktar;
+    const s = await api.siparisEkle('f-merkez', { tur: 'satis', cariId: 'c4', depoId: 'd-ana', satirlar: [{ urunId: 'u1', miktar: 20, birimFiyat: 30, iskontoOrani: 0 }] });
+    expect(s.no).toMatch(/^SS-\d{4}-\d{5}$/);
+    await expect(api.siparisTeslim('f-merkez', s.id, { satirlar: [{ satirId: s.satirlar[0].id, miktar: 5 }] })).rejects.toMatchObject({ durum: 409 });
+    await api.siparisOnayla('f-merkez', s.id);
+    const t = await api.siparisTeslim('f-merkez', s.id, { satirlar: [{ satirId: s.satirlar[0].id, miktar: 5 }] });
     expect(t.durum).toBe('kismi');
-    expect((await api.stok('f-kadikoy')).find((x) => x.depoId === 'd-kdk' && x.urunId === 'u1')!.miktar).toBe(once - 5);
-    await expect(api.siparisEkle('f-kadikoy', { tur: 'satinalma', cariId: 'c5', depoId: 'd-kdk', satirlar: [{ urunId: 'u1', miktar: 1, birimFiyat: 1, iskontoOrani: 0 }] }))
+    expect((await api.stok('f-merkez')).find((x) => x.depoId === 'd-ana' && x.urunId === 'u1')!.miktar).toBe(once - 5);
+    await expect(api.siparisEkle('f-merkez', { tur: 'satinalma', cariId: 'c4', depoId: 'd-ana', satirlar: [{ urunId: 'u1', miktar: 1, birimFiyat: 1, iskontoOrani: 0 }] }))
       .rejects.toMatchObject({ durum: 400 });
   });
 
@@ -198,6 +196,18 @@ describe('demo API', () => {
     expect(once.map((u) => sira[u.seviye])).toEqual([...once.map((u) => sira[u.seviye])].sort());
     // Yetkisi olmayan alanlar sessizce atlanır, hata atılmaz.
     expect(Array.isArray(await uyariVerisiTopla(api, 'f-merkez', () => false))).toBe(true);
+  });
+  it('şirket bilgileri kaydedilir; adres parçalardan oluşur, hatalı künye reddedilir', async () => {
+    await api.giris('merkez@ornek.test', 'demo');
+    const s = await api.sirketBilgileri('f-merkez');
+    expect(s.tur).toBe('merkez');
+    const { tur: _t, adres: _a, ...g } = s;
+    const y = await api.sirketBilgileriKaydet('f-merkez', { ...g, telefon: '0216 555 00 00', kunye: { ...g.kunye, mahalle: 'Atatürk Mah.', sskNo: '123' } });
+    expect(y.adres).toBe('Atatürk Mah. Örnek Cad. No:1 34750');
+    expect(y.kunye.sskNo).toBe('123');
+    expect((await api.faturaAyarlari('f-merkez')).firma.adres).toBe('Atatürk Mah. Örnek Cad. No:1 34750');
+    expect((await api.belgeAyarlari('f-merkez')).telefon).toBe('0216 555 00 00');
+    await expect(api.sirketBilgileriKaydet('f-merkez', { ...g, kunye: { mersisNo: '1' } })).rejects.toMatchObject({ durum: 400 });
   });
   it('evraklar arka planda muhasebeleşir, mizan denk kalır', async () => {
     await api.giris('merkez@ornek.test', 'demo');

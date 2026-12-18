@@ -339,6 +339,8 @@ export interface FaturaAyarGirdisi {
   entegrator: { saglayici: 'test' | 'edm' | 'izibiz'; kullanici?: string; parola?: string; testOrtami: boolean; gondericiEtiket?: string };
 }
 export type { SevkiyatDurumu, ToplamaSatiri } from '@erp/ortak';
+export type { SirketBilgileri, SirketBilgileriGirdisi, SirketKunye } from '@erp/ortak';
+import type { SirketBilgileri, SirketBilgileriGirdisi } from '@erp/ortak';
 import type { SevkiyatDurumu, ToplamaSatiri } from '@erp/ortak';
 export type EIrsaliyeDurumu = 'hazir' | 'gonderiliyor' | 'gonderildi' | 'kabul' | 'red' | 'hata';
 export interface Arac {
@@ -468,6 +470,8 @@ export interface Api {
   faturaDurum(firmaId: string, id: string): Promise<FaturaDetay>;
   faturaAyarlari(firmaId: string): Promise<FaturaAyarlari>;
   faturaAyarKaydet(firmaId: string, g: FaturaAyarGirdisi): Promise<unknown>;
+  sirketBilgileri(firmaId: string): Promise<SirketBilgileri>;
+  sirketBilgileriKaydet(firmaId: string, g: SirketBilgileriGirdisi): Promise<SirketBilgileri>;
   urunSil(firmaId: string, id: string): Promise<void>;
   urunAktiflik(firmaId: string, id: string, aktif: boolean): Promise<{ id: string; aktif: boolean }>;
   evraklar(firmaId: string, f?: { tur?: string; depoId?: string; urunId?: string; baslangic?: string; bitis?: string; ara?: string }): Promise<StokEvrakOzeti[]>;

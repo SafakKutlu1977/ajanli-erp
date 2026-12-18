@@ -64,7 +64,7 @@ export function uyarilarHesapla(g: UyariGirdisi): Uyari[] {
     const eksik = [!f.vergiNo && 'vergi no', !f.vergiDairesi && 'vergi dairesi', !f.adres && 'adres', !f.il && 'il'].filter(Boolean) as string[];
     if (eksik.length) ekle({ kod: 'firma-bilgi', seviye: 'kritik', alan: 'Firma ve belge', baslik: `Firma bilgileri eksik: ${eksik.join(', ')}`,
       sonuc: 'e-Fatura ve e-İrsaliye XML\'i eksik satıcı bilgisiyle oluşur, GİB belgeyi reddeder; teklif ve fatura çıktılarında firma bilgisi boş görünür.',
-      cozum: 'Faturalar › Ayarlar\'dan firma bilgilerini tamamlayın.', rota: 'faturalar' });
+      cozum: 'Sistem › Şirket bilgileri ekranından tamamlayın.', rota: 'sirketbilgileri' });
     if (!f.faturaOnEki) ekle({ kod: 'fatura-onek', seviye: 'uyari', alan: 'Firma ve belge', baslik: 'Fatura seri ön eki tanımlanmamış',
       sonuc: 'Fatura numaraları GİB\'in istediği 3 harfli seri ile üretilemez.', cozum: 'Faturalar › Ayarlar\'dan 3 harfli ön ek girin.', rota: 'faturalar' });
     if (!f.entegrator) ekle({ kod: 'entegrator', seviye: 'uyari', alan: 'Firma ve belge', baslik: 'e-Belge entegratörü bağlanmamış',

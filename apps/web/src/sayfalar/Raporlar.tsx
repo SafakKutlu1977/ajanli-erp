@@ -200,7 +200,7 @@ export function Raporlar() {
       }}>
         <label>Rapor adı<input required minLength={2} {...form.alan('ad')} /></label>
         {ben.merkezYetkili && <label>Kimler görsün?<select {...form.alan('paylasim')}>
-          <option value="kisisel">Yalnızca ben</option><option value="ag">Tüm franchise ağı (herkes kendi verisini görür)</option>
+          <option value="kisisel">Yalnızca ben</option><option value="ag">Tüm kullanıcılar</option>
         </select></label>}
       </Pencere>
     </>

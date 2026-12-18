@@ -13,6 +13,7 @@ import { CariDetay, Cariler } from './sayfalar/Cariler';
 import { CariKartiSayfasi } from './sayfalar/CariKarti';
 import { MusteriMerkezi } from './sayfalar/MusteriMerkezi';
 import { Uyarilar, UyariRozeti } from './sayfalar/Uyarilar';
+import { SirketBilgileriSayfasi } from './sayfalar/SirketBilgileri';
 import { Urunler } from './sayfalar/Urunler';
 import { UrunKartiSayfasi } from './sayfalar/UrunKarti';
 import { Depolar } from './sayfalar/Depolar';
@@ -57,6 +58,7 @@ const MENU: { rota: string; ad: string; izin: string; ikon: IkonAdi; hedef?: str
   { rota: 'analiz', ad: 'Analiz', izin: 'cari.oku', ikon: 'analiz' },
   { rota: 'raporlar', ad: 'Raporlar', izin: 'cari.oku|stok.oku', ikon: 'raporlar' },
   { rota: 'aktarim', ad: 'Veri aktarımı', izin: 'cari.yaz|stok.yaz|muhasebe.yaz', ikon: 'aktarim' },
+  { rota: 'sistem', ad: 'Sistem', izin: 'firma.oku', ikon: 'ayarlar', hedef: 'sirketbilgileri' },
 ];
 
 const hashOku = () => location.hash.slice(1) || 'panel';
@@ -100,7 +102,7 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
 
   const anaRota = rota.startsWith('urun') || rota.startsWith('evrak') || rota.startsWith('stok') || rota === 'fiyatgruplari' || rota.startsWith('fiyatlistesi') || rota === 'birimtanimlari' ? 'stok'
     : rota.startsWith('rapor') ? 'raporlar' : rota.startsWith('analiz') ? 'analiz' : rota.startsWith('fatura-') ? 'faturalar' : rota.startsWith('irsaliye-') ? 'irsaliyeler' : rota.startsWith('siparis-') ? 'siparisler' : rota.startsWith('teklif-') ? 'teklifler'
-    : muhasebeRotasiMi(rota) ? 'muhasebe' : finansRotasiMi(rota) ? 'finans' : rota.startsWith('sevk') ? 'sevkiyat' : rota;
+    : muhasebeRotasiMi(rota) ? 'muhasebe' : finansRotasiMi(rota) ? 'finans' : rota.startsWith('sevk') ? 'sevkiyat' : rota === 'sirketbilgileri' ? 'sistem' : rota;
   const ek = (onEk: string) => (rota.startsWith(`${onEk}-`) ? rota.slice(onEk.length + 1) : undefined);
   let sayfa;
   if (rota.startsWith('urun-')) sayfa = <UrunKartiSayfasi key={rota} id={rota.slice(5)} />;
@@ -150,6 +152,7 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
   else if (rota === 'babs') sayfa = <BabsIzleme />;
   else if (rota === 'musterimerkezi') sayfa = <MusteriMerkezi />;
   else if (rota === 'uyarilar') sayfa = <Uyarilar />;
+  else if (rota === 'sistem' || rota === 'sirketbilgileri') sayfa = <SirketBilgileriSayfasi />;
   else if (rota === 'muhhesaplar') sayfa = <MuhasebeHesaplari />;
   else if (rota === 'muhhareket' || rota.startsWith('muhhareket-')) sayfa = <MuhasebeHareketleri key={rota} kod={ek('muhhareket')} />;
   else if (rota === 'muhfisler') sayfa = <MuhasebeFisleri />;
@@ -195,7 +198,7 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
             </select>
           )}
           <nav>
-            {MENU.filter((m) => !m.izin || m.izin.split('|').some(baglam.izin)).map((m) => (
+            {MENU.filter((m) => (!m.izin || m.izin.split('|').some(baglam.izin)) && (m.rota !== 'sistem' || ben!.firmalar.find((f) => f.id === firmaId)?.tur !== 'franchise')).map((m) => (
               <a key={m.rota} href={`#${m.hedef ?? m.rota}`} className={anaRota === m.rota ? 'aktif' : ''}><Ikon ad={m.ikon} />{m.ad}{m.rota === 'uyarilar' && <UyariRozeti />}</a>
             ))}
           </nav>

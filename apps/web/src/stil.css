@@ -1296,3 +1296,32 @@ tr.uyari-satir td { background: rgba(245, 158, 11, 0.08); }
 .uyari-ornek .soluk{color:var(--soluk);list-style:none}
 .uyari-bos{display:flex;align-items:center;gap:12px;color:var(--iyi);margin-top:14px}
 .uyari-bos p{margin:0;color:var(--ink)}
+
+/* Sistem › Şirket bilgileri */
+.sb-ust{display:flex !important;align-items:center;gap:16px}
+.sb-ust h1{font-size:24px}
+.sb-ust p{margin:2px 0 0}
+.sb-ust .rozet{margin-left:auto;padding:4px 12px;border-radius:999px;font-size:13px;font-weight:700;background:var(--bg);border:1px solid var(--cizgi);color:var(--soluk)}
+.sb-ust .rozet.uyari{background:light-dark(#fff4e0,#3a2e18);color:light-dark(#a15c00,#ffc76b);border-color:transparent}
+.sb-logo-kucuk{width:56px;height:56px;border-radius:12px;border:1px solid var(--cizgi);display:grid;place-items:center;overflow:hidden;flex:none;background:#fff;color:var(--soluk)}
+.sb-logo-kucuk img{max-width:100%;max-height:100%;object-fit:contain}
+.sb-izgara{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:12px 40px}
+.sb-baslik{font-size:15px;margin:18px 0 8px;padding-bottom:6px;border-bottom:1.5px solid var(--cizgi)}
+.sb-izgara > div > .sb-baslik:first-child{margin-top:0}
+.sb-satir{display:grid;grid-template-columns:170px minmax(0,1fr);align-items:center;gap:10px;margin-bottom:6px}
+.sb-satir > label{display:block;font-size:14px;color:var(--soluk);font-weight:600}
+.sb-satir input,.sb-satir select{width:100%;min-height:38px;padding:6px 10px}
+.sb-ikili{display:grid;grid-template-columns:minmax(0,1fr) auto 110px;gap:10px;align-items:center}
+.sb-ikili label{font-size:14px;color:var(--soluk);font-weight:600}
+.zorunlu{color:#e5484d}
+.edefter{color:var(--vurgu)}
+.sb-logo{margin:12px 0 8px;min-height:150px;border:1.5px dashed var(--cizgi);border-radius:12px;display:grid;place-items:center;gap:8px;padding:14px;background:light-dark(#fff,transparent)}
+.sb-logo img{max-height:120px;max-width:100%;object-fit:contain}
+.sb-logo-dugmeler{display:flex;gap:8px}
+.sb-tam{display:grid;gap:6px;font-size:14px;color:var(--soluk);font-weight:600}
+.sb-tam textarea{color:var(--ink);font-weight:400}
+.sb-not{display:flex;align-items:center;gap:6px;margin:0 0 8px}
+.sb-alt{margin:0 0 8px}
+.sb-dipnot{grid-column:1/-1;font-size:13px;color:var(--soluk);border-top:1px solid var(--cizgi);padding-top:10px}
+.sb-dipnot p{margin:2px 0}
+@media (max-width:640px){.sb-satir{grid-template-columns:1fr;gap:4px}}

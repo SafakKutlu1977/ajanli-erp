@@ -270,7 +270,7 @@ export function Dokumanlar({ kart, yazabilir, merkez, resimler, degisti }: {
           </div>
           <div className="kutular">
             <label className="kutu"><input type="checkbox" checked={kapak} onChange={(e) => setKapak(e.target.checked)} /> Yüklenen resmi kapak fotoğrafı yap</label>
-            {merkez && <label className="kutu"><input type="checkbox" checked={ortak} onChange={(e) => setOrtak(e.target.checked)} /> Tüm franchise ağıyla paylaş</label>}
+            {merkez && <label className="kutu"><input type="checkbox" checked={ortak} onChange={(e) => setOrtak(e.target.checked)} /> Tüm kullanıcılarla paylaş</label>}
           </div>
         </>
       )}

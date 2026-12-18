@@ -20,12 +20,12 @@ export function Giris({ api, demo, girildi }: { api: Api; demo: boolean; girildi
         <Logo boyut={44} />
         <div>
           <h1>İşinize her sabah net bir bakış.</h1>
-          <p>Cari, stok, depo ve raporlar tek yerde. Merkez bütün franchise ağını görür, her şube kendi verisiyle çalışır; yapay zekâ ajanları da işin yükünü alır.</p>
+          <p>Cari, stok, depo, finans ve muhasebe tek yerde. Merkezin ERP'si; franchise şubeleri cari kart olarak yönetilir, yapay zekâ ajanları da işin yükünü alır.</p>
         </div>
-        <div className="agac" aria-label="Örnek franchise yapısı">
+        <div className="agac" aria-label="Örnek yapı">
           <div className="m"><b>Örnek Burger Gıda A.Ş.</b><small>Merkez</small></div>
-          <div className="f"><span>Kadıköy Burger Ltd. Şti.</span><small>Franchise</small></div>
-          <div className="f"><span>Çankaya Burger Ltd. Şti.</span><small>Franchise</small></div>
+          <div className="f"><span>Kadıköy Burger Ltd. Şti.</span><small>Cari kart · Franchise</small></div>
+          <div className="f"><span>Çankaya Burger Ltd. Şti.</span><small>Cari kart · Franchise</small></div>
         </div>
       </section>
       <section className="sag">
@@ -37,12 +37,9 @@ export function Giris({ api, demo, girildi }: { api: Api; demo: boolean; girildi
           <button className="ana" type="submit" disabled={mesgul}>{mesgul ? 'Giriş yapılıyor…' : 'Giriş yap'}</button>
           {demo && (
             <div className="hizli">
-              <p className="not">Önizleme: örnek verilerle çalışır, kayıtlar yalnızca bu tarayıcıda tutulur. Bir kullanıcıyla hemen girin:</p>
+              <p className="not">Önizleme: örnek verilerle çalışır, kayıtlar yalnızca bu tarayıcıda tutulur. Örnek kullanıcıyla hemen girin:</p>
               <button type="button" onClick={() => gir('merkez@ornek.test', 'demo')} disabled={mesgul}>
-                Merkez yöneticisi<small>Tüm ağı görür, ortak ürün tanımlar</small>
-              </button>
-              <button type="button" onClick={() => gir('kadikoy@ornek.test', 'demo')} disabled={mesgul}>
-                Kadıköy franchise sahibi<small>Yalnızca kendi firmasını görür</small>
+                Merkez yöneticisi<small>Tüm modüllere erişir</small>
               </button>
             </div>
           )}

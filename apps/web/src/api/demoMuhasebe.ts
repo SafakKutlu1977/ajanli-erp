@@ -186,14 +186,13 @@ export function demoMuhasebe(y: MuhasebeYardimcilari) {
     const d = y.d();
     if (d.muhHesaplar?.length) return;
     d.muhHesaplar = []; d.muhFisler = []; d.muhBaglantilar = []; d.muhAyar = {};
-    for (const firmaId of ['f-merkez', 'f-kadikoy']) {
+    for (const firmaId of ['f-merkez']) {
       for (const h of standartHesapPlani()) d.muhHesaplar.push({ id: yeniId(), firmaId, kod: h.kod, ad: h.ad, bakiyeTuru: h.bakiyeTuru, aktif: true, aciklama: null });
     }
     const kod: Record<string, string> = { 'fh-kasa': '100.01', 'fh-kasa2': '100.02', 'fh-zir': '102.01', 'fh-is': '102.02', 'fh-pos': '108.01', 'fh-kdk-kasa': '100.01', 'fh-kdk-pos': '108.01' };
     for (const h of d.finansHesaplar ?? []) if (kod[h.id]) h.muhasebeKodu = kod[h.id];
     const ad = (firmaId: string, k: string, yeni: string) => { const h = d.muhHesaplar!.find((x) => x.firmaId === firmaId && x.kod === k); if (h) h.ad = yeni; };
     ad('f-merkez', '100.02', 'MUTFAK AVANS KASASI'); ad('f-merkez', '102.01', 'ZİRAAT BANKASI TL'); ad('f-merkez', '102.02', 'İŞ BANKASI TL'); ad('f-merkez', '108.01', 'ZİRAAT SANAL POS');
-    ad('f-kadikoy', '100.01', 'MODA KASA'); ad('f-kadikoy', '108.01', 'MODA RESTORAN POS');
     const bag = (firmaId: string, tur: 'stok' | 'cari', k: string, a: string, hs: Record<string, string>) => {
       const id = yeniId(); d.muhBaglantilar!.push({ id, firmaId, tur, kod: k, ad: a, hesaplar: hs, aktif: true }); return id;
     };
@@ -205,7 +204,7 @@ export function demoMuhasebe(y: MuhasebeYardimcilari) {
       if (u.sahipFirmaId !== 'f-merkez' || u.muhBaglantiId) continue;
       if (u.kod.startsWith('HAM-')) u.muhBaglantiId = ham; else if (u.kod.startsWith('AMB-')) u.muhBaglantiId = amb;
     }
-    for (const firmaId of ['f-merkez', 'f-kadikoy']) {
+    for (const firmaId of ['f-merkez']) {
       const kisi = firmaId === 'f-merkez' ? 'Merkez Yönetici' : 'Kadıköy Franchise Sahibi';
       for (const b of bekleyenler(firmaId)) { try { muhasebelestir(firmaId, b.tur, b.id, kisi); } catch { /* yok say */ } }
     }

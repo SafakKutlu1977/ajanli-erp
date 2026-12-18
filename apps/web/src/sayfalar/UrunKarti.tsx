@@ -233,7 +233,7 @@ export function UrunKartiSayfasi({ id }: { id: string }) {
               <label className="zorunlu tam">Ad<input required maxLength={250} {...metin('ad')} /></label>
               <label>Kısa ad<input maxLength={60} placeholder="Fiş ve etiketlerde" {...metin('kisaAd')} /></label>
               <label className="genis2">Diğer ad<input maxLength={250} placeholder="Yabancı dilde ya da tedarikçinin kullandığı ad" {...metin('digerAd')} /></label>
-              {yeni && merkezFirma && <label className="kutu tam"><input {...kutu('ortak', false)} /> Tüm franchise ağıyla paylaş (ortak ürün)</label>}
+              {yeni && merkezFirma && ben.firmalar.length > 1 && <label className="kutu tam"><input {...kutu('ortak', false)} /> Tüm franchise ağıyla paylaş (ortak ürün)</label>}
             </div>
           </section>
 

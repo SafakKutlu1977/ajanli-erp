@@ -457,7 +457,7 @@ function ListeEditoru<T extends object>({ kimlik, satirlar, degistir, sutunlar, 
   );
 }
 
-function OzelAlanlar({ deger, degistir, kilitli }: { deger: Record<string, string>; degistir: (o: Record<string, string>) => void; kilitli: boolean }) {
+export function OzelAlanlar({ deger, degistir, kilitli }: { deger: Record<string, string>; degistir: (o: Record<string, string>) => void; kilitli: boolean }) {
   const [l, setL] = useState(() => Object.entries(deger).map(([ad, v]) => ({ ad, v })));
   const yaz = (y: { ad: string; v: string }[]) => { setL(y); degistir(Object.fromEntries(y.filter((x) => x.ad.trim() && x.v.trim()).map((x) => [x.ad.trim(), x.v]))); };
   return (

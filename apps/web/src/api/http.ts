@@ -141,6 +141,8 @@ export function httpApi(taban = ''): Api {
     faturaDurum: (f, id) => istek('POST', `/firmalar/${f}/faturalar/${id}/durum`),
     faturaAyarlari: (f) => istek('GET', `/firmalar/${f}/fatura-ayarlari`),
     faturaAyarKaydet: (f, g) => istek('PUT', `/firmalar/${f}/fatura-ayarlari`, g),
+    sirketBilgileri: (f) => istek('GET', `/firmalar/${f}/sirket-bilgileri`),
+    sirketBilgileriKaydet: (f, g) => istek('PUT', `/firmalar/${f}/sirket-bilgileri`, g),
     araclar: (f) => istek('GET', `/firmalar/${f}/araclar`),
     aracKaydet: (f, g, id) => istek(id ? 'PUT' : 'POST', `/firmalar/${f}/araclar${id ? `/${id}` : ''}`, g),
     sevkiyatlar: (f, filtre) => istek('GET', `/firmalar/${f}/sevkiyatlar?${new URLSearchParams(Object.entries(filtre ?? {}).filter(([, v]) => v) as [string, string][])}`),

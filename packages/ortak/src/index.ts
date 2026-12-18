@@ -14,3 +14,4 @@ export * from './finans.js';
 export * from './muhasebe.js';
 export * from './cariKart.js';
 export * from './uyari.js';
+export * from './sirket.js';

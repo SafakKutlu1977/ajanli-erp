@@ -7,6 +7,7 @@ import { karlilikAraligi, urunKarliligi as karlilikHesapla, yonetimOzeti as ozet
 import { ALIS_HAREKETLERI, envanterHesapla, fiyatCoz, ortalamaBaslangici, type EnvanterUrunu } from '@erp/ortak';
 import { irsaliyeNo, plakaDuzenle, sevkiyatNo, tcknGecerli, toplamaListesi, ublIrsaliyeXml, SEVKIYAT_DURUMLARI } from '@erp/ortak';
 import { cariKartTemizle, type CariKart } from '@erp/ortak';
+import { adresBirlestir, sirketBilgileriHatasi, sirketKunyeTemizle, type SirketBilgileri, type SirketKunye } from '@erp/ortak';
 import { ETIKETLER, HAZIR_RAPORLAR, faturaNo, ublFaturaXml, satirTutari, siparisNo, siparisToplamlari, teslimSonrasiDurum, SIPARIS_DURUMLARI, SIPARIS_TURLERI, type SiparisTuru, aktarimPlanla, cariSatiriDogrula, raporTanimiDenetle, raporuBellekteCalistir, urunSatiriDogrula, veriSeti, type RaporTanimi } from '@erp/ortak';
 import { ApiHatasi, type Arac, type SevkiyatDetay, type FaturaAyarGirdisi, type FaturaDetay, type FaturaSenaryo, type SiparisDetay, type SiparisSatir, type IrsaliyeDetay, type IrsaliyeDurumu, type IrsaliyeGirdisi, type AjanAdimi, type AjanYaniti, type StokUyarisi, type KayitliRapor, type Api, type Ben, type Cari, type CariHareket, type Depo, type EvrakTuru, type StokEvrak, type StokEvrakGirdisi, type FiyatAyar, type FiyatGrubu, type FirmaTuru, type StokHareket, type Sube, type Urun, type UrunDokuman, type UrunFiyat, type UrunKartGirdisi, type UrunKarti } from './tipler';
 import { bosFiyatAyar, bosKart } from './urunKarti';
@@ -21,7 +22,7 @@ import { eksikUstHesaplar, hesapSatiriDogrula } from '@erp/ortak';
 import type { MaliAnalizSorgusu, MaliKalemGirdisi, FinansEvrakGirdisi, FinansEvrakDetay, FinansHareket, FinansHesap, CekSenet } from './tipler';
 import { FINANS_EVRAK_TURLERI, acikKalemler, babsHesapla, cariBelgeTuru, finansEvrakHatasi, finansEvrakNo, kurus, tutarYaz, type CariSinifi, type CekDurumu, type CekTuru, type CekYonu, type FinansEvrakTuru, type FinansHesapTuru, type FinansSatirGirdisi, type SatirCozumu } from '@erp/ortak';
 
-interface Firma { id: string; unvan: string; tur: FirmaTuru; vergiNo: string; ayar?: FaturaAyarGirdisi }
+interface Firma { id: string; unvan: string; tur: FirmaTuru; vergiNo: string; ayar?: FaturaAyarGirdisi; kunye?: SirketKunye }
 type DemoFatura = FaturaDetay & { firmaId: string; sira: number; xml: string | null };
 type DemoSevkiyat = Omit<SevkiyatDetay, 'eIrsaliye' | 'satirSayisi' | 'toplamMiktar' | 'satirlar'>
   & { firmaId: string; sira: number; xml: string | null; satirlar: Omit<SevkiyatDetay['satirlar'][number], 'stok' | 'barkod' | 'rafReyon'>[] };
@@ -85,14 +86,39 @@ interface Durum extends MuhasebeDurumu {
 }
 
 export const DEMO_PAROLA = 'demo';
-const ANAHTAR = 'erp.demo.v8';
+const ANAHTAR = 'erp.demo.v9';
 const OTURUM = 'erp.demo.oturum';
 
 const KULLANICILAR: Kullanici[] = [
   { id: 'k-merkez', eposta: 'merkez@ornek.test', adSoyad: 'Merkez Yönetici', firmaId: 'f-merkez', izinler: ['*'] },
-  { id: 'k-kadikoy', eposta: 'kadikoy@ornek.test', adSoyad: 'Kadıköy Franchise Sahibi', firmaId: 'f-kadikoy',
-    izinler: ['firma.oku', 'sube.oku', 'sube.yaz', 'cari.oku', 'cari.yaz', 'stok.oku', 'stok.yaz', 'siparis.oku', 'siparis.yaz', 'fatura.oku', 'fatura.yaz', 'muhasebe.oku', 'muhasebe.yaz'] },
 ];
+
+/**
+ * ERP yalnızca merkezin ERP'sidir: franchise şubeleri ayrı firma değil, merkezde cari kart olarak tutulur.
+ * Örnek veri eski çok firmalı kurgudan geldiği için merkez dışındaki firma kayıtları burada ayıklanır.
+ */
+const MERKEZ = 'f-merkez';
+function yalnizMerkez(d: Durum): void {
+  const kayit = d as unknown as Record<string, unknown>;
+  for (const [ad, deger] of Object.entries(kayit)) {
+    if (Array.isArray(deger)) {
+      kayit[ad] = deger.filter((x) => {
+        if (!x || typeof x !== 'object') return true;
+        const o = x as Record<string, unknown>;
+        if (ad === 'firmalar') return o.id === MERKEZ;
+        if (typeof o.firmaId === 'string' && o.firmaId !== MERKEZ) return false;
+        if (typeof o.sahipFirmaId === 'string' && o.sahipFirmaId !== MERKEZ) return false;
+        return true;
+      });
+    } else if (deger && typeof deger === 'object') {
+      const o = deger as Record<string, unknown>;
+      for (const k of Object.keys(o)) if (k.startsWith('f-') && k !== MERKEZ) delete o[k];
+    }
+  }
+  for (const u of d.urunler as unknown as { firmaVerisi?: Record<string, unknown> }[]) {
+    if (u.firmaVerisi) for (const k of Object.keys(u.firmaVerisi)) if (k !== MERKEZ) delete u.firmaVerisi[k];
+  }
+}
 
 function gunOnce(n: number): string {
   const d = new Date(); d.setDate(d.getDate() - n);
@@ -118,7 +144,10 @@ function baslangic(): Durum {
     ({ id, firmaId, depoId, urunId, tur, yon, miktar, tarih: `${gunOnce(gun)}T09:00:00`, birimMaliyet: maliyet, lotNo: null, skt: null, belgeNo: null, aciklama });
   return {
     firmalar: [
-      { id: 'f-merkez', unvan: 'Örnek Burger Gıda A.Ş.', tur: 'merkez', vergiNo: '1111111111', ayar: { vergiDairesi: 'Kozyatağı', adres: 'Örnek Cad. No:1', il: 'İstanbul', ilce: 'Ataşehir', faturaOnEki: 'ORB', irsaliyeOnEki: 'ORI', entegrator: { saglayici: 'test', testOrtami: true, gondericiEtiket: 'urn:mail:defaultgb@ornekburger.example' } } },
+      { id: 'f-merkez', unvan: 'Örnek Burger Gıda A.Ş.', tur: 'merkez', vergiNo: '1111111111', ayar: { vergiDairesi: 'Kozyatağı', adres: 'Örnek Cad. No:1', il: 'İstanbul', ilce: 'Ataşehir', faturaOnEki: 'ORB', irsaliyeOnEki: 'ORI', entegrator: { saglayici: 'test', testOrtami: true, gondericiEtiket: 'urn:mail:defaultgb@ornekburger.example' } },
+        kunye: { kisaAd: 'Örnek Burger', ticaretSicilNo: '123456', mersisNo: '0111111111100015', cadde: 'Örnek Cad.', binaNo: '1', postaKodu: '34750',
+          naceKodu: '56.10.01', efaturaPk: 'urn:mail:defaultpk@ornekburger.example', efaturaGb: 'urn:mail:defaultgb@ornekburger.example', hesapDoviz: 'TRY',
+          sirketDurumu: 'faal', ozelAlanlar: { 'Franchise şube sayısı': '2' } } },
       { id: 'f-kadikoy', unvan: 'Kadıköy Burger Ltd. Şti.', tur: 'franchise', vergiNo: '2222222222', ayar: { vergiDairesi: 'Kadıköy', adres: 'Moda Cad. No:10', il: 'İstanbul', ilce: 'Kadıköy', faturaOnEki: 'KDK', entegrator: { saglayici: 'test', testOrtami: true } } },
       { id: 'f-cankaya', unvan: 'Çankaya Burger Ltd. Şti.', tur: 'franchise', vergiNo: '3333333333' },
     ],
@@ -129,6 +158,7 @@ function baslangic(): Durum {
     ],
     depolar: [
       { id: 'd-ana', firmaId: 'f-merkez', kod: 'ANA', ad: 'Merkez Ana Depo', aktif: true, subeId: 's-md' },
+      { id: 'd-soguk', firmaId: 'f-merkez', kod: 'SOGUK', ad: 'Merkez Soğuk Oda', aktif: true, subeId: 's-md' },
       { id: 'd-kdk', firmaId: 'f-kadikoy', kod: 'KDK-MUTFAK', ad: 'Kadıköy Moda Mutfak', aktif: true, subeId: 's-kdk' },
       { id: 'd-kdk-s', firmaId: 'f-kadikoy', kod: 'KDK-SOGUK', ad: 'Kadıköy Soğuk Oda', aktif: true, subeId: 's-kdk' },
       { id: 'd-ank', firmaId: 'f-cankaya', kod: 'ANK-MUTFAK', ad: 'Çankaya Mutfak', aktif: true, subeId: 's-ank' },
@@ -778,6 +808,12 @@ export function demoApi(): Api & { sifirla(): void } {
   /** Stok tanım listelerine örnekler ve bazı giriş hareketlerine lot/SKT (parti listesi boş kalmasın). */
   const belgeAyari = (firmaId: string): BelgeAyarlari => d.belgeAyarlari?.[firmaId]
     ?? { logo: null, telefon: null, eposta: null, web: null, belgeRengi: null, teklifKosullari: null, iban: null };
+  const sirketBilgisi = (firmaId: string): SirketBilgileri => {
+    const f = d.firmalar.find((x) => x.id === firmaId)!;
+    const b = belgeAyari(firmaId);
+    return { tur: f.tur, unvan: f.unvan, vergiNo: f.vergiNo, vergiDairesi: f.ayar?.vergiDairesi || null, il: f.ayar?.il || null, ilce: f.ayar?.ilce || null,
+      adres: f.ayar?.adres || null, telefon: b.telefon, eposta: b.eposta, web: b.web, iban: b.iban, logo: b.logo, kunye: JSON.parse(JSON.stringify(f.kunye ?? {})) };
+  };
   /** Örnek firma kimliği: logo, iletişim ve teklif koşulları. */
   const belgeAyarlariKur = () => {
     if (d.belgeAyarlari) return;
@@ -961,6 +997,7 @@ export function demoApi(): Api & { sifirla(): void } {
   maliKalemleriKur();
   belgeAyarlariKur();
   finansKur();
+  yalnizMerkez(d);
   const evrakTuruHareket = (tur: EvrakTuru, yon?: 1 | -1): { tur: Hareket['tur']; yon: 1 | -1 } =>
     tur === 'acilis' || tur === 'giris' ? { tur, yon: 1 } : tur === 'cikis' || tur === 'fire' ? { tur, yon: -1 }
       : tur === 'sayim' ? (yon === -1 ? { tur: 'sayim_eksigi', yon: -1 } : { tur: 'sayim_fazlasi', yon: 1 }) : { tur: 'transfer', yon: -1 };
@@ -1110,7 +1147,7 @@ export function demoApi(): Api & { sifirla(): void } {
     },
     cikis() { oturum = undefined; try { localStorage.removeItem(OTURUM); } catch { /* yok say */ } },
     oturumVar: () => !!oturum,
-    sifirla() { d = baslangic(); hareketleriEvrakla(); irsaliyeleriKur(); teklifleriKur(); stokTanimlariKur(); maliKalemleriKur(); belgeAyarlariKur(); finansKur(); ornekFatura(); muh.kur(); kaydet(); },
+    sifirla() { d = baslangic(); hareketleriEvrakla(); irsaliyeleriKur(); teklifleriKur(); stokTanimlariKur(); maliKalemleriKur(); belgeAyarlariKur(); finansKur(); yalnizMerkez(d); ornekFatura(); muh.kur(); kaydet(); },
     async ben(): Promise<Ben> {
       const ids = firmaIdler();
       return bekle({
@@ -1851,6 +1888,30 @@ export function demoApi(): Api & { sifirla(): void } {
       return bekle({ firma: { unvan: f.unvan, vergiNo: f.vergiNo, vergiDairesi: a?.vergiDairesi ?? null, adres: a?.adres ?? null, il: a?.il ?? null, ilce: a?.ilce ?? null, faturaOnEki: a?.faturaOnEki ?? null, irsaliyeOnEki: a?.irsaliyeOnEki ?? null },
         entegrator: a ? { saglayici: a.entegrator.saglayici, kullanici: a.entegrator.kullanici ?? null, testOrtami: a.entegrator.testOrtami,
           gondericiEtiket: a.entegrator.gondericiEtiket ?? null, parolaKayitli: false } : null, sifrelemeHazir: false });
+    },
+    async sirketBilgileri(firmaId) {
+      izin(firmaId, 'firma.oku');
+      return bekle(sirketBilgisi(firmaId));
+    },
+    async sirketBilgileriKaydet(firmaId, g) {
+      izin(firmaId, 'firma.yaz');
+      const f = d.firmalar.find((x) => x.id === firmaId)!;
+      if (f.tur === 'franchise') throw hata(403, 'yalniz_merkez', 'Şirket bilgilerini yalnızca merkez düzenler.');
+      const t = (v: string | null | undefined) => (v && v.trim() ? v.trim() : null);
+      let kunye: SirketKunye;
+      try { kunye = sirketKunyeTemizle(g.kunye); } catch (e) { throw hata(400, 'gecersiz_girdi', (e as Error).message); }
+      const temiz = { ...g, unvan: (g.unvan ?? '').trim(), vergiNo: (g.vergiNo ?? '').trim(), vergiDairesi: t(g.vergiDairesi), il: t(g.il), ilce: t(g.ilce),
+        telefon: t(g.telefon), eposta: t(g.eposta), web: t(g.web), iban: t(g.iban)?.toUpperCase() ?? null, logo: g.logo || null, kunye };
+      const h = sirketBilgileriHatasi(temiz, f.vergiNo);
+      if (h) throw hata(400, 'gecersiz_girdi', h);
+      f.unvan = temiz.unvan; f.vergiNo = temiz.vergiNo; f.kunye = kunye;
+      const adres = adresBirlestir(kunye) ?? f.ayar?.adres ?? '';
+      f.ayar = { ...(f.ayar ?? { faturaOnEki: '', entegrator: { saglayici: 'test', testOrtami: true } }),
+        vergiDairesi: temiz.vergiDairesi ?? '', il: temiz.il ?? '', ilce: temiz.ilce ?? '', adres } as FaturaAyarGirdisi;
+      const b = belgeAyari(firmaId);
+      d.belgeAyarlari = { ...d.belgeAyarlari, [firmaId]: { ...b, telefon: temiz.telefon, eposta: temiz.eposta, web: temiz.web, iban: temiz.iban, logo: temiz.logo } };
+      kaydet();
+      return bekle(sirketBilgisi(firmaId));
     },
     async faturaAyarKaydet(firmaId, g) {
       izin(firmaId, 'fatura.yaz');

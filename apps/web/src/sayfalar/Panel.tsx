@@ -65,7 +65,7 @@ export function Panel() {
         <div className="karsilama-metin">
           <p className="selam">{selam()}, {ben.adSoyad?.split(' ')[0]}</p>
           <h1>{firma.unvan}</h1>
-          <p>{firma.tur === 'merkez' ? 'Merkez firma · tüm franchise ağını görüyorsunuz' : firma.tur === 'franchise' ? 'Franchise firması' : 'Bağımsız firma'}</p>
+          <p>{firma.tur === 'merkez' ? 'Merkez firma' : firma.tur === 'franchise' ? 'Franchise firması' : 'Bağımsız firma'}</p>
         </div>
         <nav className="kisayollar" aria-label="Hızlı işlemler">
           {KISAYOLLAR.filter((k) => !k.izin || izin(k.izin)).map((k) => (
