@@ -1250,3 +1250,27 @@ tr.uyari-satir td { background: rgba(245, 158, 11, 0.08); }
 .cari-etiketler .etiket button{min-height:0;padding:0 0 0 6px;font-weight:700}
 .islem-baslik.ikinci{margin-top:10px}
 @media (max-width:1100px){.cari-ayar{grid-template-columns:minmax(0,1fr)}}
+
+/* ---------------------------------------------------------------- Müşteri Merkezi */
+.musteri-merkezi{display:grid;grid-template-columns:minmax(380px,34%) minmax(0,1fr);gap:14px;align-items:start}
+.mm-liste{display:grid;gap:8px;position:sticky;top:12px;height:calc(100vh - 40px);grid-template-rows:auto auto minmax(0,1fr) auto}
+.mm-liste .scroll{overflow:auto;min-height:0}
+.mm-ara{width:100%}
+.mm-liste tbody tr{cursor:pointer}
+.mm-liste td.ad{max-width:190px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mm-liste td,.mm-liste th{white-space:nowrap}
+.mm-sag{display:grid;gap:10px;min-width:0}
+.mm-baslik{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;padding:2px}
+.mm-baslik>a:first-child{font-size:19px;font-weight:800;color:var(--vurgu);text-decoration:underline}
+.mm-bakiye{margin-left:auto;font-size:16px}
+.mm-ac{font-weight:700}
+.mm-gruplar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.mm-grup{border:1.5px solid var(--cizgi);border-radius:10px;padding:4px 8px 8px;margin:0;display:grid;gap:5px;align-content:start;background:var(--panel)}
+.mm-grup.genis{grid-column:span 3;grid-template-columns:repeat(2,minmax(0,1fr))}
+.mm-grup.genis+.mm-grup.genis{grid-column:span 2}
+.mm-grup.genis legend{grid-column:1/-1}
+.mm-grup legend{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--soluk);padding:0 6px}
+.mm-dugme{min-height:28px;padding:3px 8px;font-size:12.5px;font-weight:500;justify-content:center;line-height:1.2}
+.mm-hareket .scroll{max-height:460px;overflow:auto}
+@media (max-width:1300px){.mm-gruplar{grid-template-columns:repeat(3,minmax(0,1fr))}.mm-grup.genis,.mm-grup.genis+.mm-grup.genis{grid-column:span 3}}
+@media (max-width:1000px){.musteri-merkezi{grid-template-columns:minmax(0,1fr)}.mm-liste{position:static;height:60vh}.mm-gruplar{grid-template-columns:1fr 1fr}.mm-grup.genis,.mm-grup.genis+.mm-grup.genis{grid-column:1/-1}}

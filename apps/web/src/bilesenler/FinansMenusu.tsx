@@ -6,7 +6,7 @@ import { SeritMenu, type Grup, type Oge } from './StokSekmeleri';
 
 export const FINANS_MENUSU: Grup[] = [
   { baslik: 'Hesaplar', sutunlar: [
-    [{ yazi: 'Banka hesapları', rota: 'finanshesap-banka', ikon: 'banka' }, { yazi: 'Cari adayları', rota: 'cariler-aday', ikon: 'cariler' }, { yazi: 'Cari hesaplar', rota: 'cariler', ikon: 'cariler' }],
+    [{ yazi: 'Müşteri Merkezi', rota: 'musterimerkezi', ikon: 'cariler' }, { yazi: 'Banka hesapları', rota: 'finanshesap-banka', ikon: 'banka' }, { yazi: 'Cari adayları', rota: 'cariler-aday', ikon: 'cariler' }, { yazi: 'Cari hesaplar', rota: 'cariler', ikon: 'cariler' }],
     [{ yazi: 'Perakende cari hesaplar', rota: 'cariler-perakende', ikon: 'cariler' }, { yazi: 'Hızlı cari', rota: 'carihizli', ikon: 'arti' }, { yazi: 'Kasa hesapları', rota: 'finanshesap-kasa', ikon: 'kasa' }],
     [{ yazi: 'POS hesapları', rota: 'finanshesap-pos', ikon: 'kart' }, { yazi: 'Çek-senetler (ödenmemiş)', rota: 'ceksenet-acik', ikon: 'cek' }, { yazi: 'Çek-senet listesi', rota: 'ceksenet', ikon: 'cek' }],
   ] },

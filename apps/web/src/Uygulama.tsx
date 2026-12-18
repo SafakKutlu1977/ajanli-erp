@@ -11,6 +11,7 @@ import { Giris } from './sayfalar/Giris';
 import { Panel } from './sayfalar/Panel';
 import { CariDetay, Cariler } from './sayfalar/Cariler';
 import { CariKartiSayfasi } from './sayfalar/CariKarti';
+import { MusteriMerkezi } from './sayfalar/MusteriMerkezi';
 import { Urunler } from './sayfalar/Urunler';
 import { UrunKartiSayfasi } from './sayfalar/UrunKarti';
 import { Depolar } from './sayfalar/Depolar';
@@ -41,6 +42,7 @@ const MENU: { rota: string; ad: string; izin: string; ikon: IkonAdi; hedef?: str
   { rota: 'panel', ad: 'Özet', izin: '', ikon: 'ozet' },
   { rota: 'asistan', ad: 'Asistan', izin: 'cari.oku|stok.oku', ikon: 'asistan' },
   { rota: 'finans', ad: 'Finans', izin: 'cari.oku', ikon: 'finans', hedef: 'cariler' },
+  { rota: 'musterimerkezi', ad: 'Müşteri Merkezi', izin: 'cari.oku', ikon: 'cariler' },
   { rota: 'muhasebe', ad: 'Muhasebe', izin: 'muhasebe.oku', ikon: 'muhasebe', hedef: 'muhhesaplar' },
   { rota: 'teklifler', ad: 'Teklifler', izin: 'siparis.oku', ikon: 'teklif' },
   { rota: 'siparisler', ad: 'Siparişler', izin: 'siparis.oku', ikon: 'siparisler' },
@@ -144,6 +146,7 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
   }
   else if (rota === 'ceksenet' || rota === 'ceksenet-acik') sayfa = <CekSenetListesi key={rota} acik={rota.endsWith('acik')} />;
   else if (rota === 'babs') sayfa = <BabsIzleme />;
+  else if (rota === 'musterimerkezi') sayfa = <MusteriMerkezi />;
   else if (rota === 'muhhesaplar') sayfa = <MuhasebeHesaplari />;
   else if (rota === 'muhhareket' || rota.startsWith('muhhareket-')) sayfa = <MuhasebeHareketleri key={rota} kod={ek('muhhareket')} />;
   else if (rota === 'muhfisler') sayfa = <MuhasebeFisleri />;

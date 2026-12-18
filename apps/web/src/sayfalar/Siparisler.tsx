@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { SIPARIS_DURUMLARI, satirTutari, siparisToplamlari, type SiparisDurumu } from '@erp/ortak';
 import { useBaglam } from '../baglam';
 import { Baslik, Durum, Pencere, bugun, miktar, tarih, tl, useVeri } from '../bilesenler/ortak';
@@ -212,7 +212,7 @@ export function Toplamlar({ t }: { t: { araToplam: number; kdvToplam: number; ge
   );
 }
 
-function YeniSiparis({ tur, acik, kapat, olustu }: { tur: SiparisTuru; acik: boolean; kapat: () => void; olustu: (s: SiparisDetay) => void }) {
+export function YeniSiparis({ tur, acik, kapat, olustu, ilkCariId }: { tur: SiparisTuru; acik: boolean; kapat: () => void; olustu: (s: SiparisDetay) => void; ilkCariId?: string }) {
   const { api, firmaId } = useBaglam();
   const { veri } = useVeri(async () => {
     if (!acik) return undefined;
@@ -225,6 +225,8 @@ function YeniSiparis({ tur, acik, kapat, olustu }: { tur: SiparisTuru; acik: boo
   const [aciklama, setAciklama] = useState('');
   const d = useSatirlar(tur);
 
+  useEffect(() => { if (acik && ilkCariId) { setCariId(ilkCariId); d.cariDegisti(ilkCariId); } // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [acik, ilkCariId]);
   const uygunCariler = (veri?.cariler ?? []).filter((c: Cari) => c.aktif && (tur === 'satis' ? c.tur !== 'tedarikci' : c.tur !== 'musteri'));
   const depolar = (veri?.depolar ?? []).filter((x: Depo) => x.aktif);
   const urunler = (veri?.urunler ?? []).filter((u: Urun) => u.aktif);
