@@ -327,7 +327,7 @@ export interface Fatura {
   araToplam: number; kdvToplam: number; genelToplam: number; aciklama: string | null; durum: FaturaDurumu;
   entegrator: string | null; entegratorMesaj: string | null; gonderimZamani: string | null;
   /** Satış fatura türü (toptan, ihracat, iade…); alış faturalarında 'alis'. */
-  evrakTuru?: SatisFaturaTuru | 'alis'; cariKodu?: string | null; depoId?: string | null; depoAdi?: string | null;
+  evrakTuru?: SatisFaturaTuru | AlisFaturaTuru; cariKodu?: string | null; depoId?: string | null; depoAdi?: string | null;
   satisPersoneliId?: string | null; satisPersoneli?: string | null; iadeNedeniId?: string | null; iadeNedeni?: string | null;
   istisnaKodu?: string | null; tevkifatKodu?: string | null; tevkifatOrani?: number; tevkifatTutari?: number;
   iadeFaturaNo?: string | null; iadeFaturaTarihi?: string | null;
@@ -348,7 +348,7 @@ export interface FaturaAyarGirdisi {
 export type { SevkiyatDurumu, ToplamaSatiri } from '@erp/ortak';
 export type { SirketBilgileri, SirketBilgileriGirdisi, SirketKunye } from '@erp/ortak';
 import type { SirketBilgileri, SirketBilgileriGirdisi } from '@erp/ortak';
-import type { GibFaturaTipi, SatisFaturaGirdisi, SatisFaturaTuru, SatisRaporGrubu, SatisTanimTuru } from '@erp/ortak';
+import type { AlisFaturaGirdisi, AlisFaturaTuru, GibFaturaTipi, SatisFaturaGirdisi, SatisFaturaTuru, SatisRaporGrubu, SatisTanimTuru } from '@erp/ortak';
 import type { SevkiyatDurumu, ToplamaSatiri } from '@erp/ortak';
 export type EIrsaliyeDurumu = 'hazir' | 'gonderiliyor' | 'gonderildi' | 'kabul' | 'red' | 'hata';
 export interface Arac {
@@ -460,9 +460,10 @@ export interface Api {
   irsaliyelerdenFatura(firmaId: string, g: { irsaliyeIdler: string[]; tarih?: string; aciklama?: string; belgeNo?: string }): Promise<FaturaDetay>;
   faturalar(firmaId: string, f?: { yon?: 'satis' | 'alis'; evrakTuru?: string; haric?: string }): Promise<Fatura[]>;
   satisFaturasiKes(firmaId: string, g: SatisFaturaGirdisi): Promise<FaturaDetay>;
+  alisFaturasiKaydet(firmaId: string, g: AlisFaturaGirdisi): Promise<FaturaDetay>;
   satisTanimlari(firmaId: string, tur?: SatisTanimTuru): Promise<SatisTanim[]>;
   satisTanimKaydet(firmaId: string, g: { tur: SatisTanimTuru; kod: string; ad: string; telefon?: string | null; eposta?: string | null; aktif?: boolean }, id?: string): Promise<SatisTanim>;
-  satisRaporu(firmaId: string, q: { grup: SatisRaporGrubu; baslangic?: string; bitis?: string; evrakTuru?: string }): Promise<SatisRaporSatiri[]>;
+  satisRaporu(firmaId: string, q: { grup: SatisRaporGrubu; baslangic?: string; bitis?: string; evrakTuru?: string; yon?: 'satis' | 'alis' }): Promise<SatisRaporSatiri[]>;
   araclar(firmaId: string): Promise<Arac[]>;
   aracKaydet(firmaId: string, g: AracGirdisi, id?: string): Promise<Arac>;
   sevkiyatlar(firmaId: string, f?: { durum?: string; siparisId?: string }): Promise<Sevkiyat[]>;

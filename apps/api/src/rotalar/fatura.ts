@@ -324,7 +324,7 @@ async function faturaKes(tx: TxSql, yetki: Yetki, firmaId: string, k: {
 
   // Satış faturası numarası seri içinde boşluksuz ilerler.
   await tx`SELECT pg_advisory_xact_lock(hashtextextended(${firmaId + ':fatura:' + k.yon}, 0))`;
-  const [{ sira }] = await tx`SELECT coalesce(max(sira), 0) + 1 AS sira FROM erp.fatura WHERE firma_id = ${firmaId} AND yon = ${k.yon} AND evrak_turu <> 'iade'`;
+  const [{ sira }] = await tx`SELECT coalesce(max(sira), 0) + 1 AS sira FROM erp.fatura WHERE firma_id = ${firmaId} AND yon = ${k.yon} AND evrak_turu NOT IN ('iade', 'alis_iade')`;
   const no = satis ? faturaNo(firma.fatura_on_eki, Number(tarih.slice(0, 4)), sira) : g.belgeNo!;
   const [fa] = await tx`
     INSERT INTO erp.fatura (firma_id, yon, senaryo, sira, no, cari_id, siparis_id, tarih, saat, ara_toplam, kdv_toplam, genel_toplam, aciklama, olusturan, evrak_turu)

@@ -136,6 +136,7 @@ export function httpApi(taban = ''): Api {
     irsaliyelerdenFatura: (f, g) => istek('POST', `/firmalar/${f}/faturalar/irsaliyelerden`, g),
     faturalar: (f, filtre) => istek('GET', `/firmalar/${f}/faturalar${q({ ...filtre })}`),
     satisFaturasiKes: (f, g) => istek('POST', `/firmalar/${f}/satis-faturalari`, g),
+    alisFaturasiKaydet: (f, g) => istek('POST', `/firmalar/${f}/alis-faturalari`, g),
     satisTanimlari: (f, tur) => istek('GET', `/firmalar/${f}/satis-tanimlari${q({ tur })}`),
     satisTanimKaydet: (f, g, id) => (id ? istek('PUT', `/firmalar/${f}/satis-tanimlari/${id}`, g) : istek('POST', `/firmalar/${f}/satis-tanimlari`, g)),
     satisRaporu: (f, sorgu) => istek('GET', `/firmalar/${f}/satis-raporu${q({ ...sorgu })}`),

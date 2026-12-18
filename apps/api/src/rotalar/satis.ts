@@ -8,7 +8,7 @@ import type { TxSql } from '@erp/db';
 import { z } from 'zod';
 import {
   ISTISNA_KODLARI, SATIS_FATURA_TURLERI, TEVKIFAT_KODLARI, faturaNo, gibTipi, iadeFisNo, satisFaturaHatasi, satisFaturaHesapla,
-  satisFaturaTuru, ublFaturaXml, type SatisFaturaGirdisi, type SatisFaturaTuru,
+  satisFaturaTuru, ublFaturaXml, alisFaturaTuru, type SatisFaturaGirdisi, type SatisFaturaTuru,
 } from '@erp/ortak';
 import { IsHatasi, bulunamadi } from '../hata.js';
 import { firmaIzniGerekli, type Yetki } from '../yetki.js';
@@ -21,7 +21,7 @@ const firmaParam = z.object({ firmaId: z.string().uuid() });
 const idParam = firmaParam.extend({ id: z.string().uuid() });
 const bos = (v: unknown) => (v === '' ? undefined : v);
 const bugunIst = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' });
-const TANIM_TURLERI = ['personel', 'iade_nedeni', 'iade_kesinti_nedeni'] as const;
+const TANIM_TURLERI = ['personel', 'iade_nedeni', 'iade_kesinti_nedeni', 'sa_personel', 'sa_iade_nedeni', 'sa_iade_kesinti_nedeni', 'tedarikci_turu', 'tedarikci_dosya_turu'] as const;
 
 const faturaGirdisi = z.object({
   evrakTuru: z.enum(SATIS_FATURA_TURLERI.map((t) => t.kod) as [SatisFaturaTuru, ...SatisFaturaTuru[]]),
@@ -46,7 +46,7 @@ const faturaGirdisi = z.object({
   })).min(1, 'En az bir satır girilmeli').max(500),
 });
 
-async function tanimKontrol(tx: TxSql, firmaId: string, id: string | null | undefined, tur: string, ad: string) {
+export async function tanimKontrol(tx: TxSql, firmaId: string, id: string | null | undefined, tur: string, ad: string) {
   if (!id) return;
   const [t] = await tx`SELECT id FROM erp.satis_tanim WHERE id = ${id} AND firma_id = ${firmaId} AND tur = ${tur} AND aktif`;
   if (!t) throw new IsHatasi(400, 'gecersiz_girdi', `${ad} bulunamadı.`);
@@ -212,6 +212,7 @@ export async function satisRotalari(app: FastifyInstance): Promise<void> {
       grup: z.enum(['tur', 'cari', 'urun', 'personel', 'ay', 'gun']).default('tur'),
       baslangic: z.preprocess(bos, z.string().date().optional()), bitis: z.preprocess(bos, z.string().date().optional()),
       evrakTuru: z.preprocess(bos, z.string().optional()),
+      yon: z.enum(['satis', 'alis']).default('satis'),
     }).parse(istek.query);
     firmaIzniGerekli(istek.yetki, firmaId, 'fatura.oku');
     const anahtar = {
@@ -219,22 +220,23 @@ export async function satisRotalari(app: FastifyInstance): Promise<void> {
       personel: `coalesce(p.ad, '(Personel seçilmemiş)')`, ay: `to_char(fa.tarih, 'YYYY-MM')`, gun: `fa.tarih::text`,
     }[q.grup];
     return app.baglamla(istek, async (tx) => {
-      // İade satırları eksi tutarla toplanır; net satış = satış − iade.
+      // İade satırları eksi tutarla toplanır; net = satış (alış) − iade.
+      const iadeMi = tx.unsafe(`fa.evrak_turu IN ('iade', 'alis_iade')`);
       const satirlar = await tx`
         SELECT ${tx.unsafe(anahtar)} AS anahtar,
           count(DISTINCT fa.id)::int AS "evrakSayisi",
-          sum(CASE WHEN fa.evrak_turu = 'iade' THEN -fs.miktar ELSE fs.miktar END)::float8 AS miktar,
-          sum(CASE WHEN fa.evrak_turu = 'iade' THEN 0 ELSE fs.tutar END)::float8 AS satis,
-          sum(CASE WHEN fa.evrak_turu = 'iade' THEN fs.tutar ELSE 0 END)::float8 AS iade,
-          sum(CASE WHEN fa.evrak_turu = 'iade' THEN -fs.tutar ELSE fs.tutar END)::float8 AS net,
-          sum(CASE WHEN fa.evrak_turu = 'iade' THEN -1 ELSE 1 END * round(fs.tutar * fs.kdv_orani / 100, 2))::float8 AS kdv
+          sum(CASE WHEN ${iadeMi} THEN -fs.miktar ELSE fs.miktar END)::float8 AS miktar,
+          sum(CASE WHEN ${iadeMi} THEN 0 ELSE fs.tutar END)::float8 AS satis,
+          sum(CASE WHEN ${iadeMi} THEN fs.tutar ELSE 0 END)::float8 AS iade,
+          sum(CASE WHEN ${iadeMi} THEN -fs.tutar ELSE fs.tutar END)::float8 AS net,
+          sum(CASE WHEN ${iadeMi} THEN -1 ELSE 1 END * round(fs.tutar * fs.kdv_orani / 100, 2))::float8 AS kdv
         FROM erp.fatura fa JOIN erp.fatura_satir fs ON fs.fatura_id = fa.id JOIN erp.cari c ON c.id = fa.cari_id JOIN erp.urun u ON u.id = fs.urun_id
         LEFT JOIN erp.satis_tanim p ON p.id = fa.satis_personeli_id
-        WHERE fa.firma_id = ${firmaId} AND fa.yon = 'satis' AND fa.durum <> 'iptal'
+        WHERE fa.firma_id = ${firmaId} AND fa.yon = ${q.yon} AND fa.durum <> 'iptal'
           ${q.baslangic ? tx`AND fa.tarih >= ${q.baslangic}` : tx``} ${q.bitis ? tx`AND fa.tarih <= ${q.bitis}` : tx``}
           ${q.evrakTuru ? tx`AND fa.evrak_turu = ${q.evrakTuru}` : tx``}
         GROUP BY 1 ORDER BY ${q.grup === 'ay' || q.grup === 'gun' ? tx`1` : tx`net DESC`}`;
-      return satirlar.map((s) => ({ ...s, anahtar: q.grup === 'tur' ? satisFaturaTuru(s.anahtar).ad : s.anahtar }));
+      return satirlar.map((s) => ({ ...s, anahtar: q.grup === 'tur' ? (q.yon === 'alis' ? alisFaturaTuru(s.anahtar).ad : satisFaturaTuru(s.anahtar).ad) : s.anahtar }));
     });
   });
 }

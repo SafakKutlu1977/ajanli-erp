@@ -280,4 +280,27 @@ describe('demo API', () => {
     const mizan = await api.mizan('f-merkez', { seviye: 1 });
     expect(Math.abs(Math.round((mizan.reduce((t, x) => t + x.borc, 0) - mizan.reduce((t, x) => t + x.alacak, 0)) * 100))).toBe(0);
   });
+  it('satınalma: alış türleri, tevkifat ve iade fişi; stok maliyetle girer, rapor alış yönünde', async () => {
+    await api.giris('merkez@ornek.test', 'demo');
+    const liste = await api.faturalar('f-merkez', { yon: 'alis' });
+    expect(new Set(liste.map((f) => f.evrakTuru))).toEqual(new Set(['alis', 'alis_hizmet', 'alis_tevkifatli', 'alis_iade']));
+    const tev = liste.find((f) => f.evrakTuru === 'alis_tevkifatli')!;
+    expect(tev).toMatchObject({ araToplam: 4800, kdvToplam: 480, tevkifatTutari: 240, genelToplam: 5040 });
+    const stok = async () => (await api.stok('f-merkez')).find((s) => s.depoId === 'd-ana' && s.urunId === 'u1')?.miktar ?? 0;
+    const once = await stok();
+    await expect(api.alisFaturasiKaydet('f-merkez', { evrakTuru: 'alis', cariId: 'c1', depoId: 'd-ana', satirlar: [{ urunId: 'u1', miktar: 5, birimFiyat: 20, iskontoOrani: 0, kdvOrani: 1 }] }))
+      .rejects.toMatchObject({ durum: 400 });
+    await api.alisFaturasiKaydet('f-merkez', { evrakTuru: 'alis', cariId: 'c1', depoId: 'd-ana', belgeNo: 'YENI-1', satirlar: [{ urunId: 'u1', miktar: 5, birimFiyat: 20, iskontoOrani: 0, kdvOrani: 1 }] });
+    expect(await stok()).toBe(once + 5);
+    await expect(api.alisFaturasiKaydet('f-merkez', { evrakTuru: 'alis', cariId: 'c1', depoId: 'd-ana', belgeNo: 'YENI-1', satirlar: [{ urunId: 'u1', miktar: 1, birimFiyat: 20, iskontoOrani: 0, kdvOrani: 1 }] }))
+      .rejects.toMatchObject({ durum: 409 });
+    const iade = await api.alisFaturasiKaydet('f-merkez', { evrakTuru: 'alis_iade', cariId: 'c1', depoId: 'd-ana', iadeNedeniId: 'sa-n1', satirlar: [{ urunId: 'u1', miktar: 2, birimFiyat: 20, iskontoOrani: 0, kdvOrani: 1 }] });
+    expect(iade.no).toMatch(/^SAIF-\d{4}-00002$/);
+    expect(await stok()).toBe(once + 3);
+    const rapor = await api.satisRaporu('f-merkez', { grup: 'tur', yon: 'alis' });
+    expect(rapor.find((r) => r.anahtar === 'Satınalma İade Faturası')!.net).toBeLessThan(0);
+    expect((await api.satisTanimlari('f-merkez', 'tedarikci_turu')).length).toBe(3);
+    const mizan = await api.mizan('f-merkez', { seviye: 1 });
+    expect(Math.abs(Math.round((mizan.reduce((t, x) => t + x.borc, 0) - mizan.reduce((t, x) => t + x.alacak, 0)) * 100))).toBe(0);
+  });
 });

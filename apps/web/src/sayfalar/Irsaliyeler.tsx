@@ -19,9 +19,10 @@ const faturalanabilir = (i: { durum: IrsaliyeDurumu }) => i.durum === 'acik' || 
 
 export const IrsaliyeDurumEtiketi = ({ durum }: { durum: IrsaliyeDurumu }) => <span className={`etiket durum ${DURUM[durum].sinif}`}>{DURUM[durum].ad}</span>;
 
-export function Irsaliyeler() {
+/** sabitYon: Satış / Satınalma menüsünden açılınca liste o yöne sabitlenir. */
+export function Irsaliyeler({ sabitYon }: { sabitYon?: Yon } = {}) {
   const { api, firmaId, izin, git } = useBaglam();
-  const [yon, setYon] = useState<Yon>(() => (sessionStorage.getItem('erp.irsaliye.yon') as Yon) || 'satis');
+  const [yon, setYon] = useState<Yon>(() => sabitYon ?? ((sessionStorage.getItem('erp.irsaliye.yon') as Yon) || 'satis'));
   const [durum, setDurum] = useState<DurumSecimi>('bekleyen');
   const [baslangic, setBaslangic] = useState('');
   const [bitis, setBitis] = useState('');

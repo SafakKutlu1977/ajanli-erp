@@ -7,7 +7,7 @@ import { SeritMenu, type Grup, type Oge } from './StokSekmeleri';
 export const SATIS_MENUSU: Grup[] = [
   { baslik: 'Evrak listesi', sutunlar: [
     [{ yazi: 'Satış fatura listesi', rota: 'satisfaturalari', ikon: 'fatura' }, { yazi: 'Satış iade fişi listesi', rota: 'satisiadeleri', ikon: 'transfer' }],
-    [{ yazi: 'Satış irsaliye listesi', rota: 'irsaliyeler', ikon: 'irsaliye' }, { yazi: 'Satış sipariş listesi', rota: 'siparisler', ikon: 'siparisler' }],
+    [{ yazi: 'Satış irsaliye listesi', rota: 'irsaliyeler-satis', ikon: 'irsaliye' }, { yazi: 'Satış sipariş listesi', rota: 'siparisler', ikon: 'siparisler' }],
     [{ yazi: 'Güncel sipariş listesi', rota: 'siparisler-guncel', ikon: 'siparisler' }, { yazi: 'Kısmi sipariş listesi', rota: 'siparisler-kismi', ikon: 'siparisler' }],
     [{ yazi: 'Satış sevkiyat listesi', rota: 'sevkiyat', ikon: 'kamyon' }, { yazi: 'Satış teklif listesi', rota: 'teklifler', ikon: 'teklif' }],
   ] },
@@ -25,7 +25,7 @@ export const SATIS_MENUSU: Grup[] = [
   ] },
 ];
 
-const SATIS_ROTALARI = new Set(['satisfaturalari', 'satisiadeleri', 'satisraporu', 'satisfaturayeni', 'siparisler-guncel', 'siparisler-kismi']);
+const SATIS_ROTALARI = new Set(['satisfaturalari', 'satisiadeleri', 'satisraporu', 'satisfaturayeni', 'siparisler-guncel', 'siparisler-kismi', 'irsaliyeler-satis']);
 export const satisRotasiMi = (rota: string) => SATIS_ROTALARI.has(rota) || rota.startsWith('satisfaturayeni-') || rota.startsWith('satistanim-');
 
 function aktifMi(o: Oge, rota: string) {

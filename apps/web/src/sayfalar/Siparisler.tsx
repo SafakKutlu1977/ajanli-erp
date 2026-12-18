@@ -23,9 +23,9 @@ export interface FormSatiri { urunId: string; miktar: string; birimFiyat: string
 export const bosSatir = (): FormSatiri => ({ urunId: '', miktar: '1', birimFiyat: '', iskontoOrani: '0' });
 
 /** gorunum: Satış menüsündeki "Güncel sipariş" (açık siparişler) ve "Kısmi sipariş" (kısmen teslim edilmiş) listeleri. */
-export function Siparisler({ gorunum }: { gorunum?: 'guncel' | 'kismi' } = {}) {
+export function Siparisler({ gorunum }: { gorunum?: 'guncel' | 'kismi' | 'satinalma' } = {}) {
   const { api, firmaId, izin, git } = useBaglam();
-  const [tur, setTur] = useState<SiparisTuru>(() => (gorunum ? 'satis' : (sessionStorage.getItem('erp.siparis.tur') as SiparisTuru) || 'satis'));
+  const [tur, setTur] = useState<SiparisTuru>(() => (gorunum ? (gorunum === 'satinalma' ? 'satinalma' : 'satis') : (sessionStorage.getItem('erp.siparis.tur') as SiparisTuru) || 'satis'));
   const [acik, setAcik] = useState(false);
   const [altGoster, setAltGoster] = useKalici('erp.siparisliste.alt', true);
   const [kapananlar, setKapananlar] = useKalici('erp.siparisliste.kapanan', true);
@@ -72,7 +72,7 @@ export function Siparisler({ gorunum }: { gorunum?: 'guncel' | 'kismi' } = {}) {
 
   return (
     <>
-      <SayfaSerit ikon="siparisler" baslik={gorunum === 'kismi' ? 'Kısmi sipariş listesi' : gorunum === 'guncel' ? 'Güncel sipariş listesi' : 'Siparişler'} sayi={`${iz.liste.length} kayıt`}>
+      <SayfaSerit ikon="siparisler" baslik={gorunum === 'kismi' ? 'Kısmi sipariş listesi' : gorunum === 'guncel' ? 'Güncel sipariş listesi' : gorunum === 'satinalma' ? 'Satınalma sipariş listesi' : 'Siparişler'} sayi={`${iz.liste.length} kayıt`}>
         <div className="secmeli sekme" role="tablist" hidden={!!gorunum}>
           {(['satis', 'satinalma'] as const).map((t) => (
             <button key={t} role="tab" aria-selected={tur === t} className={tur === t ? 'secili' : ''} onClick={() => turSec(t)}>

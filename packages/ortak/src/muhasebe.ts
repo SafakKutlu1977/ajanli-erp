@@ -139,6 +139,7 @@ export const MUHASEBE_AYAR_ALANLARI: AyarAlani[] = [
   { ad: 'satis', baslik: 'Satış hesabı', grup: 'Stok', aciklama: 'KDV oranına özel satış hesabı yoksa kullanılır.' },
   { ad: 'satisIade', baslik: 'Satıştan iade hesabı', grup: 'Stok' },
   { ad: 'yurtdisiSatis', baslik: 'Yurt dışı satışlar hesabı', grup: 'Stok', istege: true, aciklama: 'İhracat faturaları (ör. 601.01). Boşsa %0 KDV satış hesabı kullanılır.' },
+  { ad: 'sorumluKdv', baslik: 'Sorumlu sıfatıyla ödenecek KDV', grup: 'Stok', istege: true, aciklama: 'Tevkifatlı alışta tevkif edilen KDV (ör. 360.02). Boşsa hesaplanan KDV hesabı kullanılır.' },
   { ad: 'fire', baslik: 'Fire / zayi hesabı', grup: 'Stok' },
   { ad: 'sayimFazlasi', baslik: 'Sayım fazlası hesabı', grup: 'Stok' },
   { ad: 'sayimEksigi', baslik: 'Sayım eksiği hesabı', grup: 'Stok' },
@@ -158,7 +159,7 @@ export const VARSAYILAN_MUHASEBE_AYARI: MuhasebeAyari = {
   hesaplar: {
     musteriAna: '120.01', tedarikciAna: '320.01', stok: '153.01', satis: '600.20', satisIade: '610.01', fire: '689.01',
     sayimFazlasi: '397.01', sayimEksigi: '197.01', stokGirisKarsi: '397.01', stokCikisKarsi: '621.01',
-    kasa: '100.01', banka: '102.01', pos: '108.01', alinanCek: '101.01', verilenCek: '103.01', acilisKarsi: '549.01',
+    kasa: '100.01', banka: '102.01', pos: '108.01', alinanCek: '101.01', verilenCek: '103.01', acilisKarsi: '549.01', sorumluKdv: '360.02',
   },
   kdv: {
     0: { satis: '600.00' },
@@ -338,6 +339,9 @@ export class HesapCozucu {
     return this.ayar.hesaplar.yurtdisiSatis ? this.genel('yurtdisiSatis', 'Yurt dışı satışlar hesabı') : this.satis(u, 0);
   }
   satisIade(u: UrunMuh) { return this.muavin(this.bag(u, 'satisIade') || this.ayar.hesaplar.satisIade, `${u.kod} ${u.ad} satış iade hesabı`); }
+  sorumluKdv(oran: number) {
+    return this.ayar.hesaplar.sorumluKdv ? this.genel('sorumluKdv', 'Sorumlu sıfatıyla ödenecek KDV hesabı') : this.kdv(oran, 'hesaplanan');
+  }
   fire(u: UrunMuh) { return this.muavin(this.bag(u, 'fire') || this.ayar.hesaplar.fire, `${u.kod} ${u.ad} fire hesabı`); }
   kdv(oran: number, tur: keyof KdvBaglantisi) {
     const k = this.ayar.kdv[`${oran as KdvOrani}`];
@@ -412,7 +416,13 @@ export function faturaFisi(f: FaturaMuh, c: HesapCozucu): FisTaslagi {
       A(gelir, x.tutar); if (kdv) A(c.kdv(x.kdvOrani, 'hesaplanan'), kdv);
     }
     if (f.yon === 'satis' && f.tip === 'IADE') { B(c.satisIade(x.urun), x.tutar); if (kdv) B(c.kdv(x.kdvOrani, 'satisIadeKdv'), kdv); }
-    if (f.yon === 'alis' && f.tip === 'SATIS') { B(c.stok(x.urun), x.tutar); if (kdv) B(c.kdv(x.kdvOrani, 'indirilecek'), kdv); }
+    if (f.yon === 'alis' && f.tip === 'SATIS') {
+      // Müşteriden gelen fiyat farkı faturası satış hasılatını düşürür; diğer alışlar stok (hizmette kartın gider) hesabına.
+      B(f.evrakTuru === 'alinan_satis_fiyat_farki' ? c.satisIade(x.urun) : c.stok(x.urun), x.tutar);
+      // Tevkifatlı alışta KDV'nin tamamı indirilir, tevkif edilen kısım sorumlu sıfatıyla ödenecek KDV'ye alacak yazılır.
+      if (tamKdv) B(c.kdv(x.kdvOrani, 'indirilecek'), tamKdv);
+      if (tamKdv !== kdv) A(c.sorumluKdv(x.kdvOrani), yuvarla(tamKdv - kdv));
+    }
     if (f.yon === 'alis' && f.tip === 'IADE') { A(c.stok(x.urun), x.tutar); if (kdv) A(c.kdv(x.kdvOrani, 'hesaplanan'), kdv); }
   }
   toplam = yuvarla(toplam);

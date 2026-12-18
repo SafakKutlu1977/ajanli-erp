@@ -143,8 +143,8 @@ export function gibTipi(tur: SatisFaturaTuru, istisnaKodu?: string | null): GibF
 /** İade fişi numarası (GİB'e gitmez). */
 export const iadeFisNo = (yil: number, sira: number) => `SIF-${yil}-${String(sira).padStart(5, '0')}`;
 
-export type SatisTanimTuru = 'personel' | 'iade_nedeni' | 'iade_kesinti_nedeni';
-export const SATIS_TANIM_TURLERI: { tur: SatisTanimTuru; ad: string; tekil: string; aciklama: string }[] = [
+export type SatisTanimTuru = 'personel' | 'iade_nedeni' | 'iade_kesinti_nedeni' | import('./alisFatura.js').SatinalmaTanimTuru;
+export const SATIS_TANIM_TURLERI: { tur: 'personel' | 'iade_nedeni' | 'iade_kesinti_nedeni'; ad: string; tekil: string; aciklama: string }[] = [
   { tur: 'personel', ad: 'Satış personeli', tekil: 'personel', aciklama: 'Faturada satış personeli seçilir; satış raporu personele göre alınır.' },
   { tur: 'iade_nedeni', ad: 'Satış iade nedenleri', tekil: 'iade nedeni', aciklama: 'İade faturasında zorunlu; hangi nedenle iade alındığı raporlanır.' },
   { tur: 'iade_kesinti_nedeni', ad: 'Satış iade kesinti nedenleri', tekil: 'kesinti nedeni', aciklama: 'İadede bedelden yapılan kesintinin nedeni (hasar, eksik ambalaj…).' },

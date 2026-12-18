@@ -11,24 +11,34 @@ import { AltPanel, Islem, IslemGrubu, ListeDuzeni, ListeSecenekleri, OzetSerit, 
 import { FaturaDurumEtiketi } from './Faturalar';
 import type { Fatura, SatisRaporSatiri, SatisTanim } from '../api/tipler';
 import {
+  ALIS_FATURA_TURLERI, SATINALMA_TANIM_TURLERI, alisFaturaHesapla, alisFaturaTuru, type AlisFaturaTuru,
   ISTISNA_KODLARI, SATIS_FATURA_TURLERI, SATIS_RAPOR_GRUPLARI, SATIS_TANIM_TURLERI, TEVKIFAT_KODLARI, satisFaturaHesapla, satisFaturaTuru,
   type SatisFaturaTuru, type SatisRaporGrubu, type SatisTanimTuru,
 } from '@erp/ortak';
 
 const sayiOku = (s: string) => Number(String(s).replace(/\./g, '').replace(',', '.')) || 0;
-const turAdi = (f: Fatura) => satisFaturaTuru(f.evrakTuru).ad;
+type Yon = 'satis' | 'alis';
+const turAdi = (f: Fatura) => (f.yon === 'alis' ? alisFaturaTuru(f.evrakTuru).ad : satisFaturaTuru(f.evrakTuru).ad);
+/** Modüle göre rota, başlık ve tür listesi. */
+const MODUL = {
+  satis: { liste: 'satisfaturalari', iadeListe: 'satisiadeleri', yeni: 'satisfaturayeni', iadeKod: 'iade', varsayilan: 'toptan', personel: 'personel', iadeNedeni: 'iade_nedeni',
+    ad: 'Satış', turler: SATIS_FATURA_TURLERI as { kod: string; ad: string }[] },
+  alis: { liste: 'alisfaturalari', iadeListe: 'alisiadeleri', yeni: 'alisfaturayeni', iadeKod: 'alis_iade', varsayilan: 'alis', personel: 'sa_personel', iadeNedeni: 'sa_iade_nedeni',
+    ad: 'Satınalma', turler: ALIS_FATURA_TURLERI as { kod: string; ad: string }[] },
+} as const;
 
 // ===================================================================== Satış fatura listesi
-export function SatisFaturaListesi({ iade = false }: { iade?: boolean }) {
+export function SatisFaturaListesi({ iade = false, yon = 'satis' }: { iade?: boolean; yon?: Yon }) {
+  const m = MODUL[yon];
   const { api, firmaId, izin, git } = useBaglam();
   const [tur, setTur] = useState<string>('');
-  const [altGoster, setAltGoster] = useKalici('erp.satisliste.alt', true);
-  const [iptaller, setIptaller] = useKalici('erp.satisliste.iptal', false);
+  const [altGoster, setAltGoster] = useKalici(`erp.${yon}liste.alt`, true);
+  const [iptaller, setIptaller] = useKalici(`erp.${yon}liste.iptal`, false);
   const { veri, hata, yenile } = useVeri(
-    () => api.faturalar(firmaId, iade ? { yon: 'satis', evrakTuru: 'iade' } : { yon: 'satis', evrakTuru: tur || undefined, haric: tur ? undefined : 'iade' }),
-    [firmaId, iade, tur]);
+    () => api.faturalar(firmaId, iade ? { yon, evrakTuru: m.iadeKod } : { yon, evrakTuru: tur || undefined, haric: tur ? undefined : m.iadeKod }),
+    [firmaId, iade, tur, yon]);
   const yazabilir = izin('fatura.yaz');
-  const yeniRota = iade ? 'satisfaturayeni-iade' : `satisfaturayeni-${tur || 'toptan'}`;
+  const yeniRota = iade ? `${m.yeni}-${m.iadeKod}` : `${m.yeni}-${tur || m.varsayilan}`;
   const sutunlar: IzgaraSutunu<Fatura>[] = [
     { ad: 'tarih', baslik: 'Tarih', deger: (f) => f.tarih, metin: (f) => tarih(f.tarih), goster: (f) => tarih(f.tarih) },
     { ad: 'saat', baslik: 'Saat', deger: (f) => f.saat.slice(0, 5) },
@@ -37,7 +47,7 @@ export function SatisFaturaListesi({ iade = false }: { iade?: boolean }) {
     { ad: 'cariKodu', baslik: 'Cari kodu', deger: (f) => f.cariKodu, goster: (f) => <span className="kod">{f.cariKodu ?? ''}</span> },
     { ad: 'cari', baslik: 'Cari adı', deger: (f) => f.cariUnvan, goster: (f) => <b>{f.cariUnvan}</b> },
     { ad: 'depo', baslik: 'Depo', deger: (f) => f.depoAdi },
-    { ad: 'personel', baslik: 'Satış personeli', deger: (f) => f.satisPersoneli },
+    { ad: 'personel', baslik: `${m.ad} personeli`, deger: (f) => f.satisPersoneli },
     ...(iade ? [
       { ad: 'neden', baslik: 'İade nedeni', deger: (f: Fatura) => f.iadeNedeni },
       { ad: 'iadeFatura', baslik: 'İade edilen fatura', deger: (f: Fatura) => f.iadeFaturaNo, goster: (f: Fatura) => <span className="kod">{f.iadeFaturaNo ?? ''}</span> },
@@ -49,10 +59,10 @@ export function SatisFaturaListesi({ iade = false }: { iade?: boolean }) {
     { ad: 'tutar', baslik: 'Genel toplam', s: true, deger: (f) => f.genelToplam, metin: (f) => tl(f.genelToplam), goster: (f) => <b>{tl(f.genelToplam)}</b> },
   ];
   const iz = useListeIzgarasi<Fatura>({
-    ad: iade ? 'satisiadeliste' : 'satisfaturaliste', satirlar: veri, sutunlar, gizli: ['saat', 'depo', 'ara', 'tevkifat'], kimlik: (f) => f.id, ac: (f) => git(`fatura-${f.id}`),
+    ad: `${yon}${iade ? 'iade' : 'fatura'}liste`, satirlar: veri, sutunlar, gizli: ['saat', 'depo', 'ara', 'tevkifat'], kimlik: (f) => f.id, ac: (f) => git(`fatura-${f.id}`),
     ekKosul: (f) => iptaller || f.durum !== 'iptal', satirSinifi: (f) => (f.durum === 'iptal' ? 'soluk' : ''),
     altBilgi: (l) => <>Ara toplam <b>{tl(l.reduce((t, f) => t + f.araToplam, 0))}</b> · KDV <b>{tl(l.reduce((t, f) => t + f.kdvToplam, 0))}</b> · Toplam <b>{tl(l.reduce((t, f) => t + f.genelToplam, 0))}</b></>,
-    bosMetin: iade ? 'Henüz satış iade fişi yok.' : 'Bu türde satış faturası yok.',
+    bosMetin: iade ? `Henüz ${m.ad.toLocaleLowerCase('tr')} iade fişi yok.` : `Bu türde ${m.ad.toLocaleLowerCase('tr')} faturası yok.`,
   });
   const sec = iz.sec;
   const detay = useVeri(() => (sec && altGoster ? api.fatura(firmaId, sec.id) : Promise.resolve(undefined)), [firmaId, sec?.id, altGoster, veri]);
@@ -63,32 +73,32 @@ export function SatisFaturaListesi({ iade = false }: { iade?: boolean }) {
 
   return (
     <>
-      <SayfaSerit ikon={iade ? 'transfer' : 'fatura'} baslik={iade ? 'Satış iade fişi listesi' : 'Satış fatura listesi'} sayi={`${iz.liste.length} kayıt`}>
+      <SayfaSerit ikon={iade ? 'transfer' : 'fatura'} baslik={`${m.ad} ${iade ? 'iade fişi' : 'fatura'} listesi`} sayi={`${iz.liste.length} kayıt`}>
         {!iade && (
           <label className="serit-secim">Evrak türü
             <select id="sfl-tur" value={tur} onChange={(e) => setTur(e.target.value)}>
               <option value="">Tümü (iade hariç)</option>
-              {SATIS_FATURA_TURLERI.filter((t) => t.kod !== 'iade').map((t) => <option key={t.kod} value={t.kod}>{t.ad}</option>)}
+              {m.turler.filter((t) => t.kod !== m.iadeKod).map((t) => <option key={t.kod} value={t.kod}>{t.ad}</option>)}
             </select>
           </label>
         )}
       </SayfaSerit>
       {veri && <OzetSerit ogeler={[
-        { ikon: 'para', deger: tl(ay.reduce((t, f) => t + f.genelToplam, 0)), ad: iade ? 'bu ay iade' : 'bu ay satış' },
+        { ikon: 'para', deger: tl(ay.reduce((t, f) => t + f.genelToplam, 0)), ad: iade ? 'bu ay iade' : yon === 'alis' ? 'bu ay alış' : 'bu ay satış' },
         { ikon: 'fatura', deger: ay.length, ad: 'bu ayki evrak' },
         ...(!iade ? [{ ikon: 'etiket' as const, deger: turler.size, ad: 'farklı evrak türü' }] : []),
       ]} />}
       <ListeDuzeni panel={<>
         <IslemGrubu anahtar="satisfatura.islem" baslik="İşlemler">
-          {yazabilir && <Islem ikon="arti" yazi={iade ? 'Yeni iade fişi' : 'Yeni satış faturası'} kisayol="Ins" onClick={() => git(yeniRota)} />}
+          {yazabilir && <Islem ikon="arti" yazi={iade ? 'Yeni iade fişi' : `Yeni ${yon === 'alis' ? 'alış' : 'satış'} faturası`} kisayol="Ins" onClick={() => git(yeniRota)} />}
           <Islem ikon="not" yazi="Aç" kisayol="F4" disabled={!sec} onClick={() => sec && git(`fatura-${sec.id}`)} />
           <Islem ikon="cariler" yazi="Cari ekstresi" disabled={!sec} onClick={() => sec && git(`cariekstre-${sec.cariId}`)} />
           <Islem ikon="yenile" yazi="Tazele" kisayol="F5" onClick={yenile} />
         </IslemGrubu>
         <IslemGrubu anahtar="satisfatura.yardimci" baslik="Yardımcı işlemler">
-          {iade ? <Islem ikon="fatura" yazi="Satış faturaları" onClick={() => git('satisfaturalari')} /> : <Islem ikon="transfer" yazi="Satış iade fişleri" onClick={() => git('satisiadeleri')} />}
+          {iade ? <Islem ikon="fatura" yazi={`${m.ad} faturaları`} onClick={() => git(m.liste)} /> : <Islem ikon="transfer" yazi={`${m.ad} iade fişleri`} onClick={() => git(m.iadeListe)} />}
           <Islem ikon="irsaliye" yazi="Faturalanmamış irsaliyeler" onClick={() => git('irsaliyeler')} />
-          <Islem ikon="rapor" yazi="Satış faturaları raporu" onClick={() => git('satisraporu')} />
+          <Islem ikon="rapor" yazi={`${m.ad} faturaları raporu`} onClick={() => git(yon === 'alis' ? 'alisraporu' : 'satisraporu')} />
         </IslemGrubu>
       </>}>
         <Durum hata={hata} yukleniyor={!veri} />
@@ -120,11 +130,14 @@ interface FormSatiri { urunId: string; miktar: string; birimFiyat: string; iskon
 const bosSatir = (): FormSatiri => ({ urunId: '', miktar: '1', birimFiyat: '', iskontoOrani: '', kdvOrani: '20', aciklama: '' });
 type Sekme = 'satirlar' | 'bilgiler' | 'kdv';
 
-export function SatisFaturaFormu({ tur: ilkTur }: { tur?: string }) {
+export function SatisFaturaFormu({ tur: ilkTur, yon = 'satis' }: { tur?: string; yon?: Yon }) {
   const { api, firmaId, git } = useBaglam();
-  const [tur, setTur] = useState<SatisFaturaTuru>(SATIS_FATURA_TURLERI.some((t) => t.kod === ilkTur) ? ilkTur as SatisFaturaTuru : 'toptan');
-  const t = satisFaturaTuru(tur);
-  const [ust, setUst] = useState({ tarih: bugun(), cariId: '', depoId: '', satisPersoneliId: '', istisnaKodu: '', tevkifatKodu: '', iadeNedeniId: '', iadeFaturaNo: '', iadeFaturaTarihi: '', aciklama: '' });
+  const m = MODUL[yon];
+  const alis = yon === 'alis';
+  const [tur, setTur] = useState<string>(m.turler.some((t) => t.kod === ilkTur) ? ilkTur! : m.varsayilan);
+  const t = alis ? { ...alisFaturaTuru(tur), eBelge: false, istisnaKodu: undefined } : { ...satisFaturaTuru(tur), belgeNoZorunlu: false };
+  const tevkifatli = tur === 'tevkifatli' || tur === 'alis_tevkifatli';
+  const [ust, setUst] = useState({ tarih: bugun(), cariId: '', depoId: '', satisPersoneliId: '', istisnaKodu: '', belgeNo: '', tevkifatKodu: '', iadeNedeniId: '', iadeFaturaNo: '', iadeFaturaTarihi: '', aciklama: '' });
   const [satirlar, setSatirlar] = useState<FormSatiri[]>([bosSatir()]);
   const [sekme, setSekme] = useState<Sekme>('satirlar');
   const [hata, setHata] = useState<string>();
@@ -132,9 +145,9 @@ export function SatisFaturaFormu({ tur: ilkTur }: { tur?: string }) {
   const kaynak = useVeri(() => Promise.all([api.cariler(firmaId), api.urunler(firmaId), api.depolar(firmaId), api.satisTanimlari(firmaId)]), [firmaId]);
   const [cariler, urunler, depolar, tanimlar] = kaynak.veri ?? [[], [], [], []];
   const uygunCariler = cariler.filter((c) => c.aktif && c.sinif !== 'aday' && (t.cari === 'musteri' ? c.tur !== 'tedarikci' : c.tur !== 'musteri'));
-  const personel = tanimlar.filter((x) => x.tur === 'personel' && x.aktif);
-  const nedenler = tanimlar.filter((x) => x.tur === 'iade_nedeni' && x.aktif);
-  const iade = tur === 'iade';
+  const personel = tanimlar.filter((x) => x.tur === m.personel && x.aktif);
+  const nedenler = tanimlar.filter((x) => x.tur === m.iadeNedeni && x.aktif);
+  const iade = tur === m.iadeKod;
   const set = (k: keyof typeof ust, v: string) => setUst((u) => ({ ...u, [k]: v }));
   const degis = (i: number, x: Partial<FormSatiri>) => setSatirlar((l) => l.map((s, j) => (j === i ? { ...s, ...x } : s)));
 
@@ -146,7 +159,8 @@ export function SatisFaturaFormu({ tur: ilkTur }: { tur?: string }) {
     urunId: s.urunId, miktar: sayiOku(s.miktar), birimFiyat: sayiOku(s.birimFiyat), iskontoOrani: sayiOku(s.iskontoOrani),
     kdvOrani: t.kdvSifir ? 0 : sayiOku(s.kdvOrani), aciklama: s.aciklama || null,
   }));
-  const h = satisFaturaHesapla(tur, sayisal, tur === 'tevkifatli' ? ust.tevkifatKodu : null);
+  const h = alis ? alisFaturaHesapla(tur as AlisFaturaTuru, sayisal, tevkifatli ? ust.tevkifatKodu : null)
+    : satisFaturaHesapla(tur as SatisFaturaTuru, sayisal, tevkifatli ? ust.tevkifatKodu : null);
   const kdvDagilimi = useMemo(() => {
     const m = new Map<number, { matrah: number; kdv: number }>();
     h.satirlar.forEach((s) => { const x = m.get(s.kdvOrani) ?? { matrah: 0, kdv: 0 }; x.matrah += s.tutar; x.kdv += s.tutar * s.kdvOrani / 100; m.set(s.kdvOrani, x); });
@@ -156,9 +170,9 @@ export function SatisFaturaFormu({ tur: ilkTur }: { tur?: string }) {
   const urunSec = async (i: number, urunId: string) => {
     const u = urunler.find((x) => x.id === urunId);
     degis(i, { urunId, kdvOrani: String(u?.kdvOrani ?? 20), birimFiyat: '', not: undefined });
-    if (!u || tur === 'alis_fiyat_farki') return;
+    if (!u || tur === 'alis_fiyat_farki' || tur === 'alinan_satis_fiyat_farki') return;
     try {
-      const f = await api.fiyat(firmaId, { urunId, cariId: ust.cariId || undefined, tur: 'satis', miktar: sayiOku(satirlar[i]?.miktar ?? '1') || 1 });
+      const f = await api.fiyat(firmaId, { urunId, cariId: ust.cariId || undefined, tur: alis ? 'alis' : 'satis', miktar: sayiOku(satirlar[i]?.miktar ?? '1') || 1 });
       setSatirlar((l) => l.map((s, j) => (j !== i || s.urunId !== urunId ? s
         : f.birimFiyat == null ? { ...s, not: 'Fiyat tanımlı değil' }
         : { ...s, birimFiyat: String(f.birimFiyat), iskontoOrani: f.iskontoOrani ? String(f.iskontoOrani) : s.iskontoOrani, not: f.grupAdi ? `${f.grupAdi} fiyatı` : undefined })));
@@ -167,8 +181,14 @@ export function SatisFaturaFormu({ tur: ilkTur }: { tur?: string }) {
   const kaydet = async () => {
     setHata(undefined); setMesgul(true);
     try {
-      const f = await api.satisFaturasiKes(firmaId, {
-        evrakTuru: tur, cariId: ust.cariId, tarih: ust.tarih, depoId: t.stok ? ust.depoId || null : null, aciklama: ust.aciklama || undefined,
+      const ortak = {
+        cariId: ust.cariId, tarih: ust.tarih, depoId: t.stok ? ust.depoId || null : null, aciklama: ust.aciklama || undefined,
+        tevkifatKodu: tevkifatli ? ust.tevkifatKodu || null : null, iadeNedeniId: iade ? ust.iadeNedeniId || null : null,
+        iadeFaturaNo: iade ? ust.iadeFaturaNo || null : null, iadeFaturaTarihi: iade ? ust.iadeFaturaTarihi || null : null, satirlar: sayisal,
+      };
+      const f = alis ? await api.alisFaturasiKaydet(firmaId, { ...ortak, evrakTuru: tur as AlisFaturaTuru, belgeNo: ust.belgeNo || null, personelId: ust.satisPersoneliId || null })
+        : await api.satisFaturasiKes(firmaId, {
+        evrakTuru: tur as SatisFaturaTuru, cariId: ust.cariId, tarih: ust.tarih, depoId: t.stok ? ust.depoId || null : null, aciklama: ust.aciklama || undefined,
         satisPersoneliId: ust.satisPersoneliId || null, istisnaKodu: tur === 'kdvsiz' ? ust.istisnaKodu || null : null,
         tevkifatKodu: tur === 'tevkifatli' ? ust.tevkifatKodu || null : null, iadeNedeniId: iade ? ust.iadeNedeniId || null : null,
         iadeFaturaNo: iade ? ust.iadeFaturaNo || null : null, iadeFaturaTarihi: iade ? ust.iadeFaturaTarihi || null : null, satirlar: sayisal,
@@ -176,7 +196,7 @@ export function SatisFaturaFormu({ tur: ilkTur }: { tur?: string }) {
       git(`fatura-${f.id}`);
     } catch (e) { setHata(hataMesaji(e)); setSekme('satirlar'); } finally { setMesgul(false); }
   };
-  const vazgec = () => git(iade ? 'satisiadeleri' : 'satisfaturalari');
+  const vazgec = () => git(iade ? m.iadeListe : m.liste);
   useKisayollar({ F2: !mesgul && kaydet, Escape: vazgec });
 
   return (
@@ -188,7 +208,7 @@ export function SatisFaturaFormu({ tur: ilkTur }: { tur?: string }) {
         <div className="islem-baslik ikinci">Yardımcı işlemler</div>
         <button onClick={() => setSatirlar((l) => [...l, bosSatir()])}><Ikon ad="arti" /><span>Satır ekle</span></button>
         {ust.cariId && <button onClick={() => git(`cariekstre-${ust.cariId}`)}><Ikon ad="rapor" /><span>Cari ekstresi</span></button>}
-        <button onClick={() => git('satistanim-personel')}><Ikon ad="cariler" /><span>Satış personelleri</span></button>
+        <button onClick={() => git(`satistanim-${m.personel}`)}><Ikon ad="cariler" /><span>{m.ad} personelleri</span></button>
         <p className="ipucu kisayollar">{t.aciklama}</p>
       </aside>
       <div className="kart-govde">
@@ -199,7 +219,8 @@ export function SatisFaturaFormu({ tur: ilkTur }: { tur?: string }) {
               <h1>{t.ad}</h1>
               <div className="kart-rozetler">
                 <span className="etiket">GİB tipi: {t.tip === 'ISTISNA' && ust.istisnaKodu === '351' ? 'SATIS' : t.tip}</span>
-                <span className="etiket">{t.eBelge ? 'e-Fatura / e-Arşiv' : 'Kâğıt fiş (e-Belge gönderilmez)'}</span>
+                {alis ? <span className="etiket">{iade ? 'İade fişi (numarayı biz veririz)' : 'Gelen fatura (tedarikçinin numarası)'}</span>
+                  : <span className="etiket">{t.eBelge ? 'e-Fatura / e-Arşiv' : 'Kâğıt fiş (e-Belge gönderilmez)'}</span>}
                 <span className="etiket">{t.stok === 'cikis' ? 'Stok çıkışı' : t.stok === 'giris' ? 'Stok girişi' : 'Stok etkilenmez'}</span>
                 {t.kdvSifir && <span className="etiket durum sari">KDV %0</span>}
               </div>
@@ -209,19 +230,20 @@ export function SatisFaturaFormu({ tur: ilkTur }: { tur?: string }) {
           <Durum hata={kaynak.hata} yukleniyor={!kaynak.veri && !kaynak.hata} />
           <div className="kart-alanlar">
             <label className="zorunlu">Evrak türü
-              <select id="sf-tur" value={tur} onChange={(e) => setTur(e.target.value as SatisFaturaTuru)}>
-                {SATIS_FATURA_TURLERI.map((x) => <option key={x.kod} value={x.kod}>{x.ad}</option>)}
+              <select id="sf-tur" value={tur} onChange={(e) => setTur(e.target.value)}>
+                {m.turler.map((x) => <option key={x.kod} value={x.kod}>{x.ad}</option>)}
               </select>
             </label>
             <label className="zorunlu">Tarih<input id="sf-tarih" type="date" required value={ust.tarih} onChange={(e) => set('tarih', e.target.value)} /></label>
-            <label>Evrak no<input disabled value={iade ? 'SIF-… (kayıtta verilir)' : 'Kayıtta verilir'} /></label>
+            {t.belgeNoZorunlu ? <label className="zorunlu">Tedarikçinin fatura no<input id="sf-belge" required maxLength={30} value={ust.belgeNo} onChange={(e) => set('belgeNo', e.target.value)} /></label>
+              : <label>Evrak no<input disabled value={iade ? `${alis ? 'SAIF' : 'SIF'}-… (kayıtta verilir)` : 'Kayıtta verilir'} /></label>}
             <label className="zorunlu genis2">{t.cari === 'musteri' ? 'Cari (müşteri)' : 'Cari (tedarikçi)'}
               <select id="sf-cari" required value={ust.cariId} onChange={(e) => set('cariId', e.target.value)}>
                 <option value="">Seçin…</option>
                 {uygunCariler.map((c) => <option key={c.id} value={c.id}>{c.kod} · {c.unvan}</option>)}
               </select>
             </label>
-            <label>Satış personeli
+            <label>{m.ad} personeli
               <select id="sf-personel" value={ust.satisPersoneliId} onChange={(e) => set('satisPersoneliId', e.target.value)}>
                 <option value="">–</option>
                 {personel.map((p) => <option key={p.id} value={p.id}>{p.kod} · {p.ad}</option>)}
@@ -243,7 +265,7 @@ export function SatisFaturaFormu({ tur: ilkTur }: { tur?: string }) {
               </label>
             )}
             {t.istisnaKodu && <label>KDV istisna kodu<input disabled value={`${t.istisnaKodu} · ${ISTISNA_KODLARI.find(([k]) => k === t.istisnaKodu)?.[1] ?? ''}`} /></label>}
-            {tur === 'tevkifatli' && (
+            {tevkifatli && (
               <label className="zorunlu genis2">Tevkifat kodu
                 <select id="sf-tevkifat" value={ust.tevkifatKodu} onChange={(e) => set('tevkifatKodu', e.target.value)}>
                   <option value="">Seçin…</option>
@@ -319,7 +341,7 @@ export function SatisFaturaFormu({ tur: ilkTur }: { tur?: string }) {
             <span>İskonto <b>{tl(h.iskonto)}</b></span>
             <span>Ara toplam <b>{tl(h.araToplam)}</b></span>
             <span>KDV <b>{tl(h.kdvToplam)}</b></span>
-            {tur === 'tevkifatli' && <span>Tevkifat <b>−{tl(h.tevkifatTutari)}</b></span>}
+            {tevkifatli && <span>Tevkifat <b>−{tl(h.tevkifatTutari)}</b></span>}
             <span className="genel">{iade ? 'İade toplamı' : 'Genel toplam'} <b>{tl(h.genelToplam)}</b></span>
           </div>
         </section>
@@ -331,13 +353,13 @@ export function SatisFaturaFormu({ tur: ilkTur }: { tur?: string }) {
 // ===================================================================== Satış tanımları
 export function SatisTanimlari({ tur }: { tur: SatisTanimTuru }) {
   const { api, firmaId, izin } = useBaglam();
-  const bilgi = SATIS_TANIM_TURLERI.find((x) => x.tur === tur)!;
+  const bilgi = [...SATIS_TANIM_TURLERI, ...SATINALMA_TANIM_TURLERI].find((x) => x.tur === tur)!;
   const [pasif, setPasif] = useState(false);
   const [duzen, setDuzen] = useState<SatisTanim | 'yeni'>();
   const [g, setG] = useState({ kod: '', ad: '', telefon: '', eposta: '', aktif: true });
   const { veri, hata, yenile } = useVeri(() => api.satisTanimlari(firmaId, tur), [firmaId, tur]);
   const yazabilir = izin('fatura.yaz');
-  const personel = tur === 'personel';
+  const personel = tur === 'personel' || tur === 'sa_personel';
   const ac = (x: SatisTanim | 'yeni') => {
     setDuzen(x);
     setG(x === 'yeni' ? { kod: '', ad: '', telefon: '', eposta: '', aktif: true } : { kod: x.kod, ad: x.ad, telefon: x.telefon ?? '', eposta: x.eposta ?? '', aktif: x.aktif });
@@ -386,35 +408,36 @@ export function SatisTanimlari({ tur }: { tur: SatisTanimTuru }) {
 }
 
 // ===================================================================== Satış faturaları raporu
-export function SatisRaporu() {
+export function SatisRaporu({ yon = 'satis' }: { yon?: Yon }) {
   const { api, firmaId } = useBaglam();
+  const m = MODUL[yon];
   const ilk = `${bugun().slice(0, 7)}-01`;
   const [q, setQ] = useState<{ grup: SatisRaporGrubu; baslangic: string; bitis: string; evrakTuru: string }>({ grup: 'tur', baslangic: ilk, bitis: bugun(), evrakTuru: '' });
-  const { veri, hata, yenile } = useVeri(() => api.satisRaporu(firmaId, { ...q, evrakTuru: q.evrakTuru || undefined }), [firmaId, q.grup, q.baslangic, q.bitis, q.evrakTuru]);
-  const grupAdi = SATIS_RAPOR_GRUPLARI.find(([k]) => k === q.grup)![1];
+  const { veri, hata, yenile } = useVeri(() => api.satisRaporu(firmaId, { ...q, evrakTuru: q.evrakTuru || undefined, yon }), [firmaId, q.grup, q.baslangic, q.bitis, q.evrakTuru, yon]);
+  const grupAdi = SATIS_RAPOR_GRUPLARI.find(([k]) => k === q.grup)![1].replace('Satış personeline', `${m.ad} personeline`);
   const anahtarYazi = (s: SatisRaporSatiri) => (q.grup === 'gun' ? tarih(s.anahtar) : s.anahtar);
   const sutunlar: IzgaraSutunu<SatisRaporSatiri>[] = [
     { ad: 'anahtar', baslik: grupAdi, deger: anahtarYazi, goster: (s) => <b>{anahtarYazi(s)}</b> },
     { ad: 'evrak', baslik: 'Evrak', s: true, deger: (s) => s.evrakSayisi },
     { ad: 'miktar', baslik: 'Miktar', s: true, deger: (s) => s.miktar, metin: (s) => miktar(s.miktar), goster: (s) => miktar(s.miktar) },
-    { ad: 'satis', baslik: 'Satış', s: true, deger: (s) => s.satis, metin: (s) => tl(s.satis), goster: (s) => tl(s.satis) },
+    { ad: 'satis', baslik: yon === 'alis' ? 'Alış' : 'Satış', s: true, deger: (s) => s.satis, metin: (s) => tl(s.satis), goster: (s) => tl(s.satis) },
     { ad: 'iade', baslik: 'İade', s: true, deger: (s) => s.iade, metin: (s) => tl(s.iade), goster: (s) => (s.iade ? <span className="eksi">{tl(s.iade)}</span> : '') },
-    { ad: 'net', baslik: 'Net satış', s: true, deger: (s) => s.net, metin: (s) => tl(s.net), goster: (s) => <b>{tl(s.net)}</b> },
+    { ad: 'net', baslik: yon === 'alis' ? 'Net alış' : 'Net satış', s: true, deger: (s) => s.net, metin: (s) => tl(s.net), goster: (s) => <b>{tl(s.net)}</b> },
     { ad: 'kdv', baslik: 'KDV', s: true, deger: (s) => s.kdv, metin: (s) => tl(s.kdv), goster: (s) => tl(s.kdv) },
   ];
   const iz = useListeIzgarasi<SatisRaporSatiri>({
-    ad: `satisrapor-${q.grup}`, satirlar: veri, sutunlar, kimlik: (s) => s.anahtar,
-    altBilgi: (l) => <>Satış <b>{tl(l.reduce((t, s) => t + s.satis, 0))}</b> · İade <b>{tl(l.reduce((t, s) => t + s.iade, 0))}</b> · Net <b>{tl(l.reduce((t, s) => t + s.net, 0))}</b></>,
+    ad: `${yon}rapor-${q.grup}`, satirlar: veri, sutunlar, kimlik: (s) => s.anahtar,
+    altBilgi: (l) => <>{yon === 'alis' ? 'Alış' : 'Satış'} <b>{tl(l.reduce((t, s) => t + s.satis, 0))}</b> · İade <b>{tl(l.reduce((t, s) => t + s.iade, 0))}</b> · Net <b>{tl(l.reduce((t, s) => t + s.net, 0))}</b></>,
     bosMetin: 'Seçilen aralıkta satış yok.',
   });
   const toplam = (k: 'satis' | 'iade' | 'net') => veri?.reduce((t, s) => t + s[k], 0) ?? 0;
   return (
     <>
-      <SayfaSerit ikon="rapor" baslik="Satış faturaları raporu" sayi={`${iz.liste.length} satır`} />
+      <SayfaSerit ikon="rapor" baslik={`${m.ad} faturaları raporu`} sayi={`${iz.liste.length} satır`} />
       {veri && <OzetSerit ogeler={[
-        { ikon: 'para', deger: tl(toplam('satis')), ad: 'satış (matrah)' },
+        { ikon: 'para', deger: tl(toplam('satis')), ad: `${yon === 'alis' ? 'alış' : 'satış'} (matrah)` },
         { ikon: 'transfer', deger: tl(toplam('iade')), ad: 'iade', uyari: toplam('iade') > 0 },
-        { ikon: 'analiz', deger: tl(toplam('net')), ad: 'net satış' },
+        { ikon: 'analiz', deger: tl(toplam('net')), ad: yon === 'alis' ? 'net alış' : 'net satış' },
       ]} />}
       <ListeDuzeni panel={<>
         <IslemGrubu anahtar="satisrapor.suzgec" baslik="Süzgeç">
@@ -426,7 +449,7 @@ export function SatisRaporu() {
             <label>Bitiş<input type="date" value={q.bitis} onChange={(e) => setQ({ ...q, bitis: e.target.value })} /></label>
             <label>Evrak türü<select value={q.evrakTuru} onChange={(e) => setQ({ ...q, evrakTuru: e.target.value })}>
               <option value="">Tümü</option>
-              {SATIS_FATURA_TURLERI.map((t) => <option key={t.kod} value={t.kod}>{t.ad}</option>)}
+              {m.turler.map((t) => <option key={t.kod} value={t.kod}>{t.ad}</option>)}
             </select></label>
           </div>
         </IslemGrubu>

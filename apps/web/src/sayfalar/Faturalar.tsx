@@ -5,7 +5,7 @@ import { Ikon } from '../bilesenler/Ikon';
 import type { IzgaraSutunu } from '../bilesenler/IzgaraAraclari';
 import { AltPanel, Islem, IslemGrubu, ListeDuzeni, ListeSecenekleri, OzetSerit, SayfaSerit, SecenekKutusu, useKalici, useKisayollar, useListeIzgarasi } from '../bilesenler/ListeDuzeni';
 import type { Fatura, FaturaAyarGirdisi, FaturaDurumu, FaturaSenaryo } from '../api/tipler';
-import { ISTISNA_KODLARI, TEVKIFAT_KODLARI, satisFaturaTuru } from '@erp/ortak';
+import { ISTISNA_KODLARI, TEVKIFAT_KODLARI, alisFaturaTuru, satisFaturaTuru } from '@erp/ortak';
 
 const DURUM: Record<FaturaDurumu, { ad: string; sinif: string }> = {
   kesildi: { ad: 'Kesildi', sinif: '' }, gonderiliyor: { ad: 'Gönderiliyor', sinif: 'mavi' }, gonderildi: { ad: 'Alıcıya iletildi', sinif: 'mavi' },
@@ -200,14 +200,14 @@ export function FaturaDetaySayfasi({ id }: { id: string }) {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
-  const liste = !f || f.yon === 'alis' ? 'faturalar' : f.evrakTuru === 'iade' ? 'satisiadeleri' : 'satisfaturalari';
+  const liste = !f ? 'faturalar' : f.yon === 'alis' ? (f.evrakTuru === 'alis_iade' ? 'alisiadeleri' : 'alisfaturalari') : f.evrakTuru === 'iade' ? 'satisiadeleri' : 'satisfaturalari';
   useKisayollar({ Escape: () => git(liste) });
   const gonderilebilir = f && f.yon === 'satis' && f.senaryo !== 'KAGIT' && (f.durum === 'kesildi' || f.durum === 'hata');
 
   return (
     <>
-      <SayfaSerit ikon="fatura" baslik={f?.no ?? 'Fatura'} sayi={f && `${f.yon === 'satis' ? satisFaturaTuru(f.evrakTuru).ad : 'Alış faturası'} · ${SENARYO[f.senaryo]}`}>
-        <button className="sade" onClick={() => git(liste)}>← {liste === 'faturalar' ? 'Faturalar' : liste === 'satisiadeleri' ? 'Satış iade fişleri' : 'Satış faturaları'}</button>
+      <SayfaSerit ikon="fatura" baslik={f?.no ?? 'Fatura'} sayi={f && `${f.yon === 'satis' ? satisFaturaTuru(f.evrakTuru).ad : alisFaturaTuru(f.evrakTuru).ad} · ${SENARYO[f.senaryo]}`}>
+        <button className="sade" onClick={() => git(liste)}>← {{ faturalar: 'Faturalar', satisiadeleri: 'Satış iade fişleri', satisfaturalari: 'Satış faturaları', alisiadeleri: 'Satınalma iade fişleri', alisfaturalari: 'Satınalma faturaları' }[liste]}</button>
       </SayfaSerit>
       <Durum hata={hata} yukleniyor={!f && !hata} />
       {f && (
@@ -256,7 +256,7 @@ export function FaturaDetaySayfasi({ id }: { id: string }) {
                 </tr>))}</tbody>
             </table></div>
             <div className="toplamlar">
-              <span>Matrah <b>{tl(f.araToplam)}</b></span><span>KDV <b>{tl(f.kdvToplam)}</b></span>{!!f.tevkifatTutari && <span>Tevkif edilen KDV <b>−{tl(f.tevkifatTutari)}</b></span>}<span className="genel">{f.evrakTuru === 'iade' ? 'İade tutarı' : 'Ödenecek'} <b>{tl(f.genelToplam)}</b></span>
+              <span>Matrah <b>{tl(f.araToplam)}</b></span><span>KDV <b>{tl(f.kdvToplam)}</b></span>{!!f.tevkifatTutari && <span>Tevkif edilen KDV <b>−{tl(f.tevkifatTutari)}</b></span>}<span className="genel">{f.evrakTuru === 'iade' || f.evrakTuru === 'alis_iade' ? 'İade tutarı' : 'Ödenecek'} <b>{tl(f.genelToplam)}</b></span>
             </div>
             {f.aciklama && <p className="not">{f.aciklama}</p>}
           </section>
