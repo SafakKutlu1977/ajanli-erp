@@ -358,8 +358,9 @@ export async function finansRotalari(app: FastifyInstance): Promise<void> {
       const faturalar = await tx`SELECT cari_id AS "cariId", yon, tarih::text, ara_toplam::float8 AS matrah, durum = 'iptal' AS iptal
         FROM erp.fatura WHERE firma_id = ${firmaId} AND to_char(tarih, 'YYYY-MM') = ${q.ay}`;
       const satirlar = babsHesapla(faturalar as never, q.ay, q.esik);
-      const c = new Map((await tx`SELECT id, kod, unvan, vergi_no AS "vergiNo", eposta FROM erp.cari WHERE id = ANY(${satirlar.map((s) => s.cariId)}::uuid[])`).map((r) => [r.id, r]));
-      return satirlar.map((s) => ({ ...s, cariKod: c.get(s.cariId)?.kod, cariUnvan: c.get(s.cariId)?.unvan, vergiNo: c.get(s.cariId)?.vergiNo ?? null, eposta: c.get(s.cariId)?.eposta ?? null }));
+      const c = new Map((await tx`SELECT id, kod, unvan, vergi_no AS "vergiNo", coalesce(kart->>'mutabakatEposta', eposta) AS eposta,
+          coalesce((kart->>'babsMuaf')::boolean, false) AS muaf FROM erp.cari WHERE id = ANY(${satirlar.map((s) => s.cariId)}::uuid[])`).map((r) => [r.id, r]));
+      return satirlar.filter((s) => !c.get(s.cariId)?.muaf).map((s) => ({ ...s, cariKod: c.get(s.cariId)?.kod, cariUnvan: c.get(s.cariId)?.unvan, vergiNo: c.get(s.cariId)?.vergiNo ?? null, eposta: c.get(s.cariId)?.eposta ?? null }));
     });
   });
 }

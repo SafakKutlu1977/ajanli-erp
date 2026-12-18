@@ -6,11 +6,13 @@
 import { karlilikAraligi, urunKarliligi as karlilikHesapla, yonetimOzeti as ozetHesapla, type YonetimOzeti } from '@erp/ortak';
 import { ALIS_HAREKETLERI, envanterHesapla, fiyatCoz, ortalamaBaslangici, type EnvanterUrunu } from '@erp/ortak';
 import { irsaliyeNo, plakaDuzenle, sevkiyatNo, tcknGecerli, toplamaListesi, ublIrsaliyeXml, SEVKIYAT_DURUMLARI } from '@erp/ortak';
+import { cariKartTemizle, type CariKart } from '@erp/ortak';
 import { ETIKETLER, HAZIR_RAPORLAR, faturaNo, ublFaturaXml, satirTutari, siparisNo, siparisToplamlari, teslimSonrasiDurum, SIPARIS_DURUMLARI, SIPARIS_TURLERI, type SiparisTuru, aktarimPlanla, cariSatiriDogrula, raporTanimiDenetle, raporuBellekteCalistir, urunSatiriDogrula, veriSeti, type RaporTanimi } from '@erp/ortak';
 import { ApiHatasi, type Arac, type SevkiyatDetay, type FaturaAyarGirdisi, type FaturaDetay, type FaturaSenaryo, type SiparisDetay, type SiparisSatir, type IrsaliyeDetay, type IrsaliyeDurumu, type IrsaliyeGirdisi, type AjanAdimi, type AjanYaniti, type StokUyarisi, type KayitliRapor, type Api, type Ben, type Cari, type CariHareket, type Depo, type EvrakTuru, type StokEvrak, type StokEvrakGirdisi, type FiyatAyar, type FiyatGrubu, type FirmaTuru, type StokHareket, type Sube, type Urun, type UrunDokuman, type UrunFiyat, type UrunKartGirdisi, type UrunKarti } from './tipler';
 import { bosFiyatAyar, bosKart } from './urunKarti';
 import { epostaGecerliMi, teklifEpostaKonusu, teklifNo } from '@erp/ortak';
 import type { TeklifDetay, TeklifGirdisi, TeklifSatir, StokTanim, StokParti, FiyatListesiSatiri, TopluGuncellemeAlanlari } from './tipler';
+import type { CariGirdisi } from './tipler';
 import { STOK_TANIM_TURLERI, tanimEkiniDogrula, type StokTanimTuru } from '@erp/ortak';
 import { MALI_KALEM_KODLARI, maliAnaliz as maliAnalizHesapla, belgeAyarHatasi, type BelgeAyarlari } from '@erp/ortak';
 import { ORNEK_LOGO } from './demoLogo';
@@ -186,7 +188,7 @@ function baslangic(): Durum {
     cariler: [
       { id: 'c1', firmaId: 'f-merkez', kod: 'T-001', tur: 'tedarikci', unvan: 'Anadolu Et Ürünleri A.Ş.', vergiNo: '4440001112', vergiDairesi: 'Kozyatağı', telefon: '0216 555 01 01', eposta: null, adres: null, riskLimiti: null, aktif: true },
       { id: 'c2', firmaId: 'f-merkez', kod: 'T-002', tur: 'tedarikci', unvan: 'Fırın Usta Unlu Mamuller', vergiNo: '4440002223', vergiDairesi: 'Ümraniye', telefon: '0216 555 02 02', eposta: null, adres: null, riskLimiti: null, aktif: true },
-      { id: 'c3', firmaId: 'f-merkez', kod: 'F-001', tur: 'musteri', satisFiyatGrubuId: 'fg1', unvan: 'Kadıköy Burger Ltd. Şti.', vergiNo: '2222222222', vergiDairesi: 'Kadıköy', telefon: null, eposta: 'satinalma@kadikoyburger.example', adres: 'Moda Cad. No:10', il: 'İstanbul', ilce: 'Kadıköy', riskLimiti: 250000, aktif: true, efaturaMukellefi: true, efaturaEtiket: 'urn:mail:defaultpk@kadikoyburger.example', eirsaliyeEtiket: 'urn:mail:irsaliyepk@kadikoyburger.example' },
+      { id: 'c3', firmaId: 'f-merkez', kod: 'F-001', tur: 'musteri', satisFiyatGrubuId: 'fg1', unvan: 'Kadıköy Burger Ltd. Şti.', vergiNo: '2222222222', vergiDairesi: 'Kadıköy', telefon: null, eposta: 'satinalma@kadikoyburger.example', adres: 'Moda Cad. No:10', il: 'İstanbul', ilce: 'Kadıköy', riskLimiti: 250000, aktif: true, efaturaMukellefi: true, efaturaEtiket: 'urn:mail:defaultpk@kadikoyburger.example', eirsaliyeEtiket: 'urn:mail:irsaliyepk@kadikoyburger.example', kart: { kisaAd: 'Kadıköy Burger', kisiTuru: 'tuzel', bolgeKodu: 'İST-AND', satisPersoneli: 'Merve Aydın', calismaDovizi: 'TL', bakiyeKontrolu: 'uyar', satisIskonto: 2, hesapKesimGunu: 30, kategori1: 'Franchise', sektorEtiketi: 'Restoran', etiketler: ['franchise', 'haftalık ikmal'], telefonlar: [{ ad: 'Can Demir', gorev: 'Satınalma', telefon: '0532 111 22 33', eposta: 'satinalma@kadikoyburger.example' }], adresler: [{ baslik: 'Moda şube', adres: 'Moda Cad. No:12', il: 'İstanbul', ilce: 'Kadıköy', sevk: true }] } },
       { id: 'c4', firmaId: 'f-merkez', kod: 'F-002', tur: 'musteri', unvan: 'Çankaya Burger Ltd. Şti.', vergiNo: '3333333333', vergiDairesi: 'Çankaya', telefon: null, eposta: 'siparis@cankayaburger.example', adres: 'Tunalı Hilmi Cad. No:5', il: 'Ankara', ilce: 'Çankaya', riskLimiti: 200000, aktif: true },
       { id: 'c5', firmaId: 'f-kadikoy', kod: 'M-001', tur: 'musteri', unvan: 'Moda Ofis Yemek Siparişleri', vergiNo: null, vergiDairesi: null, telefon: '0216 555 11 11', eposta: null, adres: null, riskLimiti: 15000, aktif: true },
       { id: 'c6', firmaId: 'f-kadikoy', kod: 'T-001', tur: 'tedarikci', unvan: 'Örnek Burger Gıda A.Ş.', vergiNo: '1111111111', vergiDairesi: 'Kozyatağı', telefon: null, eposta: null, adres: null, riskLimiti: null, aktif: true },
@@ -768,6 +770,7 @@ export function demoApi(): Api & { sifirla(): void } {
     const cari = d.cariler.find((c) => c.id === g.cariId && c.firmaId === firmaId && c.aktif);
     if (!cari) throw hata(404, 'bulunamadi', 'Cari bulunamadı.');
     if (cari.tur === 'tedarikci') throw hata(400, 'gecersiz_girdi', 'Satış teklifi için müşteri seçilmeli.');
+    if (cari.kart?.satisDurumuPasif) throw hata(409, 'satis_pasif', `${cari.kod} carinin satış durumu pasif; teklif ve satış siparişi açılamaz.`);
     firmaDeposu(firmaId, g.depoId);
     if (g.gecerlilikTarihi && g.gecerlilikTarihi < (g.tarih || gunOnce(0))) throw hata(400, 'gecersiz_girdi', 'Geçerlilik tarihi teklif tarihinden önce olamaz.');
     return teklifSatirlari(firmaId, cari.id, g.satirlar, g.tarih);
@@ -1080,12 +1083,21 @@ export function demoApi(): Api & { sifirla(): void } {
       return { id: s.id, tarih: e.tarih, evrakId: e.id, evrakNo: e.no, evrakTuru: e.tur, belgeNo: e.belgeNo, aciklama: s.aciklama ?? e.aciklama,
         hesapId: h.id, hesapKodu: h.kod, hesapAdi: h.ad, hesapTuru: h.tur, giris: s.borc, cikis: s.alacak, iptal: !!(e.iptalEdenId || e.iptalEdilenId), karsi };
     }));
+  const cariAlanlari = (_firmaId: string, g: CariGirdisi) => {
+    let kart: CariKart;
+    try { kart = cariKartTemizle(g.kart); } catch (e) { throw hata(400, 'gecersiz_girdi', (e as Error).message); }
+    return { kod: g.kod, tur: g.tur, unvan: g.unvan, vergiNo: g.vergiNo || null, vergiDairesi: g.vergiDairesi || null,
+      telefon: g.telefon || null, eposta: g.eposta || null, adres: g.adres || null, riskLimiti: g.riskLimiti ?? null,
+      il: g.il || null, ilce: g.ilce || null, efaturaMukellefi: !!g.efaturaMukellefi, efaturaEtiket: g.efaturaEtiket || null, eirsaliyeEtiket: g.eirsaliyeEtiket || null,
+      satisFiyatGrubuId: g.satisFiyatGrubuId || null, alisFiyatGrubuId: g.alisFiyatGrubuId || null,
+      muhasebeKodu: g.muhasebeKodu || null, muhBaglantiId: g.muhBaglantiId || null, kart };
+  };
   const cariGorunum = (c: Durum['cariler'][number]): Cari => {
     const { firmaId: _f, ...r } = c;
     const ad = (id?: string | null) => (id ? d.fiyatGruplari.find((g) => g.id === id)?.ad ?? null : null);
     return { ...r, satisFiyatGrubuId: c.satisFiyatGrubuId ?? null, alisFiyatGrubuId: c.alisFiyatGrubuId ?? null,
       satisFiyatGrubu: ad(c.satisFiyatGrubuId), alisFiyatGrubu: ad(c.alisFiyatGrubuId), sinif: c.sinif ?? 'normal', bakiye: cariBakiye(c.id),
-      muhasebeKodu: c.muhasebeKodu ?? null, muhBaglantiId: c.muhBaglantiId ?? null, muhasebeHesapAdi: muh.hesapAdi(c.firmaId, c.muhasebeKodu), muhBaglanti: muh.baglantiAdi(c.muhBaglantiId) };
+      muhasebeKodu: c.muhasebeKodu ?? null, muhBaglantiId: c.muhBaglantiId ?? null, muhasebeHesapAdi: muh.hesapAdi(c.firmaId, c.muhasebeKodu), muhBaglanti: muh.baglantiAdi(c.muhBaglantiId), kart: c.kart ?? {} };
   };
 
   return {
@@ -1129,12 +1141,23 @@ export function demoApi(): Api & { sifirla(): void } {
       if (g.vergiNo && !/^[0-9]{10,11}$/.test(g.vergiNo)) throw hata(400, 'gecersiz_girdi', 'Vergi no 10, TC kimlik no 11 haneli olmalı.');
       grupDenetle(firmaId, g.tur, g.satisFiyatGrubuId, g.alisFiyatGrubuId);
       muh.kartHesabiDenetle(firmaId, g.muhasebeKodu); muh.baglantiDenetle(firmaId, g.muhBaglantiId, 'cari');
-      const c = { id: yeniId(), firmaId, kod: g.kod, tur: g.tur, unvan: g.unvan, vergiNo: g.vergiNo || null, vergiDairesi: g.vergiDairesi || null,
-        telefon: g.telefon || null, eposta: g.eposta || null, adres: g.adres || null, riskLimiti: g.riskLimiti ?? null, aktif: true,
-        il: g.il || null, ilce: g.ilce || null, efaturaMukellefi: !!g.efaturaMukellefi, efaturaEtiket: g.efaturaEtiket || null, eirsaliyeEtiket: g.eirsaliyeEtiket || null,
-        satisFiyatGrubuId: g.satisFiyatGrubuId || null, alisFiyatGrubuId: g.alisFiyatGrubuId || null, sinif: g.sinif ?? 'normal',
-        muhasebeKodu: g.muhasebeKodu || null, muhBaglantiId: g.muhBaglantiId || null };
+      const c = { id: yeniId(), firmaId, aktif: true, sinif: g.sinif ?? 'normal', ...cariAlanlari(firmaId, g) } as Durum['cariler'][number];
       d.cariler.push(c); kaydet();
+      return bekle(cariGorunum(c));
+    },
+    async cariGuncelle(firmaId, cariId, g) {
+      izin(firmaId, 'cari.yaz');
+      const c = d.cariler.find((x) => x.id === cariId && x.firmaId === firmaId);
+      if (!c) throw hata(404, 'bulunamadi', 'Cari bulunamadı.');
+      if (g.kod !== c.kod && d.cariler.some((x) => x.firmaId === firmaId && x.kod === g.kod)) throw hata(409, 'kod_kullaniliyor', `${g.kod} kodlu başka bir cari var.`);
+      if (g.vergiNo && !/^[0-9]{10,11}$/.test(g.vergiNo)) throw hata(400, 'gecersiz_girdi', 'Vergi no 10, TC kimlik no 11 haneli olmalı.');
+      grupDenetle(firmaId, g.tur, g.satisFiyatGrubuId, g.alisFiyatGrubuId);
+      muh.kartHesabiDenetle(firmaId, g.muhasebeKodu); muh.baglantiDenetle(firmaId, g.muhBaglantiId, 'cari');
+      const yeni = cariAlanlari(firmaId, g);
+      const bagli = yeni.kart.bagliCariId;
+      if (bagli === cariId) throw hata(400, 'gecersiz_girdi', 'Cari kendisine bağlanamaz.');
+      if (bagli && !d.cariler.some((x) => x.id === bagli && x.firmaId === firmaId)) throw hata(400, 'gecersiz_girdi', 'Bağlı olduğu cari bulunamadı.');
+      Object.assign(c, yeni); kaydet();
       return bekle(cariGorunum(c));
     },
     async cariHareketEkle(firmaId, cariId, g) {
@@ -1668,6 +1691,7 @@ export function demoApi(): Api & { sifirla(): void } {
       if (!(g.tur === 'satis' ? ['musteri', 'her_ikisi'] : ['tedarikci', 'her_ikisi']).includes(cari.tur)) {
         throw hata(400, 'gecersiz_girdi', g.tur === 'satis' ? 'Satış siparişi için müşteri seçilmeli.' : 'Satınalma siparişi için tedarikçi seçilmeli.');
       }
+      if (g.tur === 'satis' && cari.kart?.satisDurumuPasif) throw hata(409, 'satis_pasif', `${cari.kod} carinin satış durumu pasif; teklif ve satış siparişi açılamaz.`);
       const depo = firmaDeposu(firmaId, g.depoId);
       const satirlar = fiyatliSatirlar(firmaId, cari.id, g);
       const tarih = g.tarih || gunOnce(0);
@@ -2500,7 +2524,8 @@ export function demoApi(): Api & { sifirla(): void } {
     async babs(firmaId, ay, esik) {
       izin(firmaId, 'cari.oku');
       const r = babsHesapla(d.faturalar.filter((f) => f.firmaId === firmaId).map((f) => ({ cariId: f.cariId, yon: f.yon, tarih: f.tarih, matrah: f.araToplam, iptal: f.durum === 'iptal' })), ay, esik);
-      return bekle(r.map((s) => { const c = d.cariler.find((x) => x.id === s.cariId); return { ...s, cariKod: c?.kod ?? '', cariUnvan: c?.unvan ?? '', vergiNo: c?.vergiNo ?? null, eposta: c?.eposta ?? null }; }));
+      return bekle(r.filter((s) => !d.cariler.find((x) => x.id === s.cariId)?.kart?.babsMuaf)
+        .map((s) => { const c = d.cariler.find((x) => x.id === s.cariId); return { ...s, cariKod: c?.kod ?? '', cariUnvan: c?.unvan ?? '', vergiNo: c?.vergiNo ?? null, eposta: (c?.kart?.mutabakatEposta as string | undefined) ?? c?.eposta ?? null }; }));
     },
   };
 }

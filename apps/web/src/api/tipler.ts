@@ -2,6 +2,7 @@ export type FirmaTuru = 'merkez' | 'franchise' | 'bagimsiz';
 export type CariTuru = 'musteri' | 'tedarikci' | 'her_ikisi';
 export type BelgeTuru = 'acilis' | 'fatura' | 'tahsilat' | 'odeme' | 'iade' | 'duzeltme' | 'cek' | 'mahsup';
 import type { CariSinifi, CekDurumu, CekTuru, CekYonu, FinansEvrakTuru, FinansHesapTuru, FinansSatirGirdisi } from '@erp/ortak';
+import type { CariKart } from '@erp/ortak';
 import type { BakiyeTuru, BaglantiTuru, MizanSatiri, MuhFisTuru, MuhKaynakTuru, MuhasebeAyari } from '@erp/ortak';
 export type StokHareketTuru = 'acilis' | 'giris' | 'cikis' | 'sayim_fazlasi' | 'sayim_eksigi' | 'fire' | 'transfer' | 'sevk' | 'kabul';
 export type Birim = 'ADET' | 'KG' | 'GR' | 'LT' | 'ML' | 'PAKET' | 'KOLI' | 'PORSIYON';
@@ -23,6 +24,7 @@ export interface Cari {
   satisFiyatGrubuId?: string | null; alisFiyatGrubuId?: string | null; satisFiyatGrubu?: string | null; alisFiyatGrubu?: string | null;
   sinif?: CariSinifi;
   muhasebeKodu?: string | null; muhBaglantiId?: string | null; muhasebeHesapAdi?: string | null; muhBaglanti?: string | null;
+  kart?: CariKart;
 }
 export interface CariHareket {
   id: string; tarih: string; belgeTuru: BelgeTuru; belgeNo: string | null;
@@ -195,6 +197,7 @@ export interface CariGirdisi {
   il?: string; ilce?: string; efaturaMukellefi?: boolean; efaturaEtiket?: string; eirsaliyeEtiket?: string;
   satisFiyatGrubuId?: string | null; alisFiyatGrubuId?: string | null; sinif?: CariSinifi;
   muhasebeKodu?: string | null; muhBaglantiId?: string | null;
+  kart?: CariKart;
 }
 export interface CariHareketGirdisi { tarih?: string; belgeTuru: BelgeTuru; belgeNo?: string; aciklama?: string; borc: number; alacak: number; vade?: string }
 export interface DepoGirdisi { kod: string; ad: string; subeId?: string }
@@ -388,6 +391,7 @@ export interface Api {
   cariSinif(firmaId: string, cariId: string, sinif: CariSinifi): Promise<{ id: string; sinif: CariSinifi }>;
   cari(firmaId: string, cariId: string): Promise<CariDetay>;
   cariEkle(firmaId: string, g: CariGirdisi): Promise<Cari>;
+  cariGuncelle(firmaId: string, cariId: string, g: CariGirdisi): Promise<Cari>;
   cariHareketEkle(firmaId: string, cariId: string, g: CariHareketGirdisi): Promise<CariHareket>;
   cariAktiflik(firmaId: string, cariId: string, aktif: boolean): Promise<{ id: string; aktif: boolean }>;
   urunler(firmaId: string): Promise<Urun[]>;

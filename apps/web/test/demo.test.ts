@@ -206,4 +206,15 @@ describe('demo API', () => {
     const r = await api.muhasebelestir('f-merkez', [{ tur: 'finans', id: e.id }]);
     expect(r.olusan).toBe(1);
   });
+  it('cari kartı ek bilgileri kaydedilir, satış pasif cariye sipariş açılmaz', async () => {
+    await api.giris('merkez@ornek.test', 'demo');
+    const c = await api.cari('f-merkez', 'c4');
+    const g = { kod: c.kod, tur: c.tur, unvan: c.unvan, vergiNo: c.vergiNo ?? undefined, kart: { kisaAd: 'Çankaya', satisDurumuPasif: true, bilinmeyen: 1 } };
+    const y = await api.cariGuncelle('f-merkez', 'c4', g);
+    expect(y.kart).toEqual({ kisaAd: 'Çankaya', satisDurumuPasif: true });
+    await expect(api.cariGuncelle('f-merkez', 'c4', { ...g, kart: { satisIskonto: 300 } })).rejects.toMatchObject({ durum: 400 });
+    await expect(api.cariGuncelle('f-merkez', 'c4', { ...g, kod: 'F-001' })).rejects.toMatchObject({ durum: 409 });
+    await expect(api.siparisEkle('f-merkez', { tur: 'satis', cariId: 'c4', depoId: 'd-ana', satirlar: [{ urunId: 'u1', miktar: 1, birimFiyat: 10 }] }))
+      .rejects.toMatchObject({ kod: 'satis_pasif' });
+  });
 });

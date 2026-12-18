@@ -72,14 +72,17 @@ export function Cariler({ sinif = 'normal' }: { sinif?: CariSinifi }) {
     try { await api.cariSinif(firmaId, sec.id, yeni); setMesaj({ metin: `${sec.unvan} ${GORUNUM_BASLIK[yeni].toLocaleLowerCase('tr')} listesine taşındı.` }); yenile(); }
     catch (e) { setMesaj({ hata: true, metin: hataMesaji(e) }); }
   };
-  useKisayollar({ Insert: yazabilir && (() => { form.sifirla(); setAcik(true); }), F5: yenile, F4: !!sec && (() => git(`cari-${sec.id}`)), 'Shift+A': yazabilir && !!sec && aktiflik });
+  const yeniKart = () => git(`carikart-yeni${sinif && sinif !== 'normal' ? `~${sinif}` : ''}`);
+  useKisayollar({ Insert: yazabilir && yeniKart, 'Ctrl+Insert': yazabilir && (() => { form.sifirla(); setAcik(true); }), F5: yenile, F4: !!sec && (() => git(`cari-${sec.id}`)), 'Shift+A': yazabilir && !!sec && aktiflik });
 
   return (
     <>
       <SayfaSerit ikon="cariler" baslik={GORUNUM_BASLIK[sinif]} sayi={`${iz.liste.length} kayıt`} />
       <ListeDuzeni panel={<>
         <IslemGrubu anahtar="cari.islem" baslik="İşlemler">
-          {yazabilir && <Islem ikon="arti" yazi={sinif === 'aday' ? 'Yeni cari adayı' : 'Yeni cari'} kisayol="Ins" onClick={() => { form.sifirla(); setAcik(true); }} />}
+          {yazabilir && <Islem ikon="arti" yazi={sinif === 'aday' ? 'Yeni cari adayı' : 'Yeni cari kartı'} kisayol="Ins" onClick={yeniKart} />}
+          {yazabilir && <Islem ikon="arti" yazi="Hızlı ekle (kısa form)" kisayol="Ctrl+Ins" onClick={() => { form.sifirla(); setAcik(true); }} />}
+          {yazabilir && <Islem ikon="not" yazi="Cari kartını düzenle" disabled={!sec} onClick={() => sec && git(`carikart-${sec.id}`)} />}
           <Islem ikon="not" yazi="Aç" kisayol="F4" disabled={!sec} onClick={() => sec && git(`cari-${sec.id}`)} />
           <Islem ikon="rapor" yazi="Cari ekstresi" disabled={!sec} onClick={() => sec && git(`cariekstre-${sec.id}`)} />
           <Islem ikon="hareket" yazi="Cari hareketleri" onClick={() => git('carihareketler')} />
@@ -203,7 +206,7 @@ export function CariDetay({ cariId }: { cariId: string }) {
     if (!veri) return;
     grupForm.sifirla(); grupForm.setF({ satisFiyatGrubuId: veri.satisFiyatGrubuId ?? '', alisFiyatGrubuId: veri.alisFiyatGrubuId ?? '' }); setGrupAcik(true);
   };
-  useKisayollar({ Escape: () => git('cariler'), Insert: !!(izin('cari.yaz') && veri?.aktif) && hareketAc, 'Alt+H': () => git(`cariekstre-${cariId}`) });
+  useKisayollar({ F4: izin('cari.yaz') && (() => git(`carikart-${cariId}`)), Escape: () => git('cariler'), Insert: !!(izin('cari.yaz') && veri?.aktif) && hareketAc, 'Alt+H': () => git(`cariekstre-${cariId}`) });
 
   return (
     <>
@@ -214,6 +217,7 @@ export function CariDetay({ cariId }: { cariId: string }) {
       {veri && (
         <ListeDuzeni panel={<>
           <IslemGrubu anahtar="caridetay.islem" baslik="İşlemler">
+            {izin('cari.yaz') && <Islem ikon="not" yazi="Cari kartını düzenle" kisayol="F4" onClick={() => git(`carikart-${cariId}`)} />}
             {izin('cari.yaz') && veri.aktif && <Islem ikon="arti" yazi="Hareket ekle" kisayol="Ins" onClick={hareketAc} />}
             {izin('siparis.yaz') && veri.aktif && veri.tur !== 'tedarikci' && <Islem ikon="teklif" yazi="Teklifler" onClick={() => git('teklifler')} />}
             <Islem ikon="rapor" yazi="Cari ekstresi" kisayol="Alt+H" onClick={() => git(`cariekstre-${cariId}`)} />
@@ -248,6 +252,9 @@ export function CariDetay({ cariId }: { cariId: string }) {
             ['e-Fatura', veri.efaturaMukellefi ? 'Mükellef' : null],
             ['Satış fiyat grubu', veri.tur !== 'tedarikci' && (veri.satisFiyatGrubu ?? 'Genel fiyat')], ['Alış fiyat grubu', veri.tur !== 'musteri' && (veri.alisFiyatGrubu ?? 'Genel fiyat')],
             ['Adres', veri.adres],
+            ['Kısa adı', veri.kart?.kisaAd as string], ['Bölge', veri.kart?.bolgeKodu as string], ['Satış personeli', veri.kart?.satisPersoneli as string],
+            ['Bakiye kontrolü', veri.kart?.bakiyeKontrolu && veri.kart.bakiyeKontrolu !== 'serbest' ? (veri.kart.bakiyeKontrolu === 'uyar' ? 'Uyar' : 'Engelle') : null],
+            ['Satış durumu', veri.kart?.satisDurumuPasif ? 'Pasif' : null], ['Etiketler', (veri.kart?.etiketler ?? []).map((e) => `#${e}`).join(' ')],
             ...(izin('muhasebe.oku') ? [
               ['Muhasebe hesabı', veri.muhasebeKodu ? <a className="kod" href={`#muhhareket-${veri.muhasebeKodu}`}>{veri.muhasebeKodu}{veri.muhasebeHesapAdi ? ` · ${veri.muhasebeHesapAdi}` : ''}</a> : 'İlk evrakta otomatik açılır'],
               ['Muh. bağlantısı', veri.muhBaglanti ?? 'Genel bağlantı'],

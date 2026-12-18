@@ -10,6 +10,7 @@ import { Durum, hataMesaji } from './bilesenler/ortak';
 import { Giris } from './sayfalar/Giris';
 import { Panel } from './sayfalar/Panel';
 import { CariDetay, Cariler } from './sayfalar/Cariler';
+import { CariKartiSayfasi } from './sayfalar/CariKarti';
 import { Urunler } from './sayfalar/Urunler';
 import { UrunKartiSayfasi } from './sayfalar/UrunKarti';
 import { Depolar } from './sayfalar/Depolar';
@@ -101,6 +102,10 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
   if (rota.startsWith('urun-')) sayfa = <UrunKartiSayfasi key={rota} id={rota.slice(5)} />;
   else if (rota.startsWith('fatura-')) sayfa = <FaturaDetaySayfasi key={rota} id={rota.slice(7)} />;
   else if (rota.startsWith('siparis-')) sayfa = <SiparisDetaySayfasi key={rota} id={rota.slice(8)} />;
+  else if (rota.startsWith('carikart-')) {
+    const [x, s] = rota.slice(9).split('~');
+    sayfa = x === 'yeni' ? <CariKartiSayfasi key={rota} sinif={s === 'aday' || s === 'perakende' ? s : undefined} /> : <CariKartiSayfasi key={rota} id={x} />;
+  }
   else if (rota.startsWith('cari-')) sayfa = <CariDetay key={rota} cariId={rota.slice(5)} />;
   else if (rota.startsWith('stoktanim-') && stokTanimTuruMu(rota.slice(10))) sayfa = <TanimListesi key={rota} tur={rota.slice(10) as StokTanimTuru} />;
   else if (rota === 'stokpartiler' || rota === 'stokpartiler-liste' || rota === 'stokpartiler-toplu') sayfa = <PartiListesi key={rota} mod={rota === 'stokpartiler' ? 'takip' : rota === 'stokpartiler-liste' ? 'liste' : 'toplu'} />;

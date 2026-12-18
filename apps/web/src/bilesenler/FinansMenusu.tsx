@@ -31,7 +31,7 @@ export const FINANS_MENUSU: Grup[] = [
 
 function aktifMi(o: Oge, rota: string) {
   if (rota === o.rota) return true;
-  if (o.rota === 'cariler' && rota.startsWith('cari-')) return true;
+  if (o.rota === 'cariler' && (rota.startsWith('cari-') || rota.startsWith('carikart-'))) return true;
   if (o.rota === 'cariekstre' && rota.startsWith('cariekstre-')) return true;
   if (o.rota === 'finansekstre' && rota.startsWith('finansekstre-')) return true;
   if (o.rota === 'finansevrak' && rota.startsWith('finansevrakdetay-')) return true;

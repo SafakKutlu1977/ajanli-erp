@@ -77,8 +77,9 @@ function durumGerekli(s: { durum: string }, izinli: string[], islem: string) {
  * Sipariş ve teklif aynı kuralı kullanır.
  */
 export async function satirlariHazirla(tx: TxSql, firmaId: string, g: SiparisGirdisi) {
-  const [cari] = await tx`SELECT tur FROM erp.cari WHERE id = ${g.cariId} AND firma_id = ${firmaId} AND aktif`;
+  const [cari] = await tx`SELECT tur, kod, coalesce((kart->>'satisDurumuPasif')::boolean, false) AS "satisPasif" FROM erp.cari WHERE id = ${g.cariId} AND firma_id = ${firmaId} AND aktif`;
   if (!cari) throw bulunamadi('Cari');
+  if (g.tur === 'satis' && cari.satisPasif) throw new IsHatasi(409, 'satis_pasif', `${cari.kod} carinin satış durumu pasif; teklif ve satış siparişi açılamaz.`);
   const uygun = g.tur === 'satis' ? ['musteri', 'her_ikisi'] : ['tedarikci', 'her_ikisi'];
   if (!uygun.includes(cari.tur)) {
     throw new IsHatasi(400, 'gecersiz_girdi', g.tur === 'satis' ? 'Satış siparişi için müşteri seçilmeli.' : 'Satınalma siparişi için tedarikçi seçilmeli.');

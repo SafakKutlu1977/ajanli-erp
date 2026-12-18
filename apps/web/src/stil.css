@@ -1220,3 +1220,33 @@ tr.uyari-satir td { background: rgba(245, 158, 11, 0.08); }
 @media print {
   .yan, .serit-menu, .filtre, .islemler, .maskot { display: none !important; }
 }
+
+/* ---------------------------------------------------------------- Cari kartı (Desen) */
+.cari-logo{width:56px;height:56px;border-radius:14px;display:grid;place-items:center;background:var(--vurgu-acik);color:var(--vurgu);font-weight:800;font-size:20px;flex:none}
+.cari-ayar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 28px;align-items:start}
+.cari-ayar.iki{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:14px}
+.cari-ayar .tam{grid-column:1/-1}
+.cari-sutun{display:grid;gap:6px;min-width:0}
+.cari-sutun>label:not(.kutu),.cari-sutun fieldset label{display:grid;grid-template-columns:150px minmax(0,1fr);align-items:center;gap:8px;font-size:13px}
+.cari-sutun>label:not(.kutu) small,.cari-sutun>label:not(.kutu) .hesap-secici small{grid-column:2}
+.cari-sutun>label:not(.kutu)>small.ipucu{font-size:11.5px}
+.cari-sutun input,.cari-sutun select{min-height:34px;padding:5px 9px;font-size:13.5px}
+.cari-sutun .kutu{font-size:13px;min-height:28px}
+.cari-sutun .vurgulu{color:#b91c1c}
+.cari-sutun .soluk-alan{color:var(--soluk)}
+.cari-sutun fieldset.grup.kucuk{padding:8px 10px 10px;gap:6px;margin:4px 0}
+.cari-sutun fieldset.grup.kucuk small{color:var(--soluk);font-size:12px}
+.liste-editoru{display:grid;gap:8px;justify-items:start}
+.liste-editoru table{width:100%}
+.liste-editoru td input:not([type=checkbox]){width:100%;min-height:32px;padding:4px 8px}
+.liste-editoru td.genis{min-width:260px}
+.alt-baslik{margin:18px 0 8px;font-size:15px}
+.cari-notlar,.cari-etiketler{display:grid;gap:12px}
+.cari-notlar form input,.cari-etiketler form input{flex:1}
+.not-listesi{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.not-listesi li{position:relative;border:1.5px solid var(--cizgi);border-radius:10px;padding:10px 40px 10px 12px}
+.not-listesi li p{margin:4px 0 0;white-space:pre-wrap}
+.not-listesi li button{position:absolute;top:6px;right:6px}
+.cari-etiketler .etiket button{min-height:0;padding:0 0 0 6px;font-weight:700}
+.islem-baslik.ikinci{margin-top:10px}
+@media (max-width:1100px){.cari-ayar{grid-template-columns:minmax(0,1fr)}}

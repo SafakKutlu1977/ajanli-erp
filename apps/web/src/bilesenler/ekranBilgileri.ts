@@ -360,7 +360,7 @@ export function ekranAnahtari(rota: string): string {
   if (rota.startsWith('teklif-')) return 'teklifDetay';
   if (rota.startsWith('fatura-')) return 'faturaDetay';
   if (rota.startsWith('irsaliye-')) return 'irsaliyeDetay';
-  if (rota.startsWith('cari-')) return 'cariDetay';
+  if (rota.startsWith('cari-') || rota.startsWith('carikart-')) return 'cariDetay';
   if (rota.startsWith('cariler-')) return 'cariler';
   if (rota.startsWith('finanshesap-')) return 'finansHesap';
   if (rota.startsWith('finansevrak') || rota.startsWith('finanshareket')) return 'finansEvrak';

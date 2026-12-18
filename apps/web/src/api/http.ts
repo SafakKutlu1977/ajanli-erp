@@ -77,6 +77,7 @@ export function httpApi(taban = ''): Api {
     babs: (id, ay, esik) => istek('GET', `${f(id)}/finans/babs${q({ ay, esik: esik == null ? undefined : String(esik) })}`),
     cari: (id, cariId) => istek('GET', `${f(id)}/cariler/${cariId}`),
     cariEkle: (id, g) => istek('POST', `${f(id)}/cariler`, g),
+    cariGuncelle: (id, cariId, g) => istek('PUT', `${f(id)}/cariler/${cariId}`, g),
     cariHareketEkle: (id, cariId, g) => istek('POST', `${f(id)}/cariler/${cariId}/hareketler`, g),
     cariAktiflik: (id, cariId, aktif) => istek('POST', `${f(id)}/cariler/${cariId}/aktiflik`, { aktif }),
     urunler: (id) => istek('GET', `${f(id)}/urunler`),

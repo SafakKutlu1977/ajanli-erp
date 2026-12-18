@@ -12,3 +12,4 @@ export * from './stokTanim.js';
 export * from './maliAnaliz.js';
 export * from './finans.js';
 export * from './muhasebe.js';
+export * from './cariKart.js';
