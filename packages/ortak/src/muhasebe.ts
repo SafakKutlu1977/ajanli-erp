@@ -24,9 +24,9 @@ export const MUH_FIS_TURLERI: Record<MuhFisTuru, { ad: string; onEk: string }> =
 };
 export const muhFisNo = (tur: MuhFisTuru, yil: number, sira: number) => `${MUH_FIS_TURLERI[tur].onEk}-${yil}-${String(sira).padStart(5, '0')}`;
 
-export type MuhKaynakTuru = 'fatura' | 'finans' | 'stok' | 'cari';
+export type MuhKaynakTuru = 'fatura' | 'finans' | 'stok' | 'cari' | 'ik';
 export const MUH_KAYNAK_TURLERI: Record<MuhKaynakTuru, string> = {
-  fatura: 'Fatura', finans: 'Finans evrakı', stok: 'Stok evrakı', cari: 'Cari hareket',
+  fatura: 'Fatura', finans: 'Finans evrakı', stok: 'Stok evrakı', cari: 'Cari hareket', ik: 'İK fişi',
 };
 
 export interface MuhHesap { kod: string; ad: string; bakiyeTuru: BakiyeTuru; aktif?: boolean; aciklama?: string | null }
@@ -151,6 +151,12 @@ export const MUHASEBE_AYAR_ALANLARI: AyarAlani[] = [
   { ad: 'alinanCek', baslik: 'Portföydeki çekler', grup: 'Finans' },
   { ad: 'verilenCek', baslik: 'Verilen çekler', grup: 'Finans' },
   { ad: 'acilisKarsi', baslik: 'Açılış ve düzeltme karşı hesabı', grup: 'Genel', aciklama: 'Açılış bakiyeleri ve cari düzeltmelerinin karşı hesabı.' },
+  { ad: 'personelGider', baslik: 'Personel giderleri', grup: 'İnsan kaynakları', aciklama: 'Bordro tahakkukunda brüt ücret ve işveren payları (ör. 770.01).' },
+  { ad: 'odenecekUcret', baslik: 'Ödenecek ücretler', grup: 'İnsan kaynakları', aciklama: 'Personele ödenecek net (ör. 335.01).' },
+  { ad: 'ucretGv', baslik: 'Ödenecek gelir vergisi', grup: 'İnsan kaynakları', aciklama: 'Ücret gelir vergisi stopajı (ör. 360.01).' },
+  { ad: 'ucretDv', baslik: 'Ödenecek damga vergisi', grup: 'İnsan kaynakları', aciklama: 'Ücret damga vergisi (ör. 360.03).' },
+  { ad: 'odenecekSgk', baslik: 'Ödenecek SGK primleri', grup: 'İnsan kaynakları', aciklama: 'İşçi ve işveren SGK, işsizlik primleri (ör. 361.01).' },
+  { ad: 'personelKesinti', baslik: 'Personel kesintileri', grup: 'İnsan kaynakları', aciklama: 'Avans, icra, BES gibi ücretten yapılan kesintiler (ör. 336.01).' },
 ];
 
 export const VARSAYILAN_MUHASEBE_AYARI: MuhasebeAyari = {
@@ -160,6 +166,7 @@ export const VARSAYILAN_MUHASEBE_AYARI: MuhasebeAyari = {
     musteriAna: '120.01', tedarikciAna: '320.01', stok: '153.01', satis: '600.20', satisIade: '610.01', fire: '689.01',
     sayimFazlasi: '397.01', sayimEksigi: '197.01', stokGirisKarsi: '397.01', stokCikisKarsi: '621.01',
     kasa: '100.01', banka: '102.01', pos: '108.01', alinanCek: '101.01', verilenCek: '103.01', acilisKarsi: '549.01', sorumluKdv: '360.02',
+    personelGider: '770.01', odenecekUcret: '335.01', ucretGv: '360.01', ucretDv: '360.03', odenecekSgk: '361.01', personelKesinti: '336.01',
   },
   kdv: {
     0: { satis: '600.00' },

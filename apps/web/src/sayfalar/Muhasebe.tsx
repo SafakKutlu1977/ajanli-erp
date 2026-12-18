@@ -36,6 +36,7 @@ export function kaynakRotasi(tur: MuhKaynakTuru | null, id: string | null): stri
   if (tur === 'fatura') return `fatura-${id}`;
   if (tur === 'finans') return `finansevrakdetay-${id}`;
   if (tur === 'stok') return `evrak-${id}`;
+  if (tur === 'ik') return 'ik-fisler-tahakkuk';
   return undefined;
 }
 const kaynakYazi = (tur: MuhKaynakTuru | null, no: string | null) => (tur ? `${MUH_KAYNAK_TURLERI[tur]}${no ? ` · ${no}` : ''}` : 'Elle fiş');

@@ -1,4 +1,5 @@
 import { ApiHatasi, type Api } from './tipler';
+import { ikHttp } from './ikHttp';
 
 const ANAHTAR = 'erp.token';
 const oku = () => { try { return localStorage.getItem(ANAHTAR); } catch { return null; } };
@@ -36,6 +37,7 @@ export function httpApi(taban = ''): Api {
   };
   const f = (id: string) => `/firmalar/${id}`;
   return {
+    ...ikHttp(istek, q),
     async giris(eposta, parola) {
       const r = await istek<{ token: string }>('POST', '/auth/giris', { eposta, parola });
       token = r.token; yaz(token);

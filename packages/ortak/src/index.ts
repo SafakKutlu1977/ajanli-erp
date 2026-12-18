@@ -21,3 +21,4 @@ export * from './alisFatura.js';
 export * from './irsaliyeTuru.js';
 export * from './numaralandirma.js';
 export * from './maliyetAnalizi.js';
+export * from './ik.js';

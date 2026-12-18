@@ -1473,3 +1473,33 @@ dialog.genis:has(.dokum-duzen){width:min(1100px,calc(100vw - 24px))}
 .maliyet-tablo .marj-hucre{display:grid;gap:4px;min-width:0;margin:0;justify-items:start}
 .maliyet-tablo .marj-cubuk{width:72px}
 .maliyet-tablo td:has(.marj-hucre){min-width:90px}
+
+/* ---------- İnsan kaynakları */
+.etiket.durum.kirmizi{background:var(--vurgu-acik);color:var(--vurgu)}
+.satir-ici{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--soluk);white-space:nowrap}
+.satir-ici select,.satir-ici input{width:auto;min-height:38px;padding:6px 10px}
+.secenek-dugmeler{display:inline-flex;border:1.5px solid var(--cizgi);border-radius:10px;overflow:hidden}
+.secenek-dugmeler button{border:0;border-radius:0;min-height:38px;padding:6px 12px;font-weight:500}
+.secenek-dugmeler button+button{border-inline-start:1.5px solid var(--cizgi)}
+.secenek-dugmeler button.secili{background:var(--vurgu-acik);color:var(--vurgu)}
+.ik-dagilim{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px}
+.ik-cubuk{width:40%}
+.ik-cubuk i{display:block;height:8px;border-radius:99px;background:var(--vurgu);min-width:2px}
+.ik-tahmin caption,.bordro-dokum caption{text-align:left;font-weight:600;padding:6px 0;color:var(--soluk)}
+.ik-ayar{max-width:760px}
+.ik-matris th,.ik-matris td{white-space:nowrap}
+.ik-matris tfoot td,.ik-matris tr.toplam td{font-weight:700}
+.bordro-dokum{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px}
+.bordro-dokum tr.toplam td{font-weight:700;border-top:1.5px solid var(--cizgi)}
+.pusula .bordro-dokum{margin-top:10px}
+.org-sema{overflow:auto}
+.org-agac,.org-agac ul{list-style:none;margin:0;padding-inline-start:0}
+.org-agac ul{padding-inline-start:28px;border-inline-start:1.5px dashed var(--cizgi);margin-inline-start:18px}
+.org-agac li{padding:4px 0}
+.org-kart{justify-content:flex-start;text-align:start;gap:10px;min-width:240px;font-weight:500}
+.org-kart small{display:block;color:var(--soluk);font-weight:400}
+.org-harf{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--vurgu-acik);color:var(--vurgu);font-weight:700;font-size:13px}
+.org-departmanlar{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px;align-items:start}
+.org-departmanlar .panel>div+div{margin-top:6px}
+.org-departmanlar .org-kart{width:100%;min-width:0}
+@media print{.org-kart{border:1px solid #999}}

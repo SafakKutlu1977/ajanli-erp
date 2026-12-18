@@ -23,6 +23,7 @@ import { VARSAYILAN_MALIYET_AYARI, maliyetAnalizi as maliyetHesapla, maliyetAyar
 import { MALI_KALEM_KODLARI, maliAnaliz as maliAnalizHesapla, belgeAyarHatasi, type BelgeAyarlari } from '@erp/ortak';
 import { ORNEK_LOGO } from './demoLogo';
 import { demoMuhasebe, type MuhasebeDurumu } from './demoMuhasebe';
+import { ikDemo, type IkDurumu } from './ikDemo';
 import { eksikUstHesaplar, hesapSatiriDogrula } from '@erp/ortak';
 import type { MaliAnalizSorgusu, MaliKalemGirdisi, FinansEvrakGirdisi, FinansEvrakDetay, FinansHareket, FinansHesap, CekSenet } from './tipler';
 import { FINANS_EVRAK_TURLERI, acikKalemler, babsHesapla, cariBelgeTuru, finansEvrakHatasi, finansEvrakNo, kurus, tutarYaz, type CariSinifi, type CekDurumu, type CekTuru, type CekYonu, type FinansEvrakTuru, type FinansHesapTuru, type FinansSatirGirdisi, type SatirCozumu } from '@erp/ortak';
@@ -65,7 +66,7 @@ interface DemoCek {
   tutar: number; vade: string; durum: CekDurumu; cariId: string | null; sonCariId: string | null; girisEvrakId: string; sonEvrakId: string;
 }
 interface DemoSeri { id: string; firmaId: string; tur: EBelgeSeriTuru; kod: string; aciklama: string | null; aktif: boolean; varsayilan: boolean; zaman: number }
-interface Durum extends MuhasebeDurumu {
+interface Durum extends MuhasebeDurumu, IkDurumu {
   ebelgeSeriler?: DemoSeri[];
   evrakNumaralari?: Partial<Record<EvrakNumaraTuru, string>>;
   finansHesaplar?: DemoFinansHesap[];
@@ -316,7 +317,7 @@ export function demoApi(): Api & { sifirla(): void } {
   try { const k = localStorage.getItem(ANAHTAR); if (k) d = JSON.parse(k); } catch { /* yok say */ }
   d.araclar ??= []; d.sevkiyatlar ??= []; d.fiyatGruplari ??= []; d.evraklar ??= [];
   let oturum: Kullanici | undefined;
-  queueMicrotask(() => { const yeni = !d.faturalar.length || !d.muhHesaplar?.length || !d.satisTanimlari || !d.satisTanimlari.some((x) => x.tur === 'sa_personel'); if (!d.faturalar.length) ornekFatura(); muh.kur(); satisKur(); satinalmaKur(); const irsYok = !irsaliyeListesi().some((i) => !i.siparisId); irsaliyeOrnekKur(); const mlyt = maliyetOrnekKur(); if (yeni || irsYok || mlyt) kaydet(); });
+  queueMicrotask(() => { const yeni = !d.faturalar.length || !d.muhHesaplar?.length || !d.satisTanimlari || !d.satisTanimlari.some((x) => x.tur === 'sa_personel'); if (!d.faturalar.length) ornekFatura(); muh.kur(); satisKur(); satinalmaKur(); const irsYok = !irsaliyeListesi().some((i) => !i.siparisId); irsaliyeOrnekKur(); const mlyt = maliyetOrnekKur(); const ikYeni = ik.kur(); if (yeni || irsYok || mlyt || ikYeni) kaydet(); });
   try { oturum = KULLANICILAR.find((k) => k.id === localStorage.getItem(OTURUM)); } catch { /* yok say */ }
 
   const kaydet = () => { try { localStorage.setItem(ANAHTAR, JSON.stringify(d)); } catch { /* yok say */ } };
@@ -335,6 +336,8 @@ export function demoApi(): Api & { sifirla(): void } {
   };
   const merkezMi = () => d.firmalar.find((f) => f.id === oturum?.firmaId)?.tur === 'merkez';
   const muh = demoMuhasebe({ d: () => d as never, yeniId, hata, izin, bekle, kaydet, bugun: () => gunOnce(0), kullanici: () => oturum?.adSoyad ?? '' });
+  const ik = ikDemo({ d: () => d as never, yeniId, hata, izin, bekle, kaydet, bugun: () => gunOnce(0),
+    otomatikMuhasebe: (firmaId, id) => muh.otomatik(firmaId, 'ik', id), muhasebeFisSil: (firmaId, id) => muh.kaynakSil(firmaId, 'ik', id) });
   /** Faturalanacak kalemler: sipariş satırının açık miktarı açık irsaliye satırlarına tarih sırasıyla dağıtılır. */
   const siparisKalemleri = (sp: Durum['siparisler'][number]): FaturaKalemi[] => sp.satirlar.flatMap((x) => {
     let kalan = x.teslimMiktar - (x.faturaMiktar ?? 0);
@@ -1487,6 +1490,7 @@ export function demoApi(): Api & { sifirla(): void } {
   };
 
   return {
+    ...ik.api,
     async giris(eposta, parola) {
       const k = KULLANICILAR.find((x) => x.eposta === eposta.trim().toLowerCase());
       if (!k || parola !== DEMO_PAROLA) throw hata(401, 'giris_hatali', 'E-posta veya parola hatalı.');
@@ -1496,7 +1500,7 @@ export function demoApi(): Api & { sifirla(): void } {
     },
     cikis() { oturum = undefined; try { localStorage.removeItem(OTURUM); } catch { /* yok say */ } },
     oturumVar: () => !!oturum,
-    sifirla() { d = baslangic(); hareketleriEvrakla(); irsaliyeleriKur(); teklifleriKur(); stokTanimlariKur(); maliKalemleriKur(); belgeAyarlariKur(); finansKur(); yalnizMerkez(d); ornekFatura(); muh.kur(); satisKur(); satinalmaKur(); irsaliyeOrnekKur(); maliyetOrnekKur(); kaydet(); },
+    sifirla() { d = baslangic(); hareketleriEvrakla(); irsaliyeleriKur(); teklifleriKur(); stokTanimlariKur(); maliKalemleriKur(); belgeAyarlariKur(); finansKur(); yalnizMerkez(d); ornekFatura(); muh.kur(); satisKur(); satinalmaKur(); irsaliyeOrnekKur(); maliyetOrnekKur(); ik.kur(); kaydet(); },
     async ben(): Promise<Ben> {
       const ids = firmaIdler();
       return bekle({

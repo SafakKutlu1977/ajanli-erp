@@ -368,4 +368,41 @@ describe('demo API', () => {
     expect(f.ayar).toMatchObject({ yontem: 'fifo', giderPayi: 10 });
     for (const s of f.satirlar) expect(s.birimMaliyet).toBeCloseTo(s.bazMaliyet * 1.1, 3);
   });
+  it('insan kaynakları: bordro hesaplanır, tahakkuk ve ödeme muhasebeleşir, başka programdan bordro aktarılır', async () => {
+    await api.giris('merkez@ornek.test', 'demo');
+    const f = 'f-merkez';
+    const ps = await api.personeller(f);
+    expect(ps.length).toBeGreaterThanOrEqual(8);
+    const donem = '2026-11';
+    const eski = (await api.bordrolar(f)).find((b) => b.donem === donem);
+    if (eski) { if (eski.durum !== 'taslak') { await api.bordroGeriAl(f, eski.id); const b2 = await api.bordro(f, eski.id); if (b2.durum !== 'taslak') await api.bordroGeriAl(f, eski.id); } await api.bordroSil(f, eski.id); }
+    const b = await api.bordroHesapla(f, donem, true);
+    expect(b.satirlar.length).toBeGreaterThan(0);
+    const s = b.satirlar[0].sonuc;
+    expect(Math.abs(Math.round((s.brut - s.sgkIsci - s.issizlikIsci - s.gelirVergisi - s.damgaVergisi - s.net) * 100))).toBe(0);
+    const t = await api.bordroTahakkuk(f, b.id, '2026-11-30');
+    expect(t.durum).toBe('tahakkuk');
+    expect(t.tahakkukFisi?.no).toMatch(/^IKT-2026-\d{5}$/);
+    const k = await api.muhasebeKaynak(f, 'ik', t.tahakkukFisi!.id);
+    const fis = await api.muhasebeFisi(f, k.fisId!);
+    const borc = fis.satirlar.reduce((x, y) => x + y.borc, 0); const alacak = fis.satirlar.reduce((x, y) => x + y.alacak, 0);
+    expect(Math.abs(Math.round((borc - alacak) * 100))).toBe(0);
+    expect(fis.satirlar.some((r) => r.hesapKodu.startsWith('770'))).toBe(true);
+    const o = await api.bordroOde(f, b.id, { tarih: '2026-12-05', hesap: 'banka' });
+    expect(o.durum).toBe('odendi');
+    expect((await api.ikFisleri(f, 'odeme')).some((x) => x.bordroId === b.id)).toBe(true);
+    await expect(api.bordroSil(f, b.id)).rejects.toBeTruthy();
+
+    const p = ps[0];
+    const a = await api.bordroAktar(f, { donem: '2026-12', kaynakProgram: 'Logo', personelAc: true, kaydet: true, satirlar: [
+      { tckn: p.tckn ?? '', adSoyad: `${p.ad} ${p.soyad}`, gun: 30, brut: 50000, net: 38000 },
+      { tckn: '', sicil: 'YENI-1', adSoyad: 'Deniz Yeni', gun: 30, brut: 40000, net: 30500 },
+    ] });
+    expect(a.gecerli).toBe(2);
+    expect(a.yeniPersonel).toBe(1);
+    const ab = await api.bordro(f, a.bordroId!);
+    expect(ab.kaynak).toBe('aktarim');
+    expect(ab.toplam.brut).toBe(90000);
+    await expect(api.bordroHesapla(f, '2026-12')).rejects.toBeTruthy();
+  });
 });
