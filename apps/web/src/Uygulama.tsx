@@ -40,6 +40,7 @@ import { BirimTanimlari, FiyatListesi, HizliStok, PartiListesi, StokEslestirmeSa
 import { stokTanimTuruMu, type StokTanimTuru } from '@erp/ortak';
 import { ekranAnahtari } from './bilesenler/ekranBilgileri';
 import { MaliAnalizRaporu, MaliKalemler } from './sayfalar/Analiz';
+import { MaliyetAnaliziRaporu, MaliyetAyarlari } from './sayfalar/MaliyetAnalizi';
 import { FinansMenusu, finansRotasiMi } from './bilesenler/FinansMenusu';
 import { BabsIzleme, CariVadeliHareketler, CekSenetListesi, FinansEkstresiSayfasi, FinansEvrakDetaySayfasi, FinansEvrakFormu, FinansEvrakListesi, FinansHareketListesi, FinansHesaplari, HizliCari } from './sayfalar/Finans';
 import { finansEvrakTuruMu, finansHesapTuruMu, MUH_FIS_TURLERI, type MuhFisTuru } from '@erp/ortak';
@@ -214,6 +215,8 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
   else if (rota === 'yonetim') sayfa = <Yonetim />;
   else if (rota === 'analiz') sayfa = <MaliAnalizRaporu />;
   else if (rota === 'analiz-kalemler') sayfa = <MaliKalemler />;
+  else if (rota === 'analiz-maliyet') sayfa = <MaliyetAnaliziRaporu />;
+  else if (rota === 'analiz-maliyetayar') sayfa = <MaliyetAyarlari />;
   else if (rota === 'asistan') sayfa = <Asistan />;
   else sayfa = <Panel />;
 

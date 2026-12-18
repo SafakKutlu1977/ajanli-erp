@@ -251,6 +251,7 @@ export interface CariEkstresi {
 export type CariHareketSatiri = CariHareket & { faturaId: string | null; cariId: string; cariKod: string; cariUnvan: string };
 export interface TransferGirdisi { kaynakDepoId: string; hedefDepoId: string; urunId: string; miktar: number; aciklama?: string }
 
+import type { MaliyetAnalizi, MaliyetAyari, MaliyetYontemiKodu } from '@erp/ortak';
 import type { BelgeAyarlari, KarlilikDonemi, MaliAnaliz, TeklifFirmasi, UrunKarliligi, YonetimOzeti } from '@erp/ortak';
 import type { Aktiflik, BakiyeDurumu, EnvanterSatiri, EnvanterSiralamasi, EnvanterToplami, MaliyetYontemi, OrtalamaDonemi } from '@erp/ortak';
 import type { AktarimSonucu, AktarimTuru, HamSatir, RaporSonucu, RaporTanimi } from '@erp/ortak';
@@ -437,6 +438,9 @@ export interface Api {
   urunTopluGuncelle(firmaId: string, urunIdler: string[], alanlar: TopluGuncellemeAlanlari): Promise<{ guncellenen: number; atlanan: number }>;
   maliAnaliz(firmaId: string, q: MaliAnalizSorgusu): Promise<MaliAnaliz>;
   maliKalemleriKaydet(firmaId: string, kalemler: MaliKalemGirdisi[]): Promise<void>;
+  maliyetAyari(firmaId: string): Promise<MaliyetAyari>;
+  maliyetAyariKaydet(firmaId: string, a: MaliyetAyari): Promise<MaliyetAyari>;
+  maliyetAnalizi(firmaId: string, q: { baslangic?: string; bitis?: string; yontem?: MaliyetYontemiKodu }): Promise<MaliyetAnalizi>;
   stokHareketEkle(firmaId: string, g: StokHareketGirdisi): Promise<unknown>;
   transfer(firmaId: string, g: TransferGirdisi): Promise<unknown>;
   aktar(firmaId: string, tur: AktarimTuru, g: AktarimIstegi): Promise<AktarimSonucu>;

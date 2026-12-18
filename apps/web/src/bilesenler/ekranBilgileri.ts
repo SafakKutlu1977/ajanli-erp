@@ -344,6 +344,20 @@ export const EKRANLAR: Record<string, EkranBilgisi> = {
       { metin: 'Kayıtlardan hesaplanamayan kalemlerin güncel tutarlarını buraya yazıp F2 ile kaydedersiniz. Otomatik kalemlere yazılan tutar düzeltme olarak eklenir.', hedef: '.mali-tablolar' },
     ],
   },
+  maliyet: {
+    baslik: 'Maliyet analizi',
+    adimlar: [
+      { metin: 'Dönemi ve gerekirse maliyet yöntemini seçip Çalıştır (F5) ile satılan malın maliyetini, brüt kârı ve marjı alırsınız.', hedef: '.rapor-parametre' },
+      { metin: 'Yöntem karşılaştırması aynı satışların her yöntemle kârını gösterir; bir satıra tıklayınca rapor o yöntemle yeniden çalışır.', hedef: '.maliyet-yontemler' },
+      { metin: 'Bir ürüne tıklayınca maliyetin hangi alışlardan, reçeteden, fire ve gider payından oluştuğu açılır.', hedef: '.maliyet-tablo' },
+    ],
+  },
+  maliyetAyar: {
+    baslik: 'Maliyet hesaplama ayarları',
+    adimlar: [
+      { metin: 'Maliyet yöntemini, reçete kullanımını, fire ve gider paylarını burada belirleyip F2 ile kaydedersiniz.', hedef: '.maliyet-ayar' },
+    ],
+  },
   stokListeEk: {
     baslik: 'Stok listeleri',
     adimlar: [
@@ -381,5 +395,7 @@ export function ekranAnahtari(rota: string): string {
   if (rota.startsWith('cariekstre') || rota.startsWith('rapor-cariekstre')) return 'cariekstre';
   if (rota.startsWith('stok')) return 'stok';
   if (rota === 'analiz-kalemler') return 'analizKalem';
+  if (rota === 'analiz-maliyet') return 'maliyet';
+  if (rota === 'analiz-maliyetayar') return 'maliyetAyar';
   return EKRANLAR[rota] ? rota : 'panel';
 }

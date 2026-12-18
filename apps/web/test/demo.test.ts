@@ -353,4 +353,19 @@ describe('demo API', () => {
     await expect(api.irsaliyeEGonder('f-merkez', ir.id)).rejects.toMatchObject({ durum: 409 });
     expect((await api.irsaliyeEDurum('f-merkez', ir.id)).eDurum).toBe('kabul');
   });
+
+  it('maliyet analizi: ayardaki yöntemle SMM ve kâr, reçeteli menü bileşenlerden', async () => {
+    await api.giris('merkez@ornek.test', 'demo');
+    const yil = new Date().toISOString().slice(0, 4);
+    const r = await api.maliyetAnalizi('f-merkez', { baslangic: `${Number(yil) - 1}-01-01` });
+    expect(r.satirlar.length).toBeGreaterThan(0);
+    expect(r.ozet.kar).toBeCloseTo(r.ozet.tutar - r.ozet.smm, 1);
+    expect(r.yontemler.map((y) => y.yontem)).toEqual(['hareketliOrtalama', 'fifo', 'donemOrtalama', 'sonAlis', 'standart']);
+    const a = await api.maliyetAyari('f-merkez');
+    await expect(api.maliyetAyariKaydet('f-merkez', { ...a, giderPayi: 900 })).rejects.toMatchObject({ durum: 400 });
+    await api.maliyetAyariKaydet('f-merkez', { ...a, yontem: 'fifo', giderPayi: 10 });
+    const f = await api.maliyetAnalizi('f-merkez', { baslangic: `${Number(yil) - 1}-01-01` });
+    expect(f.ayar).toMatchObject({ yontem: 'fifo', giderPayi: 10 });
+    for (const s of f.satirlar) expect(s.birimMaliyet).toBeCloseTo(s.bazMaliyet * 1.1, 3);
+  });
 });

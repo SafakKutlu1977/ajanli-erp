@@ -19,6 +19,7 @@ import { irsaliyeHatasi, irsaliyeTuru, type IrsaliyeTuru, type SiparissizIrsaliy
 import { alisFaturaHatasi, alisFaturaHesapla, alisFaturaTuru, alisIadeFisNo, type AlisFaturaGirdisi } from '@erp/ortak';
 import { ISTISNA_KODLARI, TEVKIFAT_KODLARI, type SatisFaturaGirdisi, gibTipi, iadeFisNo, satisFaturaHatasi, satisFaturaHesapla, satisFaturaTuru } from '@erp/ortak';
 import { STOK_TANIM_TURLERI, tanimEkiniDogrula, type StokTanimTuru } from '@erp/ortak';
+import { VARSAYILAN_MALIYET_AYARI, maliyetAnalizi as maliyetHesapla, maliyetAyariHatasi, type MaliyetAyari } from '@erp/ortak';
 import { MALI_KALEM_KODLARI, maliAnaliz as maliAnalizHesapla, belgeAyarHatasi, type BelgeAyarlari } from '@erp/ortak';
 import { ORNEK_LOGO } from './demoLogo';
 import { demoMuhasebe, type MuhasebeDurumu } from './demoMuhasebe';
@@ -91,6 +92,7 @@ interface Durum extends MuhasebeDurumu {
   stokTanimlari?: (Omit<StokTanim, 'kullanim'> & { firmaId: string })[];
   satisTanimlari?: (SatisTanim & { firmaId: string })[];
   maliKalemler?: { firmaId: string; kod: string; tutar: number; aciklama: string | null }[];
+  maliyetAyarlari?: Record<string, MaliyetAyari>;
   belgeAyarlari?: Record<string, BelgeAyarlari>;
 }
 
@@ -314,7 +316,7 @@ export function demoApi(): Api & { sifirla(): void } {
   try { const k = localStorage.getItem(ANAHTAR); if (k) d = JSON.parse(k); } catch { /* yok say */ }
   d.araclar ??= []; d.sevkiyatlar ??= []; d.fiyatGruplari ??= []; d.evraklar ??= [];
   let oturum: Kullanici | undefined;
-  queueMicrotask(() => { const yeni = !d.faturalar.length || !d.muhHesaplar?.length || !d.satisTanimlari || !d.satisTanimlari.some((x) => x.tur === 'sa_personel'); if (!d.faturalar.length) ornekFatura(); muh.kur(); satisKur(); satinalmaKur(); const irsYok = !irsaliyeListesi().some((i) => !i.siparisId); irsaliyeOrnekKur(); if (yeni || irsYok) kaydet(); });
+  queueMicrotask(() => { const yeni = !d.faturalar.length || !d.muhHesaplar?.length || !d.satisTanimlari || !d.satisTanimlari.some((x) => x.tur === 'sa_personel'); if (!d.faturalar.length) ornekFatura(); muh.kur(); satisKur(); satinalmaKur(); const irsYok = !irsaliyeListesi().some((i) => !i.siparisId); irsaliyeOrnekKur(); const mlyt = maliyetOrnekKur(); if (yeni || irsYok || mlyt) kaydet(); });
   try { oturum = KULLANICILAR.find((k) => k.id === localStorage.getItem(OTURUM)); } catch { /* yok say */ }
 
   const kaydet = () => { try { localStorage.setItem(ANAHTAR, JSON.stringify(d)); } catch { /* yok say */ } };
@@ -1471,6 +1473,19 @@ export function demoApi(): Api & { sifirla(): void } {
     for (const g of ornekler) { try { satisKes('f-merkez', g); } catch { /* örnek veri eksikse atla */ } }
   };
 
+  /** Maliyet analizinde reçeteli menünün görünmesi için örnek restoran satışı (bir kez). */
+  const maliyetOrnekKur = () => {
+    if (!d.cariler.some((c) => c.id === 'c4') || d.faturalar.some((f) => f.firmaId === 'f-merkez' && f.satirlar.some((x) => x.urunId === 'u7'))) return false;
+    try {
+      // Menü mutfakta reçeteden hazırlanır: satılan kadar giriş, sonra satış (menü stoğu sıfırda kalır).
+      d.hareketler.push({ id: yeniId(), firmaId: 'f-merkez', depoId: 'd-ana', urunId: 'u7', tur: 'giris', yon: 1, miktar: 60, tarih: `${gunOnce(1)}T08:00:00`,
+        birimMaliyet: null, lotNo: null, skt: null, belgeNo: null, aciklama: 'Mutfak üretimi (reçeteden)' });
+      satisKes('f-merkez', { evrakTuru: 'toptan', cariId: 'c4', tarih: gunOnce(1), depoId: 'd-ana', aciklama: 'Kurumsal burger menü siparişi',
+        satirlar: [{ urunId: 'u7', miktar: 60, birimFiyat: 259.09, iskontoOrani: 0, kdvOrani: 10 }] });
+      return true;
+    } catch { return false; }
+  };
+
   return {
     async giris(eposta, parola) {
       const k = KULLANICILAR.find((x) => x.eposta === eposta.trim().toLowerCase());
@@ -1481,7 +1496,7 @@ export function demoApi(): Api & { sifirla(): void } {
     },
     cikis() { oturum = undefined; try { localStorage.removeItem(OTURUM); } catch { /* yok say */ } },
     oturumVar: () => !!oturum,
-    sifirla() { d = baslangic(); hareketleriEvrakla(); irsaliyeleriKur(); teklifleriKur(); stokTanimlariKur(); maliKalemleriKur(); belgeAyarlariKur(); finansKur(); yalnizMerkez(d); ornekFatura(); muh.kur(); satisKur(); satinalmaKur(); irsaliyeOrnekKur(); kaydet(); },
+    sifirla() { d = baslangic(); hareketleriEvrakla(); irsaliyeleriKur(); teklifleriKur(); stokTanimlariKur(); maliKalemleriKur(); belgeAyarlariKur(); finansKur(); yalnizMerkez(d); ornekFatura(); muh.kur(); satisKur(); satinalmaKur(); irsaliyeOrnekKur(); maliyetOrnekKur(); kaydet(); },
     async ben(): Promise<Ben> {
       const ids = firmaIdler();
       return bekle({
@@ -1825,6 +1840,46 @@ export function demoApi(): Api & { sifirla(): void } {
         stok,
         elle: (d.maliKalemler ?? []).filter((x) => x.firmaId === firmaId),
         cariBas: q.cariBas, cariBit: q.cariBit,
+      }));
+    },
+    async maliyetAyari(firmaId) {
+      izin(firmaId, 'stok.oku');
+      return bekle({ ...VARSAYILAN_MALIYET_AYARI, ...d.maliyetAyarlari?.[firmaId] });
+    },
+    async maliyetAyariKaydet(firmaId, a) {
+      izin(firmaId, 'stok.yaz');
+      const h = maliyetAyariHatasi(a);
+      if (h) throw hata(400, 'gecersiz_girdi', h);
+      d.maliyetAyarlari = { ...d.maliyetAyarlari, [firmaId]: { ...a } };
+      kaydet();
+      return bekle({ ...a });
+    },
+    async maliyetAnalizi(firmaId, q) {
+      izin(firmaId, 'stok.oku');
+      const bitis = q.bitis || gunOnce(0);
+      const baslangic = q.baslangic || `${bitis.slice(0, 7)}-01`;
+      if (baslangic > bitis) throw hata(400, 'gecersiz_girdi', 'Başlangıç tarihi bitişten sonra olamaz.');
+      const ayar = { ...VARSAYILAN_MALIYET_AYARI, ...d.maliyetAyarlari?.[firmaId], ...(q.yontem ? { yontem: q.yontem } : {}) };
+      const urunler = d.urunler.filter((u) => u.ortak || u.sahipFirmaId === firmaId);
+      const gorunen = new Set(urunler.map((u) => u.id));
+      return bekle(maliyetHesapla({
+        baslangic, bitis, ayar,
+        urunler: urunler.map((u) => {
+          const a = { ...bosFiyatAyar(), ...u.firmaVerisi[firmaId]?.fiyatAyar };
+          return { id: u.id, kod: u.kod, ad: u.ad, birim: u.birim, kategori: u.kategori1 ?? null, hesapTuru: u.hesapTuru ?? null,
+            standart: a.alisDoviz === 'TRY' ? a.alisFiyati ?? null : null, hedefMarj: a.hedefKarlilik ?? null };
+        }),
+        hareketler: d.hareketler.filter((h) => h.firmaId === firmaId && h.tur !== 'transfer' && gorunen.has(h.urunId)).map((h, i) => ({
+          urunId: h.urunId, tarih: h.tarih.slice(0, 10), sira: h.zaman ?? i, yon: h.yon, miktar: h.miktar, birimMaliyet: h.birimMaliyet ?? null,
+          alis: h.yon === 1 && (ALIS_HAREKETLERI as readonly string[]).includes(h.tur) })),
+        satislar: d.faturalar.filter((f) => f.firmaId === firmaId && f.yon === 'satis' && f.durum !== 'iptal' && f.tarih >= baslangic && f.tarih <= bitis)
+          .flatMap((f) => f.satirlar.map((x) => {
+            const u = d.urunler.find((y) => y.id === x.urunId);
+            const carpan = u && x.birim !== u.birim ? u.birimler?.find((b) => b.birim === x.birim)?.carpan ?? 1 : 1;
+            return { faturaId: f.id, faturaNo: f.no, tarih: f.tarih, cariId: f.cariId, cariAd: f.cariUnvan, urunId: x.urunId,
+              miktar: x.miktar * carpan, tutar: x.tutar, iade: f.tip === 'IADE' };
+          })),
+        bilesenler: urunler.flatMap((u) => u.bilesenler.map((b) => ({ urunId: u.id, bilesenId: b.bilesenId, miktar: b.miktar }))),
       }));
     },
     async maliKalemleriKaydet(firmaId, kalemler: MaliKalemGirdisi[]) {

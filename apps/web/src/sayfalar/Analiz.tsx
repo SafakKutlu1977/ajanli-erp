@@ -24,11 +24,13 @@ const ayarOku = (): Ayar => { try { return { ...VARSAYILAN, ...JSON.parse(localS
 const para = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const SIMGE: Record<Doviz, string> = { TL: 'TL', USD: 'USD', EUR: 'EUR' };
 
-export function AnalizSekmeleri({ aktif }: { aktif: 'mali' | 'kalemler' }) {
+export function AnalizSekmeleri({ aktif }: { aktif: 'mali' | 'kalemler' | 'maliyet' | 'maliyetayar' }) {
   const { git } = useBaglam();
   const s: { ad: typeof aktif; yazi: string; ikon: IkonAdi; rota: string }[] = [
     { ad: 'mali', yazi: 'Mali analiz raporu', ikon: 'analiz', rota: 'analiz' },
     { ad: 'kalemler', yazi: 'Elle girilen değerler', ikon: 'para', rota: 'analiz-kalemler' },
+    { ad: 'maliyet', yazi: 'Maliyet analizi', ikon: 'rapor', rota: 'analiz-maliyet' },
+    { ad: 'maliyetayar', yazi: 'Maliyet hesaplama ayarları', ikon: 'ayarlar', rota: 'analiz-maliyetayar' },
   ];
   return (
     <div className="secmeli sekme alt-sekme" role="tablist" aria-label="Analiz">

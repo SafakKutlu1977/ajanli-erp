@@ -20,3 +20,4 @@ export * from './satisFatura.js';
 export * from './alisFatura.js';
 export * from './irsaliyeTuru.js';
 export * from './numaralandirma.js';
+export * from './maliyetAnalizi.js';
