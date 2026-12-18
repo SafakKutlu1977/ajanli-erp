@@ -7,7 +7,7 @@ import {
 import { IsHatasi, bulunamadi } from '../hata.js';
 import { firmaIzniGerekli, izinVarMi, type Yetki } from '../yetki.js';
 import { degisiklikKaydet } from '../kayit.js';
-import { irsaliyeNumarasi } from './irsaliye.js';
+import { irsaliyeDetay, irsaliyeNumarasi } from './irsaliye.js';
 import { hareketYaz } from './stok.js';
 import { entegratorGetir, type EntegratorFabrikasi } from './fatura.js';
 import { entegratorOlustur, type GonderimSonucu } from '../efatura/entegrator.js';
@@ -397,6 +397,60 @@ export function sevkiyatRotalari(fabrika: EntegratorFabrikasi = entegratorOlustu
         s = { durum: 'hata', mesaj: (e as Error).message };
       }
       return sonucuYaz(istek, yetki, firmaId, id, s, entegrator.ad);
+    });
+
+    // ------------------------------------------------------------ Sevkiyatsız irsaliyelerin e-İrsaliye gönderimi
+    const irsSonucuYaz = (istek: Parameters<typeof app.baglamla>[0], yetki: Yetki, firmaId: string, id: string, s: GonderimSonucu, ad: string) =>
+      app.baglamla(istek, async (tx) => {
+        await tx`UPDATE erp.irsaliye SET e_durum = ${s.durum}, entegrator = ${ad}, entegrator_mesaj = ${s.mesaj},
+          gonderim_zamani = coalesce(gonderim_zamani, now()) WHERE id = ${id}`;
+        await degisiklikKaydet(tx, yetki, { firmaId, islem: 'guncelle', tablo: 'irsaliye', kayitId: id,
+          sonraki: { eDurum: s.durum, mesaj: s.mesaj }, olay: s.durum === 'hata' ? 'IrsaliyeGonderimHatasi' : 'IrsaliyeDurumuDegisti' });
+        return irsaliyeDetay(tx, firmaId, id);
+      });
+    const irsGetir = async (tx: TxSql, firmaId: string, id: string) => {
+      const [i] = await tx`SELECT i.e_durum, i.sevkiyat_id, i.no, i.ettn, i.xml, c.vergi_no, c.eirsaliye_etiket, fi.vergi_no AS gvkn
+        FROM erp.irsaliye i JOIN erp.cari c ON c.id = i.cari_id JOIN erp.firma fi ON fi.id = i.firma_id
+        WHERE i.id = ${id} AND i.firma_id = ${firmaId} AND NOT i.iptal FOR UPDATE OF i`;
+      if (!i) throw bulunamadi('İrsaliye');
+      if (i.sevkiyat_id) throw new IsHatasi(409, 'gecersiz_durum', 'Sevkiyattan doğan irsaliye sevkiyat ekranından gönderilir.');
+      return i;
+    };
+
+    app.post('/firmalar/:firmaId/irsaliyeler/:id/gonder', async (istek) => {
+      const { firmaId, id } = idParam.parse(istek.params);
+      const yetki = firmaIzniGerekli(istek.yetki, firmaId, 'siparis.yaz');
+      const hazir = await app.baglamla(istek, async (tx) => {
+        const i = await irsGetir(tx, firmaId, id);
+        if (!i.xml || !i.e_durum) throw new IsHatasi(409, 'gecersiz_durum', 'Bu irsaliyenin gönderilecek e-İrsaliyesi yok.');
+        if (!['hazir', 'hata'].includes(i.e_durum)) throw new IsHatasi(409, 'gecersiz_durum', 'Bu irsaliye zaten gönderildi.');
+        if (!i.eirsaliye_etiket) throw new IsHatasi(409, 'gecersiz_durum', 'Carinin e-İrsaliye posta kutusu etiketi yok.');
+        const ayar = await entegratorGetir(tx, firmaId);
+        await tx`UPDATE erp.irsaliye SET e_durum = 'gonderiliyor' WHERE id = ${id}`;
+        return { i, ayar };
+      });
+      const entegrator = fabrika(hazir.ayar);
+      let s: GonderimSonucu;
+      try {
+        s = await entegrator.irsaliyeGonder({ xml: hazir.i.xml, ettn: hazir.i.ettn, no: hazir.i.no, gondericiVkn: hazir.i.gvkn,
+          gondericiEtiket: hazir.ayar.gondericiEtiket, aliciVkn: hazir.i.vergi_no, aliciEtiket: hazir.i.eirsaliye_etiket });
+      } catch (e) {
+        s = { durum: 'hata', mesaj: (e as Error).message };
+      }
+      return irsSonucuYaz(istek, yetki, firmaId, id, s, entegrator.ad);
+    });
+
+    app.post('/firmalar/:firmaId/irsaliyeler/:id/durum', async (istek) => {
+      const { firmaId, id } = idParam.parse(istek.params);
+      const yetki = firmaIzniGerekli(istek.yetki, firmaId, 'siparis.yaz');
+      const hazir = await app.baglamla(istek, async (tx) => {
+        const i = await irsGetir(tx, firmaId, id);
+        if (!['gonderildi', 'gonderiliyor'].includes(i.e_durum)) throw new IsHatasi(409, 'gecersiz_durum', 'Durumu sorgulanacak bir gönderim yok.');
+        return { i, ayar: await entegratorGetir(tx, firmaId) };
+      });
+      const entegrator = fabrika(hazir.ayar);
+      const s = await entegrator.irsaliyeDurumu({ ettn: hazir.i.ettn });
+      return irsSonucuYaz(istek, yetki, firmaId, id, s, entegrator.ad);
     });
 
     app.post('/firmalar/:firmaId/sevkiyatlar/:id/durum', async (istek) => {

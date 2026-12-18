@@ -793,7 +793,7 @@ export function BabsIzleme() {
       <ListeDuzeni panel={<>
         <IslemGrubu anahtar="babs.islem" baslik="İşlemler">
           <Islem ikon="rapor" yazi="Cari ekstresi" disabled={!iz.sec} onClick={() => iz.sec && git(`cariekstre-${iz.sec.cariId}`)} />
-          <Islem ikon="fatura" yazi="Faturalar" onClick={() => git('faturalar')} />
+          <Islem ikon="fatura" yazi="Faturalar" onClick={() => git('satisfaturalari')} />
           <Islem ikon="yazdir" yazi="Yazdır" onClick={() => print()} />
           <Islem ikon="yenile" yazi="Tazele" onClick={yenile} />
         </IslemGrubu>

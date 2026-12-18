@@ -114,7 +114,7 @@ export function Faturalar() {
   );
 }
 
-function FaturaAyarlari({ acik, kapat }: { acik: boolean; kapat: () => void }) {
+export function FaturaAyarlari({ acik, kapat }: { acik: boolean; kapat: () => void }) {
   const { api, firmaId } = useBaglam();
   const [f, setF] = useState<FaturaAyarGirdisi & { parola: string; kullanici: string; gondericiEtiket: string }>();
   const { veri } = useVeri(async () => {
@@ -200,7 +200,7 @@ export function FaturaDetaySayfasi({ id }: { id: string }) {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
-  const liste = !f ? 'faturalar' : f.yon === 'alis' ? (f.evrakTuru === 'alis_iade' ? 'alisiadeleri' : 'alisfaturalari') : f.evrakTuru === 'iade' ? 'satisiadeleri' : 'satisfaturalari';
+  const liste = !f ? 'satisfaturalari' : f.yon === 'alis' ? (f.evrakTuru === 'alis_iade' ? 'alisiadeleri' : 'alisfaturalari') : f.evrakTuru === 'iade' ? 'satisiadeleri' : 'satisfaturalari';
   useKisayollar({ Escape: () => git(liste) });
   const gonderilebilir = f && f.yon === 'satis' && f.senaryo !== 'KAGIT' && (f.durum === 'kesildi' || f.durum === 'hata');
 

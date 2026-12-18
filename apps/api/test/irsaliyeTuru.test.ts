@@ -74,4 +74,19 @@ describe('siparişsiz irsaliyeler', () => {
     const liste = (await o.istek(merkez, 'GET', f('/irsaliyeler?yon=alis&evrakTuru=alis_iade'))).json();
     expect(liste.every((x: { evrakTuru: string }) => x.evrakTuru === 'alis_iade')).toBe(true);
   });
+
+  it('sevkiyatsız e-İrsaliye posta kutusundan gönderilir ve durumu sorgulanır', async () => {
+    await o.istek(merkez, 'PUT', f('/fatura-ayarlari'), {
+      vergiDairesi: 'Kozyatağı', adres: 'Örnek Cad. No:1', il: 'İstanbul', ilce: 'Ataşehir', faturaOnEki: 'ORB', irsaliyeOnEki: 'ORI',
+      entegrator: { saglayici: 'test', testOrtami: true, gondericiEtiket: 'urn:mail:defaultgb@ornekburger.example' },
+    });
+    await o.admin`UPDATE erp.cari SET eirsaliye_etiket = 'urn:mail:irsaliyepk@ornek.example' WHERE id = ${k.musteri}`;
+    const sa = (await irs({ evrakTuru: 'toptan_satis', cariId: k.musteri, satirlar: [satir({ miktar: 1 })] })).json();
+    expect(sa.xmlVar).toBe(true);
+    expect(sa.eDurum).toBe('hazir');
+    const g = await o.istek(merkez, 'POST', f(`/irsaliyeler/${sa.id}/gonder`));
+    expect(g.statusCode).toBe(200);
+    expect(['gonderildi', 'kabul', 'hata']).toContain(g.json().eDurum);
+    expect((await o.istek(merkez, 'POST', f(`/irsaliyeler/${sa.id}/gonder`))).statusCode).toBe(g.json().eDurum === 'hata' ? 200 : 409);
+  });
 });

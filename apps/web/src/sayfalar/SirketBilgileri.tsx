@@ -139,7 +139,7 @@ export function SirketBilgileriSayfasi() {
           {yazabilir && <button id="sb-duzenle" className={duzenle ? '' : 'ana'} onClick={duzenleAc} disabled={duzenle}><Ikon ad="not" /><span>Düzenle</span><kbd>F4</kbd></button>}
           <button id="sb-vazgec" onClick={vazgec} disabled={!duzenle}><Ikon ad="kapat" /><span>Vazgeç</span><kbd>Ctrl+Esc</kbd></button>
           <div className="islem-baslik ikinci">Bağlantılı ayarlar</div>
-          <button onClick={() => git('faturalar')}><Ikon ad="fatura" /><span>Fatura ve entegratör</span></button>
+          <button onClick={() => git('ebelgeayarlari')}><Ikon ad="fatura" /><span>Fatura ve entegratör</span></button>
           <button onClick={() => git('uyarilar')}><Ikon ad="uyari" /><span>Uyarılar</span></button>
           {!yazabilir && <p className="ipucu kisayollar">Şirket bilgilerini yalnızca yönetici düzenleyebilir.</p>}
         </aside>

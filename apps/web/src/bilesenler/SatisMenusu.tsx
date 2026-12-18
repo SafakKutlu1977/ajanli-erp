@@ -24,7 +24,7 @@ export const SATIS_MENUSU: Grup[] = [
     [{ yazi: 'Satış iade nedeni listesi', rota: 'satistanim-iade_nedeni', ikon: 'not' }, { yazi: 'Satış iade kesinti nedeni listesi', rota: 'satistanim-iade_kesinti_nedeni', ikon: 'not' }],
   ] },
   { baslik: 'Raporlar', sutunlar: [
-    [{ yazi: 'Satış faturaları raporu', rota: 'satisraporu', ikon: 'rapor' }, { yazi: 'Satış fatura ayarları', rota: 'faturalar', ikon: 'ayarlar' }],
+    [{ yazi: 'Satış faturaları raporu', rota: 'satisraporu', ikon: 'rapor' }, { yazi: 'e-Fatura posta kutusu', rota: 'efatura', ikon: 'gonder' }],
   ] },
 ];
 

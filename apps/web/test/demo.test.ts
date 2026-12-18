@@ -334,4 +334,13 @@ describe('demo API', () => {
     const mizan = await api.mizan('f-merkez', { seviye: 1 });
     expect(Math.abs(Math.round((mizan.reduce((t, x) => t + x.borc, 0) - mizan.reduce((t, x) => t + x.alacak, 0)) * 100))).toBe(0);
   });
+
+  it('e-İrsaliye: etiketi olan alıcıya kesilen sevkiyatsız irsaliye posta kutusundan gönderilir', async () => {
+    await api.giris('merkez@ornek.test', 'demo');
+    const ir = await api.siparissizIrsaliye('f-merkez', { evrakTuru: 'toptan_satis', cariId: 'c3', depoId: 'd-ana', satirlar: [{ urunId: 'u2', miktar: 2, birimFiyat: 6, iskontoOrani: 0, kdvOrani: 1 }] });
+    expect(ir).toMatchObject({ xmlVar: true, eDurum: 'hazir' });
+    expect((await api.irsaliyeEGonder('f-merkez', ir.id)).eDurum).toBe('gonderildi');
+    await expect(api.irsaliyeEGonder('f-merkez', ir.id)).rejects.toMatchObject({ durum: 409 });
+    expect((await api.irsaliyeEDurum('f-merkez', ir.id)).eDurum).toBe('kabul');
+  });
 });

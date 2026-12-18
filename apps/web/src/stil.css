@@ -1373,3 +1373,23 @@ tr.uyari-satir td { background: rgba(245, 158, 11, 0.08); }
 .satis-satirlar .yan-yana{display:flex;align-items:center;gap:6px}
 .satis-satirlar small.ipucu{display:block;margin-top:2px}
 .satis-toplamlar{border-top:1.5px solid var(--cizgi);margin-top:12px}
+
+/* ---------------------------------------------------------------- E-Devlet posta kutuları */
+.ebelge-tarih{display:grid;gap:6px;padding:4px 6px}
+.ebelge-tarih input{width:100%}
+.islemler.acik-panel .islem-grubu-icerik button.ebelge-durum{display:flex;align-items:center;gap:8px;text-align:left}
+.islem-grubu-icerik button.ebelge-durum span{flex:1}
+.islem-grubu-icerik button.ebelge-durum kbd{min-width:24px;text-align:center;border-radius:999px;background:var(--bg);font-weight:600}
+.islemler.acik-panel .islem-grubu-icerik button.ebelge-durum[aria-pressed="true"]{background:var(--vurgu-acik);box-shadow:inset 3px 0 0 var(--vurgu);font-weight:600}
+.islem-grubu-icerik button.ebelge-durum.v .ikon{color:#c2410c}
+.islem-grubu-icerik button.ebelge-durum.yesil .ikon{color:#15803d}
+.islem-grubu-icerik button.ebelge-durum.mavi .ikon{color:#1d4ed8}
+.islem-grubu-icerik button.ebelge-durum.soluk .ikon{color:var(--soluk)}
+.ebelge-baslik{text-align:center;font-weight:700;letter-spacing:.04em;text-transform:uppercase;font-size:13px;padding:8px;border-radius:10px;background:linear-gradient(90deg,var(--yan),#3a2c5c);color:#fff;margin-bottom:8px}
+.ebelge-ayarlar{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.ebelge-ayar{display:grid;gap:2px;padding:10px 12px;border:1px solid var(--cizgi);border-radius:10px}
+.ebelge-ayar small{color:var(--soluk)}
+.ebelge-ayar.eksik{border-color:#f59e0b;background:light-dark(#fffbeb,#2d2414)}
+.ebelge-ayar.eksik b{color:#b45309}
+.ebelge-eslestirme{display:grid;gap:14px}
+.islem-grubu-icerik button.ebelge-durum span{white-space:normal;line-height:1.25;overflow:visible;text-overflow:clip}

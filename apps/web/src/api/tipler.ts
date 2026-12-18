@@ -299,6 +299,8 @@ export interface Irsaliye {
   evrakTuru?: IrsaliyeTuru; iadeNedeni?: string | null; personel?: string | null;
   belgeNo: string | null; aciklama: string | null; plaka: string | null; soforAd: string | null; teslimAdresi: string | null;
   xmlVar: boolean; iptal: boolean; satirSayisi: number; toplamMiktar: number; tutar: number; durum: IrsaliyeDurumu;
+  /** e-İrsaliye gönderim durumu; sevkiyattan doğanlarda sevkiyatınki. Alıcı e-İrsaliye mükellefi değilse boş. */
+  eDurum?: EIrsaliyeDurumu | null; entegratorMesaj?: string | null;
 }
 export interface IrsaliyeSatir {
   id: string; sira: number; siparisSatirId: string | null; urunId: string; urunKodu: string; urunAdi: string; birim: Birim;
@@ -479,6 +481,9 @@ export interface Api {
   irsaliyeXml(firmaId: string, id: string): Promise<string>;
   irsaliyeGonder(firmaId: string, id: string): Promise<SevkiyatDetay>;
   irsaliyeDurum(firmaId: string, id: string): Promise<SevkiyatDetay>;
+  /** Sevkiyatsız irsaliyenin e-İrsaliyesini gönderir / durumunu sorgular. */
+  irsaliyeEGonder(firmaId: string, id: string): Promise<IrsaliyeDetay>;
+  irsaliyeEDurum(firmaId: string, id: string): Promise<IrsaliyeDetay>;
   fatura(firmaId: string, id: string): Promise<FaturaDetay>;
   faturaXml(firmaId: string, id: string): Promise<string>;
   faturaGonder(firmaId: string, id: string): Promise<FaturaDetay>;

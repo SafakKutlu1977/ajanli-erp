@@ -125,7 +125,7 @@ export async function siparistenIrsaliye(tx: TxSql, yetki: Yetki, firmaId: strin
       sevk: { tarih, saat: saatIst(), plaka: g.plaka ?? null, sofor: g.soforAd && g.soforTckn ? { ad: g.soforAd, tckn: g.soforTckn } : null },
       satirlar: kalemler.map((x, i) => ({ sira: i + 1, urunKodu: x.kod, urunAdi: x.urun_ad, miktar: x.adet, birim: x.birim, siparisSatirSira: x.sira })),
     });
-    await tx`UPDATE erp.irsaliye SET xml = ${xml} WHERE id = ${ir.id}`;
+    await tx`UPDATE erp.irsaliye i SET xml = ${xml}, e_durum = CASE WHEN c.eirsaliye_etiket IS NOT NULL THEN 'hazir' END FROM erp.cari c WHERE c.id = i.cari_id AND i.id = ${ir.id}`;
   }
   await degisiklikKaydet(tx, yetki, { firmaId, islem: 'ekle', tablo: 'irsaliye', kayitId: ir.id,
     sonraki: { no, siparisId, satirlar: kalemler.map((x) => ({ satirId: x.id, miktar: x.adet })) }, olay: 'IrsaliyeOlusturuldu' });
@@ -209,7 +209,7 @@ export async function siparissizIrsaliye(tx: TxSql, yetki: Yetki, firmaId: strin
       sevk: { tarih, saat: saatIst(), plaka, sofor: g.soforAd && g.soforTckn ? { ad: g.soforAd, tckn: g.soforTckn } : null },
       satirlar: g.satirlar.map((x, i) => { const u = urunler.get(x.urunId)!; return { sira: i + 1, urunKodu: u.kod, urunAdi: u.ad, miktar: x.miktar, birim: u.birim }; }),
     });
-    await tx`UPDATE erp.irsaliye SET xml = ${xml} WHERE id = ${ir.id}`;
+    await tx`UPDATE erp.irsaliye i SET xml = ${xml}, e_durum = CASE WHEN c.eirsaliye_etiket IS NOT NULL THEN 'hazir' END FROM erp.cari c WHERE c.id = i.cari_id AND i.id = ${ir.id}`;
   }
   await degisiklikKaydet(tx, yetki, { firmaId, islem: 'ekle', tablo: 'irsaliye', kayitId: ir.id,
     sonraki: { no, evrakTuru: t.kod, satirlar: g.satirlar }, olay: 'IrsaliyeOlusturuldu' });
@@ -223,6 +223,8 @@ const ALANLAR = `i.id, i.yon, i.evrak_turu AS "evrakTuru", n.ad AS "iadeNedeni",
   i.siparis_id AS "siparisId", s.no AS "siparisNo", i.depo_id AS "depoId", d.ad AS "depoAdi",
   i.sevkiyat_id AS "sevkiyatId", sv.no AS "sevkiyatNo", i.belge_no AS "belgeNo", i.aciklama, i.plaka, i.sofor_ad AS "soforAd",
   i.teslim_adresi AS "teslimAdresi", (i.xml IS NOT NULL) AS "xmlVar", i.iptal,
+  CASE WHEN i.sevkiyat_id IS NOT NULL THEN sv.e_durum ELSE i.e_durum END AS "eDurum",
+  CASE WHEN i.sevkiyat_id IS NOT NULL THEN sv.entegrator_mesaj ELSE i.entegrator_mesaj END AS "entegratorMesaj",
   coalesce(t.satir, 0)::int AS "satirSayisi", coalesce(t.miktar, 0)::float8 AS "toplamMiktar", coalesce(t.tutar, 0)::float8 AS tutar,
   ${DURUM_SQL} AS durum`;
 const KATILIM = `FROM erp.irsaliye i

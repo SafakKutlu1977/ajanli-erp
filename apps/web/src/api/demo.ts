@@ -9,7 +9,7 @@ import { irsaliyeNo, plakaDuzenle, sevkiyatNo, tcknGecerli, toplamaListesi, ublI
 import { cariKartTemizle, type CariKart } from '@erp/ortak';
 import { adresBirlestir, sirketBilgileriHatasi, sirketKunyeTemizle, type SirketBilgileri, type SirketKunye } from '@erp/ortak';
 import { ETIKETLER, HAZIR_RAPORLAR, faturaNo, ublFaturaXml, satirTutari, siparisNo, siparisToplamlari, teslimSonrasiDurum, SIPARIS_DURUMLARI, SIPARIS_TURLERI, type SiparisTuru, aktarimPlanla, cariSatiriDogrula, raporTanimiDenetle, raporuBellekteCalistir, urunSatiriDogrula, veriSeti, type RaporTanimi } from '@erp/ortak';
-import { ApiHatasi, type Arac, type SevkiyatDetay, type FaturaAyarGirdisi, type FaturaDetay, type FaturaSenaryo, type SiparisDetay, type SiparisSatir, type IrsaliyeDetay, type IrsaliyeDurumu, type IrsaliyeGirdisi, type AjanAdimi, type AjanYaniti, type StokUyarisi, type KayitliRapor, type Api, type Ben, type Cari, type CariHareket, type Depo, type EvrakTuru, type StokEvrak, type StokEvrakGirdisi, type FiyatAyar, type FiyatGrubu, type FirmaTuru, type StokHareket, type Sube, type Urun, type UrunDokuman, type UrunFiyat, type UrunKartGirdisi, type UrunKarti } from './tipler';
+import { ApiHatasi, type Arac, type SevkiyatDetay, type FaturaAyarGirdisi, type FaturaDetay, type FaturaSenaryo, type SiparisDetay, type SiparisSatir, type IrsaliyeDetay, type IrsaliyeDurumu, type EIrsaliyeDurumu, type IrsaliyeGirdisi, type AjanAdimi, type AjanYaniti, type StokUyarisi, type KayitliRapor, type Api, type Ben, type Cari, type CariHareket, type Depo, type EvrakTuru, type StokEvrak, type StokEvrakGirdisi, type FiyatAyar, type FiyatGrubu, type FirmaTuru, type StokHareket, type Sube, type Urun, type UrunDokuman, type UrunFiyat, type UrunKartGirdisi, type UrunKarti } from './tipler';
 import { bosFiyatAyar, bosKart } from './urunKarti';
 import { epostaGecerliMi, teklifEpostaKonusu, teklifNo } from '@erp/ortak';
 import type { TeklifDetay, TeklifGirdisi, TeklifSatir, StokTanim, StokParti, FiyatListesiSatiri, TopluGuncellemeAlanlari } from './tipler';
@@ -43,7 +43,7 @@ type Hareket = Omit<StokHareket, 'depoAdi' | 'urunAdi' | 'birim'> & { firmaId: s
 interface DemoIrsSatir { id: string; sira: number; siparisSatirId: string | null; urunId: string; miktar: number; faturaMiktar: number; birimFiyat?: number; iskontoOrani?: number; kdvOrani?: number }
 interface DemoIrsaliye {
   id: string; firmaId: string; yon: 'satis' | 'alis'; sira: number; no: string; tarih: string; ettn: string | null; cariId: string; siparisId: string | null;
-  evrakTuru?: IrsaliyeTuru; iadeNedeniId?: string | null; personelId?: string | null;
+  evrakTuru?: IrsaliyeTuru; iadeNedeniId?: string | null; personelId?: string | null; eDurum?: EIrsaliyeDurumu | null; entegratorMesaj?: string | null;
   depoId: string; sevkiyatId: string | null; belgeNo: string | null; aciklama: string | null; plaka: string | null; soforAd: string | null;
   soforTckn: string | null; teslimAdresi: string | null; xml: string | null; iptal: boolean; zaman: number; satirlar: DemoIrsSatir[]; faturaIdler: string[];
 }
@@ -413,7 +413,8 @@ export function demoApi(): Api & { sifirla(): void } {
       siparisId: i.siparisId, siparisNo: sp?.no ?? null, evrakTuru: irsaliyeTuru(i.evrakTuru, i.yon).kod, iadeNedeni: tanimAdi(i.iadeNedeniId),
       personel: tanimAdi(i.personelId), depoId: i.depoId, depoAdi: d.depolar.find((x) => x.id === i.depoId)?.ad ?? '',
       sevkiyatId: i.sevkiyatId, sevkiyatNo: sv?.no ?? null, belgeNo: i.belgeNo, aciklama: i.aciklama, plaka: i.plaka, soforAd: i.soforAd,
-      teslimAdresi: i.teslimAdresi, xmlVar: !!i.xml, iptal: i.iptal, satirSayisi: satirlar.length,
+      teslimAdresi: i.teslimAdresi, xmlVar: !!i.xml, iptal: i.iptal,
+      eDurum: sv ? sv.eDurum ?? null : i.eDurum ?? null, entegratorMesaj: sv ? sv.entegratorMesaj ?? null : i.entegratorMesaj ?? null, satirSayisi: satirlar.length,
       toplamMiktar: satirlar.reduce((t, x) => t + x.miktar, 0), tutar: Math.round(satirlar.reduce((t, x) => t + x.tutar, 0) * 100) / 100,
       durum: irsDurumu(i), satirlar,
       faturalar: i.faturaIdler.map((fid) => d.faturalar.find((f) => f.id === fid)).filter((f): f is DemoFatura => !!f)
@@ -526,6 +527,7 @@ export function demoApi(): Api & { sifirla(): void } {
           return { sira: i + 1, urunKodu: ss.urunKodu, urunAdi: ss.urunAdi, miktar: x.miktar, birim: ss.birim, siparisSatirSira: ss.sira };
         }) });
     }
+    if (ir.xml && !ir.sevkiyatId) ir.eDurum = d.cariler.find((c) => c.id === ir.cariId)?.eirsaliyeEtiket ? 'hazir' : null;
     irsaliyeListesi().push(ir);
     return ir;
   };
@@ -1372,6 +1374,7 @@ export function demoApi(): Api & { sifirla(): void } {
         sevk: { tarih, saat, plaka: ir.plaka, sofor: ir.soforAd && ir.soforTckn ? { ad: ir.soforAd, tckn: ir.soforTckn } : null },
         satirlar: ir.satirlar.map((x, i) => ({ sira: i + 1, urunKodu: urunler[i].kod, urunAdi: urunler[i].ad, miktar: x.miktar, birim: urunler[i].birim })) });
     }
+    if (ir.xml && !ir.sevkiyatId) ir.eDurum = d.cariler.find((c) => c.id === ir.cariId)?.eirsaliyeEtiket ? 'hazir' : null;
     irsaliyeListesi().push(ir);
     return ir;
   };
@@ -2480,6 +2483,24 @@ export function demoApi(): Api & { sifirla(): void } {
       kaydet();
       await new Promise((r) => setTimeout(r, 500));
       return bekle(sevkiyatDisari(sv));
+    },
+    async irsaliyeEGonder(firmaId, id) {
+      izin(firmaId, 'siparis.yaz');
+      const ir = irsaliyeBul(firmaId, id);
+      if (ir.sevkiyatId) throw hata(409, 'gecersiz_durum', 'Sevkiyattan doğan irsaliye sevkiyat ekranından gönderilir.');
+      if (!ir.xml || !ir.eDurum) throw hata(409, 'gecersiz_durum', 'Bu irsaliyenin gönderilecek e-İrsaliyesi yok.');
+      if (!['hazir', 'hata'].includes(ir.eDurum)) throw hata(409, 'gecersiz_durum', 'Bu irsaliye zaten gönderildi.');
+      Object.assign(ir, { eDurum: 'gonderildi', entegratorMesaj: 'Test: irsaliye alıcının posta kutusuna iletildi' });
+      kaydet();
+      return bekle(irsaliyeDisari(ir));
+    },
+    async irsaliyeEDurum(firmaId, id) {
+      izin(firmaId, 'siparis.yaz');
+      const ir = irsaliyeBul(firmaId, id);
+      if (ir.eDurum !== 'gonderildi') throw hata(409, 'gecersiz_durum', 'Durumu sorgulanacak bir gönderim yok.');
+      Object.assign(ir, { eDurum: 'kabul', entegratorMesaj: 'Test: alıcı irsaliyeyi aldı (sistem yanıtı başarılı)' });
+      kaydet();
+      return bekle(irsaliyeDisari(ir));
     },
     async irsaliyeDurum(firmaId, id) {
       izin(firmaId, 'siparis.yaz');

@@ -16,6 +16,8 @@ import { Uyarilar, UyariRozeti } from './sayfalar/Uyarilar';
 import { SirketBilgileriSayfasi } from './sayfalar/SirketBilgileri';
 import { DevreyeAlma } from './sayfalar/DevreyeAlma';
 import { SistemMenusu, sistemRotasiMi } from './bilesenler/SistemMenusu';
+import { EDevletMenusu, edevletRotasiMi } from './bilesenler/EDevletMenusu';
+import { EBelgeAyarlari, EBelgeEslestirme, EBelgeKutusu, type Kutu } from './sayfalar/EDevlet';
 import { Urunler } from './sayfalar/Urunler';
 import { UrunKartiSayfasi } from './sayfalar/UrunKarti';
 import { Depolar } from './sayfalar/Depolar';
@@ -24,7 +26,7 @@ import { Aktarim } from './sayfalar/Aktarim';
 import { Raporlar } from './sayfalar/Raporlar';
 import { Asistan } from './sayfalar/Asistan';
 import { SiparisDetaySayfasi, Siparisler } from './sayfalar/Siparisler';
-import { FaturaDetaySayfasi, Faturalar } from './sayfalar/Faturalar';
+import { FaturaDetaySayfasi } from './sayfalar/Faturalar';
 import { IrsaliyeDetaySayfasi, Irsaliyeler } from './sayfalar/Irsaliyeler';
 import { IrsaliyeFormu } from './sayfalar/IrsaliyeFormu';
 import { irsaliyeTuru } from '@erp/ortak';
@@ -61,7 +63,7 @@ const MENU: { rota: string; ad: string; izin: string; ikon: IkonAdi; hedef?: str
   { rota: 'siparisler', ad: 'Siparişler', izin: 'siparis.oku', ikon: 'siparisler' },
   { rota: 'sevkiyat', ad: 'Sevkiyat', izin: 'siparis.oku', ikon: 'kamyon' },
   { rota: 'irsaliyeler', ad: 'İrsaliyeler', izin: 'siparis.oku', ikon: 'irsaliye' },
-  { rota: 'faturalar', ad: 'Faturalar', izin: 'fatura.oku', ikon: 'fatura' },
+  { rota: 'edevlet', ad: 'E-Devlet', izin: 'fatura.oku|siparis.oku', ikon: 'gonder', hedef: 'efatura' },
   { rota: 'depolar', ad: 'Depolar', izin: 'stok.oku', ikon: 'depolar' },
   { rota: 'stok', ad: 'Stok', izin: 'stok.oku', ikon: 'stok', hedef: 'stokkartlari' },
   { rota: 'yonetim', ad: 'Yönetim', izin: 'cari.oku', ikon: 'yonetim' },
@@ -111,8 +113,8 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
   if (!baglam) return <main><Durum hata={hata} yukleniyor /></main>;
 
   const anaRota = rota.startsWith('urun') || rota.startsWith('evrak') || rota.startsWith('stok') || rota === 'fiyatgruplari' || rota.startsWith('fiyatlistesi') || rota === 'birimtanimlari' ? 'stok'
-    : rota.startsWith('rapor') ? 'raporlar' : rota.startsWith('analiz') ? 'analiz' : rota.startsWith('fatura-') ? 'faturalar' : rota.startsWith('irsaliye-') ? 'irsaliyeler' : rota.startsWith('siparis-') ? 'siparisler' : rota.startsWith('teklif-') ? 'teklifler'
-    : satinalmaRotasiMi(rota) ? 'satinalma' : satisRotasiMi(rota) ? 'satis' : muhasebeRotasiMi(rota) ? 'muhasebe' : finansRotasiMi(rota) ? 'finans' : rota.startsWith('sevk') ? 'sevkiyat' : sistemRotasiMi(rota) ? 'sistem' : rota;
+    : rota.startsWith('rapor') ? 'raporlar' : rota.startsWith('analiz') ? 'analiz' : rota.startsWith('fatura-') ? 'satis' : rota.startsWith('irsaliye-') ? 'irsaliyeler' : rota.startsWith('siparis-') ? 'siparisler' : rota.startsWith('teklif-') ? 'teklifler'
+    : satinalmaRotasiMi(rota) ? 'satinalma' : satisRotasiMi(rota) ? 'satis' : edevletRotasiMi(rota) ? 'edevlet' : muhasebeRotasiMi(rota) ? 'muhasebe' : finansRotasiMi(rota) ? 'finans' : rota.startsWith('sevk') ? 'sevkiyat' : sistemRotasiMi(rota) ? 'sistem' : rota;
   const ek = (onEk: string) => (rota.startsWith(`${onEk}-`) ? rota.slice(onEk.length + 1) : undefined);
   let sayfa;
   if (rota.startsWith('urun-')) sayfa = <UrunKartiSayfasi key={rota} id={rota.slice(5)} />;
@@ -190,7 +192,11 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
   else if (rota === 'satisraporu') sayfa = <SatisRaporu key="satis" />;
   else if (rota === 'teklifler') sayfa = <Teklifler />;
   else if (rota.startsWith('teklif-')) sayfa = <TeklifDetaySayfasi key={rota} id={rota.slice(7)} />;
-  else if (rota === 'faturalar') sayfa = <Faturalar />;
+  else if (rota === 'faturalar') sayfa = <SatisFaturaListesi key="satis" />;
+  else if (rota === 'efatura' || rota === 'earsiv' || rota === 'eirsaliye' || rota === 'edevlet') sayfa = <EBelgeKutusu key={rota} kutu={(rota === 'edevlet' ? 'efatura' : rota) as Kutu} />;
+  else if (rota === 'efatura-gelen' || rota === 'eirsaliye-gelen') sayfa = <EBelgeKutusu key={rota} kutu={rota.slice(0, -6) as Kutu} gelen />;
+  else if (rota === 'ebelgeeslestirme') sayfa = <EBelgeEslestirme />;
+  else if (rota === 'ebelgeayarlari') sayfa = <EBelgeAyarlari />;
   else if (rota === 'irsaliyeler') sayfa = <Irsaliyeler />;
   else if (rota.startsWith('irsaliye-')) sayfa = <IrsaliyeDetaySayfasi key={rota} id={rota.slice(9)} />;
   else if (rota.startsWith('sevk-')) sayfa = <SevkiyatDetaySayfasi key={rota} id={rota.slice(5)} />;
@@ -238,7 +244,7 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
             {demo && sifirla && <button onClick={() => { sifirla(); location.reload(); }}><Ikon ad="yenile" boyut={18} />Örnek veriyi sıfırla</button>}
           </div>
         </aside>
-        <main key={firmaId}>{anaRota === 'stok' && <StokMenusu rota={rota} />}{anaRota === 'finans' && <FinansMenusu rota={rota} />}{anaRota === 'muhasebe' && <MuhasebeMenusu rota={rota} />}{anaRota === 'sistem' && <SistemMenusu rota={rota} />}{anaRota === 'satis' && <SatisMenusu rota={rota} />}{anaRota === 'satinalma' && <SatinalmaMenusu rota={rota} />}{sayfa}</main>
+        <main key={firmaId}>{anaRota === 'stok' && <StokMenusu rota={rota} />}{anaRota === 'finans' && <FinansMenusu rota={rota} />}{anaRota === 'muhasebe' && <MuhasebeMenusu rota={rota} />}{anaRota === 'sistem' && <SistemMenusu rota={rota} />}{anaRota === 'edevlet' && <EDevletMenusu rota={rota} />}{anaRota === 'satis' && <SatisMenusu rota={rota} />}{anaRota === 'satinalma' && <SatinalmaMenusu rota={rota} />}{sayfa}</main>
       </div>
       <OnayKutusu />
       <Maskot sayfa={anaRota} ekran={ekranAnahtari(rota)} asistanaGit={() => { location.hash = 'asistan'; }} />

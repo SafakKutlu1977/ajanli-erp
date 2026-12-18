@@ -107,7 +107,7 @@ export function Cariler({ sinif = 'normal' }: { sinif?: CariSinifi }) {
           <Islem ikon="etiket" yazi="Fiyat grupları" onClick={() => git('fiyatgruplari')} />
           <Islem ikon="teklif" yazi="Teklif ver" disabled={!sec || sec.tur === 'tedarikci'} onClick={() => git('teklifler')} />
           <Islem ikon="siparisler" yazi="Siparişler" onClick={() => git('siparisler')} />
-          <Islem ikon="fatura" yazi="Faturalar" onClick={() => git('faturalar')} />
+          <Islem ikon="fatura" yazi="Faturalar" onClick={() => git('satisfaturalari')} />
         </IslemGrubu>
       </>}>
         {mesaj && <div className={mesaj.hata ? 'hata' : 'basari'} role="status">{!mesaj.hata && <Ikon ad="onay" />}{mesaj.metin}</div>}
@@ -243,7 +243,7 @@ export function CariDetay({ cariId }: { cariId: string }) {
           <IslemGrubu anahtar="caridetay.yardimci" baslik="Yardımcı işlemler">
             <Islem ikon="hareket" yazi="Tüm cari hareketleri" onClick={() => git('carihareketler')} />
             <Islem ikon="siparisler" yazi="Siparişler" onClick={() => git('siparisler')} />
-            <Islem ikon="fatura" yazi="Faturalar" onClick={() => git('faturalar')} />
+            <Islem ikon="fatura" yazi="Faturalar" onClick={() => git('satisfaturalari')} />
           </IslemGrubu>
         </>}>
           <Kunye ogeler={[

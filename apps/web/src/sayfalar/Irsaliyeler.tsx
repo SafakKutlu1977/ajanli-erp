@@ -130,7 +130,7 @@ export function Irsaliyeler({ sabitYon, ilkTur }: { sabitYon?: Yon; ilkTur?: Irs
         <IslemGrubu anahtar="irsaliye.yardimci" baslik="Yardımcı işlemler">
           <Islem ikon="siparisler" yazi="Siparişler" onClick={() => git('siparisler')} />
           <Islem ikon="kamyon" yazi="Sevkiyat panosu" onClick={() => git('sevkiyat')} />
-          <Islem ikon="fatura" yazi="Faturalar" onClick={() => git('faturalar')} />
+          <Islem ikon="fatura" yazi="Faturalar" onClick={() => git('satisfaturalari')} />
         </IslemGrubu>
       </>}>
         {mesaj && <div className={mesaj.hata ? 'hata' : 'basari'} role="status">{!mesaj.hata && <Ikon ad="onay" />}{mesaj.metin}</div>}

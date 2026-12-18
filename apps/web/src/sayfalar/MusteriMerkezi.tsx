@@ -100,12 +100,12 @@ export function MusteriMerkezi() {
             <Dugme yazi="Satış siparişi" kapali={!sipYaz || !musteri} onClick={() => setSiparis('satis')} />
             <Dugme yazi="Teklif" kapali={!sipYaz || !musteri} onClick={() => git('teklifler')} />
             <Dugme yazi="İrsaliye" onClick={() => git('irsaliyeler')} />
-            <Dugme yazi="Satış faturası" onClick={() => git('faturalar')} />
+            <Dugme yazi="Satış faturası" onClick={() => git('satisfaturayeni-toptan')} />
           </fieldset>
           <fieldset className="mm-grup"><legend>Satınalma</legend>
             <Dugme yazi="Satınalma siparişi" kapali={!sipYaz || !tedarikci} onClick={() => setSiparis('satinalma')} />
             <Dugme yazi="İrsaliye" onClick={() => git('irsaliyeler')} />
-            <Dugme yazi="Satınalma faturası" onClick={() => git('faturalar')} />
+            <Dugme yazi="Satınalma faturası" onClick={() => git('alisfaturayeni-alis')} />
           </fieldset>
           <fieldset className="mm-grup"><legend>Stok</legend>
             <Dugme yazi="Açılış fişi" kapali={!stokYaz} onClick={() => git('evrak-yeni-acilis')} />

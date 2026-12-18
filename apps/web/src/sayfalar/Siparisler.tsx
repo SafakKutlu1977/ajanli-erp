@@ -103,7 +103,7 @@ export function Siparisler({ gorunum }: { gorunum?: 'guncel' | 'kismi' | 'satina
           {satis && <Islem ikon="teklif" yazi="Teklifler" onClick={() => git('teklifler')} />}
           {satis && <Islem ikon="kamyon" yazi="Sevkiyat panosu" onClick={() => git('sevkiyat')} />}
           <Islem ikon="irsaliye" yazi="İrsaliyeler" onClick={() => git('irsaliyeler')} />
-          <Islem ikon="fatura" yazi="Faturalar" onClick={() => git('faturalar')} />
+          <Islem ikon="fatura" yazi="Faturalar" onClick={() => git('satisfaturalari')} />
         </IslemGrubu>
       </>}>
         {mesaj && <div className={mesaj.hata ? 'hata' : 'basari'} role="status">{!mesaj.hata && <Ikon ad="onay" />}{mesaj.metin}</div>}
