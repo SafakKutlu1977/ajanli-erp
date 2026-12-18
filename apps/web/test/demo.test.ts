@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { demoApi } from '../src/api/demo';
 import { uyariVerisiTopla } from '../src/sayfalar/Uyarilar';
+import { devreyeAlmaVerisi } from '../src/sayfalar/DevreyeAlma';
 
 // Demo API, önizlemede sunucudaki kuralların aynısını uygulamalı.
 describe('demo API', () => {
@@ -208,6 +209,16 @@ describe('demo API', () => {
     expect((await api.faturaAyarlari('f-merkez')).firma.adres).toBe('Atatürk Mah. Örnek Cad. No:1 34750');
     expect((await api.belgeAyarlari('f-merkez')).telefon).toBe('0216 555 00 00');
     await expect(api.sirketBilgileriKaydet('f-merkez', { ...g, kunye: { mersisNo: '1' } })).rejects.toMatchObject({ durum: 400 });
+  });
+  it('devreye alma adımları örnek veriden denetlenir', async () => {
+    await api.giris('merkez@ornek.test', 'demo');
+    const a = await devreyeAlmaVerisi(api, 'f-merkez', () => true);
+    const d = (k: string) => a.find((x) => x.kod === k)!.durum;
+    expect(d('sirket-kimlik')).toBe('tamam');
+    expect(d('depo')).toBe('tamam');
+    expect(d('hesap-plani')).toBe('tamam');
+    expect(d('acilis-stok')).toBe('kismi');
+    expect(a.find((x) => x.kod === 'acilis-stok')!.detay).toMatch(/^6 stoklu üründen 1 tanesinin stoğu sıfır$/);
   });
   it('evraklar arka planda muhasebeleşir, mizan denk kalır', async () => {
     await api.giris('merkez@ornek.test', 'demo');

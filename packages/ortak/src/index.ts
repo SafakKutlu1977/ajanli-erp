@@ -15,3 +15,4 @@ export * from './muhasebe.js';
 export * from './cariKart.js';
 export * from './uyari.js';
 export * from './sirket.js';
+export * from './devreyeAlma.js';
