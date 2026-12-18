@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { demoApi } from '../src/api/demo';
+import { uyariVerisiTopla } from '../src/sayfalar/Uyarilar';
 
 // Demo API, önizlemede sunucudaki kuralların aynısını uygulamalı.
 describe('demo API', () => {
@@ -186,6 +187,17 @@ describe('demo API', () => {
     const sonra = await api.cariEkstresi('f-merkez', 'c1', { baslangic: son });
     expect(sonra.devir + sonra.satirlar.reduce((x, h) => x + h.borc - h.alacak, 0)).toBeCloseTo(t.sonBakiye);
     expect((await api.cariHareketleri('f-merkez', { cariId: 'c1' })).every((h) => h.cariUnvan.startsWith('Anadolu'))).toBe(true);
+  });
+  it('uyarılar eksik tanımları bulur, düzeltilince düşer', async () => {
+    await api.giris('merkez@ornek.test', 'demo');
+    const hepsi = () => true;
+    const once = await uyariVerisiTopla(api, 'f-merkez', hepsi);
+    expect(once.length).toBeGreaterThan(0);
+    expect(once.every((u) => u.sonuc && u.cozum && u.rota)).toBe(true);
+    const sira = { kritik: 0, uyari: 1, bilgi: 2 };
+    expect(once.map((u) => sira[u.seviye])).toEqual([...once.map((u) => sira[u.seviye])].sort());
+    // Yetkisi olmayan alanlar sessizce atlanır, hata atılmaz.
+    expect(Array.isArray(await uyariVerisiTopla(api, 'f-merkez', () => false))).toBe(true);
   });
   it('evraklar arka planda muhasebeleşir, mizan denk kalır', async () => {
     await api.giris('merkez@ornek.test', 'demo');

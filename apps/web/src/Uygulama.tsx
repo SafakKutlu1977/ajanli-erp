@@ -12,6 +12,7 @@ import { Panel } from './sayfalar/Panel';
 import { CariDetay, Cariler } from './sayfalar/Cariler';
 import { CariKartiSayfasi } from './sayfalar/CariKarti';
 import { MusteriMerkezi } from './sayfalar/MusteriMerkezi';
+import { Uyarilar, UyariRozeti } from './sayfalar/Uyarilar';
 import { Urunler } from './sayfalar/Urunler';
 import { UrunKartiSayfasi } from './sayfalar/UrunKarti';
 import { Depolar } from './sayfalar/Depolar';
@@ -40,6 +41,7 @@ import { EvrakMuhasebelestirme, Mizan, MuhasebeBaglantilari, MuhasebeFisDetay, M
 
 const MENU: { rota: string; ad: string; izin: string; ikon: IkonAdi; hedef?: string }[] = [
   { rota: 'panel', ad: 'Özet', izin: '', ikon: 'ozet' },
+  { rota: 'uyarilar', ad: 'Uyarılar', izin: '', ikon: 'uyari' },
   { rota: 'asistan', ad: 'Asistan', izin: 'cari.oku|stok.oku', ikon: 'asistan' },
   { rota: 'finans', ad: 'Finans', izin: 'cari.oku', ikon: 'finans', hedef: 'cariler' },
   { rota: 'musterimerkezi', ad: 'Müşteri Merkezi', izin: 'cari.oku', ikon: 'cariler' },
@@ -147,6 +149,7 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
   else if (rota === 'ceksenet' || rota === 'ceksenet-acik') sayfa = <CekSenetListesi key={rota} acik={rota.endsWith('acik')} />;
   else if (rota === 'babs') sayfa = <BabsIzleme />;
   else if (rota === 'musterimerkezi') sayfa = <MusteriMerkezi />;
+  else if (rota === 'uyarilar') sayfa = <Uyarilar />;
   else if (rota === 'muhhesaplar') sayfa = <MuhasebeHesaplari />;
   else if (rota === 'muhhareket' || rota.startsWith('muhhareket-')) sayfa = <MuhasebeHareketleri key={rota} kod={ek('muhhareket')} />;
   else if (rota === 'muhfisler') sayfa = <MuhasebeFisleri />;
@@ -193,7 +196,7 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
           )}
           <nav>
             {MENU.filter((m) => !m.izin || m.izin.split('|').some(baglam.izin)).map((m) => (
-              <a key={m.rota} href={`#${m.hedef ?? m.rota}`} className={anaRota === m.rota ? 'aktif' : ''}><Ikon ad={m.ikon} />{m.ad}</a>
+              <a key={m.rota} href={`#${m.hedef ?? m.rota}`} className={anaRota === m.rota ? 'aktif' : ''}><Ikon ad={m.ikon} />{m.ad}{m.rota === 'uyarilar' && <UyariRozeti />}</a>
             ))}
           </nav>
           <div className="alt">
