@@ -1,11 +1,12 @@
 import type { FastifyInstance } from 'fastify';
 import type { TxSql } from '@erp/db';
 import { z } from 'zod';
-import { irsaliyeNo, plakaDuzenle, tcknGecerli, teslimSonrasiDurum, ublIrsaliyeXml } from '@erp/ortak';
+import { IRSALIYE_TURLERI, irsaliyeHatasi, irsaliyeNo, irsaliyeTuru, plakaDuzenle, tcknGecerli, teslimSonrasiDurum, ublIrsaliyeXml, type IrsaliyeTuru, type SiparissizIrsaliyeGirdisi } from '@erp/ortak';
 import { IsHatasi, bulunamadi } from '../hata.js';
 import { firmaIzniGerekli, izinVarMi, type Yetki } from '../yetki.js';
 import { degisiklikKaydet } from '../kayit.js';
-import { hareketYaz } from './stok.js';
+import { depoKontrol, hareketYaz, urunKontrol } from './stok.js';
+import { tanimKontrol } from './satis.js';
 
 const firmaParam = z.object({ firmaId: z.string().uuid() });
 const idParam = firmaParam.extend({ id: z.string().uuid() });
@@ -90,10 +91,10 @@ export async function siparistenIrsaliye(tx: TxSql, yetki: Yetki, firmaId: strin
   const [cari] = await tx`SELECT unvan, vergi_no, vergi_dairesi, adres, il, ilce FROM erp.cari WHERE id = ${s.cari_id}`;
   const [ir] = await tx`
     INSERT INTO erp.irsaliye (firma_id, yon, sira, no, tarih, cari_id, siparis_id, depo_id, belge_no, aciklama,
-                              plaka, sofor_ad, sofor_tckn, teslim_adresi, olusturan)
+                              plaka, sofor_ad, sofor_tckn, teslim_adresi, olusturan, evrak_turu)
     VALUES (${firmaId}, ${satis ? 'satis' : 'alis'}, ${sira}, ${no}, ${tarih}, ${s.cari_id}, ${siparisId}, ${s.depo_id},
             ${g.belgeNo ?? null}, ${g.aciklama ?? null}, ${g.plaka ?? null}, ${g.soforAd ?? null}, ${g.soforTckn ?? null},
-            ${g.teslimAdresi ?? (satis ? cari.adres : null) ?? null}, ${yetki.kullaniciId})
+            ${g.teslimAdresi ?? (satis ? cari.adres : null) ?? null}, ${yetki.kullaniciId}, ${satis ? 'toptan_satis' : 'toptan_alis'})
     RETURNING id, ettn`;
   const zaman = tarih === bugunIst() ? undefined : `${tarih}T12:00:00+03:00`;
   for (const [i, x] of kalemler.entries()) {
@@ -131,31 +132,116 @@ export async function siparistenIrsaliye(tx: TxSql, yetki: Yetki, firmaId: strin
   return ir.id;
 }
 
+const siparissizGirdi = z.object({
+  evrakTuru: z.enum(IRSALIYE_TURLERI.map((t) => t.kod) as [IrsaliyeTuru, ...IrsaliyeTuru[]]),
+  cariId: z.string().uuid(), depoId: z.string().uuid(),
+  tarih: z.preprocess(bos, z.string().date().optional()),
+  belgeNo: z.preprocess(bos, z.string().trim().max(50).optional()),
+  aciklama: z.preprocess(bos, z.string().trim().max(500).optional()),
+  plaka: z.preprocess(bos, z.string().trim().max(15).optional()),
+  soforAd: z.preprocess(bos, z.string().trim().max(100).optional()),
+  soforTckn: z.preprocess(bos, z.string().trim().optional()),
+  teslimAdresi: z.preprocess(bos, z.string().trim().max(500).optional()),
+  iadeNedeniId: z.preprocess(bos, z.string().uuid().optional()),
+  personelId: z.preprocess(bos, z.string().uuid().optional()),
+  satirlar: z.array(z.object({
+    urunId: z.string().uuid(), miktar: z.coerce.number(), birimFiyat: z.coerce.number().default(0),
+    iskontoOrani: z.coerce.number().default(0), kdvOrani: z.coerce.number().int().default(20),
+  })).min(1).max(200),
+});
+
+/**
+ * Siparişsiz irsaliye (satış, satış iade, alış, satınalma iade): stok irsaliyeyle hareket eder,
+ * satırlar fiyatlı tutulur ve sonradan "irsaliyelerden fatura" ile faturalanır.
+ * Çıkış irsaliyeleri firmanın giden serisinden (e-İrsaliye ön eki varsa GİB numarası ve XML) numaralanır.
+ */
+export async function siparissizIrsaliye(tx: TxSql, yetki: Yetki, firmaId: string, g: SiparissizIrsaliyeGirdisi): Promise<string> {
+  if (!izinVarMi(yetki, firmaId, 'stok.yaz')) throw new IsHatasi(403, 'yasak', 'İrsaliye için stok yazma yetkisi gerekir.');
+  const h = irsaliyeHatasi(g, bugunIst());
+  if (h) throw new IsHatasi(400, 'gecersiz_girdi', h);
+  const t = irsaliyeTuru(g.evrakTuru);
+  const [cari] = await tx`SELECT id, kod, unvan, tur, sinif, aktif, vergi_no, vergi_dairesi, adres, il, ilce FROM erp.cari WHERE id = ${g.cariId} AND firma_id = ${firmaId}`;
+  if (!cari || !cari.aktif) throw bulunamadi('Cari');
+  if (cari.sinif === 'aday') throw new IsHatasi(400, 'gecersiz_girdi', 'Cari adayına irsaliye düzenlenemez; önce cari karta dönüştürün.');
+  if (t.cari === 'musteri' && cari.tur === 'tedarikci') throw new IsHatasi(400, 'gecersiz_girdi', `${t.ad} müşteri için düzenlenir; tedarikçi seçildi.`);
+  if (t.cari === 'tedarikci' && cari.tur === 'musteri') throw new IsHatasi(400, 'gecersiz_girdi', `${t.ad} tedarikçi için düzenlenir; müşteri seçildi.`);
+  await depoKontrol(tx, firmaId, g.depoId);
+  await tanimKontrol(tx, firmaId, g.iadeNedeniId, t.yon === 'satis' ? 'iade_nedeni' : 'sa_iade_nedeni', 'İade nedeni');
+  await tanimKontrol(tx, firmaId, g.personelId, t.yon === 'satis' ? 'personel' : 'sa_personel', 'Personel');
+  const urunler = new Map<string, { id: string; kod: string; ad: string; birim: string; hesap_turu: string; kritik_stok: string; bakiye_kontrolu: boolean }>();
+  for (const x of g.satirlar) {
+    if (urunler.has(x.urunId)) continue;
+    await urunKontrol(tx, x.urunId);
+    const [u] = await tx`SELECT id, kod, ad, birim, hesap_turu, kritik_stok, bakiye_kontrolu FROM erp.urun WHERE id = ${x.urunId}`;
+    if (u.hesap_turu === 'hizmet') throw new IsHatasi(400, 'gecersiz_girdi', `${u.ad} hizmet kartı; irsaliyeye yalnızca stoklu ürün girer.`);
+    urunler.set(x.urunId, u as never);
+  }
+  const tarih = g.tarih ?? bugunIst();
+  const cikis = t.stok === 'cikis';
+  const { sira, no, gib } = await irsaliyeNumarasi(tx, firmaId, cikis ? 'satis' : 'alis', tarih);
+  const plaka = g.plaka ? plakaDuzenle(g.plaka)! : null;
+  const [ir] = await tx`
+    INSERT INTO erp.irsaliye (firma_id, yon, evrak_turu, sira, no, tarih, cari_id, siparis_id, depo_id, belge_no, aciklama,
+                              plaka, sofor_ad, sofor_tckn, teslim_adresi, iade_nedeni_id, personel_id, olusturan)
+    VALUES (${firmaId}, ${t.yon}, ${t.kod}, ${sira}, ${no}, ${tarih}, ${cari.id}, null, ${g.depoId}, ${g.belgeNo ?? null}, ${g.aciklama ?? null},
+            ${plaka}, ${g.soforAd ?? null}, ${g.soforTckn ?? null}, ${g.teslimAdresi ?? (cikis ? cari.adres : null) ?? null},
+            ${t.iade ? g.iadeNedeniId ?? null : null}, ${g.personelId ?? null}, ${yetki.kullaniciId})
+    RETURNING id, ettn`;
+  const zaman = tarih === bugunIst() ? undefined : `${tarih}T12:00:00+03:00`;
+  for (const [i, x] of g.satirlar.entries()) {
+    const u = urunler.get(x.urunId)!;
+    await tx`INSERT INTO erp.irsaliye_satir (irsaliye_id, firma_id, sira, siparis_satir_id, urun_id, miktar, birim_fiyat, iskonto_orani, kdv_orani)
+      VALUES (${ir.id}, ${firmaId}, ${i + 1}, null, ${u.id}, ${x.miktar}, ${x.birimFiyat}, ${x.iskontoOrani}, ${x.kdvOrani})`;
+    if (u.hesap_turu === 'demirbas') continue;
+    await hareketYaz(tx, yetki, firmaId, {
+      depoId: g.depoId, urun: u, tur: t.iade ? 'iade' : cikis ? 'sevk' : 'kabul', yon: cikis ? -1 : 1, miktar: x.miktar,
+      birimMaliyet: !cikis && !t.iade ? x.birimFiyat * (1 - x.iskontoOrani / 100) : undefined,
+      belgeNo: cikis ? no : g.belgeNo ?? no, aciklama: `${t.ad} ${no} · ${cari.unvan}`, irsaliyeId: ir.id, tarih: zaman,
+    });
+  }
+  if (cikis && gib) {
+    const [firma] = await tx`SELECT unvan, vergi_no, vergi_dairesi, adres, il, ilce FROM erp.firma WHERE id = ${firmaId}`;
+    const xml = ublIrsaliyeXml({
+      no, ettn: ir.ettn, tarih, saat: saatIst(), notlar: [g.aciklama, t.ad].filter(Boolean) as string[],
+      gonderici: { vknTckn: firma.vergi_no, unvan: firma.unvan, vergiDairesi: firma.vergi_dairesi, adres: firma.adres, il: firma.il, ilce: firma.ilce },
+      alici: { vknTckn: cari.vergi_no ?? '11111111111', unvan: cari.unvan, vergiDairesi: cari.vergi_dairesi, adres: cari.adres, il: cari.il, ilce: cari.ilce },
+      teslimAdresi: { adres: g.teslimAdresi ?? cari.adres, il: cari.il, ilce: cari.ilce },
+      sevk: { tarih, saat: saatIst(), plaka, sofor: g.soforAd && g.soforTckn ? { ad: g.soforAd, tckn: g.soforTckn } : null },
+      satirlar: g.satirlar.map((x, i) => { const u = urunler.get(x.urunId)!; return { sira: i + 1, urunKodu: u.kod, urunAdi: u.ad, miktar: x.miktar, birim: u.birim }; }),
+    });
+    await tx`UPDATE erp.irsaliye SET xml = ${xml} WHERE id = ${ir.id}`;
+  }
+  await degisiklikKaydet(tx, yetki, { firmaId, islem: 'ekle', tablo: 'irsaliye', kayitId: ir.id,
+    sonraki: { no, evrakTuru: t.kod, satirlar: g.satirlar }, olay: 'IrsaliyeOlusturuldu' });
+  return ir.id;
+}
+
 const DURUM_SQL = `CASE WHEN i.iptal THEN 'iptal'
   WHEN coalesce(t.fatura, 0) = 0 THEN 'acik'
   WHEN t.fatura + 0.0005 >= t.miktar THEN 'faturalandi' ELSE 'kismi' END`;
-const ALANLAR = `i.id, i.yon, i.no, i.tarih::text AS tarih, i.ettn, i.cari_id AS "cariId", c.unvan AS "cariUnvan", c.kod AS "cariKodu",
+const ALANLAR = `i.id, i.yon, i.evrak_turu AS "evrakTuru", n.ad AS "iadeNedeni", p.ad AS "personel", i.no, i.tarih::text AS tarih, i.ettn, i.cari_id AS "cariId", c.unvan AS "cariUnvan", c.kod AS "cariKodu",
   i.siparis_id AS "siparisId", s.no AS "siparisNo", i.depo_id AS "depoId", d.ad AS "depoAdi",
   i.sevkiyat_id AS "sevkiyatId", sv.no AS "sevkiyatNo", i.belge_no AS "belgeNo", i.aciklama, i.plaka, i.sofor_ad AS "soforAd",
   i.teslim_adresi AS "teslimAdresi", (i.xml IS NOT NULL) AS "xmlVar", i.iptal,
   coalesce(t.satir, 0)::int AS "satirSayisi", coalesce(t.miktar, 0)::float8 AS "toplamMiktar", coalesce(t.tutar, 0)::float8 AS tutar,
   ${DURUM_SQL} AS durum`;
 const KATILIM = `FROM erp.irsaliye i
-  JOIN erp.cari c ON c.id = i.cari_id JOIN erp.siparis s ON s.id = i.siparis_id JOIN erp.depo d ON d.id = i.depo_id
+  JOIN erp.cari c ON c.id = i.cari_id LEFT JOIN erp.siparis s ON s.id = i.siparis_id JOIN erp.depo d ON d.id = i.depo_id
   LEFT JOIN erp.sevkiyat sv ON sv.id = i.sevkiyat_id
+  LEFT JOIN erp.satis_tanim n ON n.id = i.iade_nedeni_id LEFT JOIN erp.satis_tanim p ON p.id = i.personel_id
   LEFT JOIN LATERAL (SELECT count(*) AS satir, sum(x.miktar) AS miktar, sum(x.fatura_miktar) AS fatura,
-      sum(round(x.miktar * ss.birim_fiyat * (1 - ss.iskonto_orani / 100), 2)) AS tutar
-    FROM erp.irsaliye_satir x JOIN erp.siparis_satir ss ON ss.id = x.siparis_satir_id WHERE x.irsaliye_id = i.id) t ON true`;
+      sum(round(x.miktar * coalesce(ss.birim_fiyat, x.birim_fiyat) * (1 - coalesce(ss.iskonto_orani, x.iskonto_orani) / 100), 2)) AS tutar
+    FROM erp.irsaliye_satir x LEFT JOIN erp.siparis_satir ss ON ss.id = x.siparis_satir_id WHERE x.irsaliye_id = i.id) t ON true`;
 
 export async function irsaliyeDetay(tx: TxSql, firmaId: string, id: string) {
   const [i] = await tx`SELECT ${tx.unsafe(ALANLAR)} ${tx.unsafe(KATILIM)} WHERE i.id = ${id} AND i.firma_id = ${firmaId}`;
   if (!i) throw bulunamadi('İrsaliye');
   const satirlar = await tx`
     SELECT x.id, x.sira, x.siparis_satir_id AS "siparisSatirId", x.urun_id AS "urunId", u.kod AS "urunKodu", u.ad AS "urunAdi", u.birim,
-           x.miktar::float8 AS miktar, x.fatura_miktar::float8 AS "faturaMiktar", ss.birim_fiyat::float8 AS "birimFiyat",
-           ss.iskonto_orani::float8 AS "iskontoOrani", ss.kdv_orani AS "kdvOrani",
-           round(x.miktar * ss.birim_fiyat * (1 - ss.iskonto_orani / 100), 2)::float8 AS tutar
-    FROM erp.irsaliye_satir x JOIN erp.urun u ON u.id = x.urun_id JOIN erp.siparis_satir ss ON ss.id = x.siparis_satir_id
+           x.miktar::float8 AS miktar, x.fatura_miktar::float8 AS "faturaMiktar", coalesce(ss.birim_fiyat, x.birim_fiyat)::float8 AS "birimFiyat",
+           coalesce(ss.iskonto_orani, x.iskonto_orani)::float8 AS "iskontoOrani", coalesce(ss.kdv_orani, x.kdv_orani) AS "kdvOrani",
+           round(x.miktar * coalesce(ss.birim_fiyat, x.birim_fiyat) * (1 - coalesce(ss.iskonto_orani, x.iskonto_orani) / 100), 2)::float8 AS tutar
+    FROM erp.irsaliye_satir x JOIN erp.urun u ON u.id = x.urun_id LEFT JOIN erp.siparis_satir ss ON ss.id = x.siparis_satir_id
     WHERE x.irsaliye_id = ${id} ORDER BY x.sira`;
   const faturalar = await tx`SELECT f.id, f.no, f.tarih::text AS tarih, f.genel_toplam::float8 AS "genelToplam", f.durum
     FROM erp.irsaliye_fatura x JOIN erp.fatura f ON f.id = x.fatura_id WHERE x.irsaliye_id = ${id} ORDER BY f.tarih, f.no`;
@@ -169,6 +255,7 @@ export async function siparisIrsaliyeleri(tx: TxSql, firmaId: string, siparisId:
 
 const listeSorgusu = z.object({
   yon: z.preprocess(bos, z.enum(['satis', 'alis']).optional()),
+  evrakTuru: z.preprocess(bos, z.enum(IRSALIYE_TURLERI.map((t) => t.kod) as [IrsaliyeTuru, ...IrsaliyeTuru[]]).optional()),
   durum: z.preprocess(bos, z.enum(['acik', 'kismi', 'faturalandi', 'iptal', 'faturalanmamis']).optional()),
   cariId: z.preprocess(bos, z.string().uuid().optional()),
   siparisId: z.preprocess(bos, z.string().uuid().optional()),
@@ -187,11 +274,12 @@ export async function irsaliyeRotalari(app: FastifyInstance): Promise<void> {
       const satirlar = await tx`SELECT ${tx.unsafe(ALANLAR)} ${tx.unsafe(KATILIM)}
         WHERE i.firma_id = ${firmaId}
           ${q.yon ? tx`AND i.yon = ${q.yon}` : tx``}
+          ${q.evrakTuru ? tx`AND i.evrak_turu = ${q.evrakTuru}` : tx``}
           ${q.cariId ? tx`AND i.cari_id = ${q.cariId}` : tx``}
           ${q.siparisId ? tx`AND i.siparis_id = ${q.siparisId}` : tx``}
           ${q.baslangic ? tx`AND i.tarih >= ${q.baslangic}` : tx``}
           ${q.bitis ? tx`AND i.tarih <= ${q.bitis}` : tx``}
-          ${ara ? tx`AND (i.no ILIKE ${ara} OR c.unvan ILIKE ${ara} OR s.no ILIKE ${ara} OR coalesce(i.belge_no, '') ILIKE ${ara})` : tx``}
+          ${ara ? tx`AND (i.no ILIKE ${ara} OR c.unvan ILIKE ${ara} OR coalesce(s.no, '') ILIKE ${ara} OR coalesce(i.belge_no, '') ILIKE ${ara})` : tx``}
         ORDER BY i.tarih DESC, i.olusturma_zamani DESC LIMIT 1000`;
       return q.durum ? satirlar.filter((x) => (q.durum === 'faturalanmamis' ? x.durum === 'acik' || x.durum === 'kismi' : x.durum === q.durum)) : satirlar;
     });
@@ -201,6 +289,14 @@ export async function irsaliyeRotalari(app: FastifyInstance): Promise<void> {
     const { firmaId, id } = idParam.parse(istek.params);
     firmaIzniGerekli(istek.yetki, firmaId, 'siparis.oku');
     return app.baglamla(istek, (tx) => irsaliyeDetay(tx, firmaId, id));
+  });
+
+  app.post('/firmalar/:firmaId/irsaliyeler', async (istek, yanit) => {
+    const { firmaId } = firmaParam.parse(istek.params);
+    const yetki = firmaIzniGerekli(istek.yetki, firmaId, 'siparis.yaz');
+    const g = siparissizGirdi.parse(istek.body) as SiparissizIrsaliyeGirdisi;
+    const sonuc = await app.baglamla(istek, async (tx) => irsaliyeDetay(tx, firmaId, await siparissizIrsaliye(tx, yetki, firmaId, g)));
+    return yanit.status(201).send(sonuc);
   });
 
   app.post('/firmalar/:firmaId/siparisler/:id/irsaliye', async (istek, yanit) => {
@@ -221,7 +317,7 @@ export async function irsaliyeRotalari(app: FastifyInstance): Promise<void> {
       if (!i) throw bulunamadi('İrsaliye');
       if (i.iptal) throw new IsHatasi(409, 'gecersiz_durum', 'İrsaliye zaten iptal edilmiş.');
       if (i.sevkiyat_id) throw new IsHatasi(409, 'gecersiz_durum', 'Sevkiyattan oluşan irsaliye sevkiyat ekranından yönetilir.');
-      await tx`SELECT id FROM erp.siparis WHERE id = ${i.siparis_id} FOR UPDATE`;
+      if (i.siparis_id) await tx`SELECT id FROM erp.siparis WHERE id = ${i.siparis_id} FOR UPDATE`;
       const satirlar = await tx`SELECT siparis_satir_id, urun_id, miktar::float8 AS miktar, fatura_miktar::float8 AS fatura FROM erp.irsaliye_satir WHERE irsaliye_id = ${id}`;
       if (satirlar.some((x) => x.fatura > 0)) throw new IsHatasi(409, 'gecersiz_durum', 'Faturalanmış irsaliye iptal edilemez. Önce faturayı iade edin.');
       const silinen = await tx`DELETE FROM erp.stok_hareket WHERE irsaliye_id = ${id} RETURNING urun_id`;
@@ -233,10 +329,12 @@ export async function irsaliyeRotalari(app: FastifyInstance): Promise<void> {
         if (r.bakiye_kontrolu !== false && r.m < -1e-9) {
           throw new IsHatasi(409, 'yetersiz_stok', `İptal ${r.ad} stoğunu eksiye düşürür (${r.m}). Önce çıkışları düzeltin.`);
         }
-        await tx`UPDATE erp.siparis_satir SET teslim_miktar = greatest(teslim_miktar - ${x.miktar}, 0) WHERE id = ${x.siparis_satir_id}`;
+        if (x.siparis_satir_id) await tx`UPDATE erp.siparis_satir SET teslim_miktar = greatest(teslim_miktar - ${x.miktar}, 0) WHERE id = ${x.siparis_satir_id}`;
       }
-      const tum = await tx`SELECT miktar::float8 AS miktar, teslim_miktar::float8 AS "teslimMiktar" FROM erp.siparis_satir WHERE siparis_id = ${i.siparis_id}`;
-      await tx`UPDATE erp.siparis SET durum = ${teslimSonrasiDurum(tum as never)} WHERE id = ${i.siparis_id}`;
+      if (i.siparis_id) {
+        const tum = await tx`SELECT miktar::float8 AS miktar, teslim_miktar::float8 AS "teslimMiktar" FROM erp.siparis_satir WHERE siparis_id = ${i.siparis_id}`;
+        await tx`UPDATE erp.siparis SET durum = ${teslimSonrasiDurum(tum as never)} WHERE id = ${i.siparis_id}`;
+      }
       await tx`UPDATE erp.irsaliye SET iptal = true WHERE id = ${id}`;
       await degisiklikKaydet(tx, yetki, { firmaId, islem: 'guncelle', tablo: 'irsaliye', kayitId: id, onceki: { iptal: false }, sonraki: { iptal: true }, olay: 'IrsaliyeIptalEdildi' });
       return irsaliyeDetay(tx, firmaId, id);

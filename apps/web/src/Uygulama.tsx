@@ -26,6 +26,8 @@ import { Asistan } from './sayfalar/Asistan';
 import { SiparisDetaySayfasi, Siparisler } from './sayfalar/Siparisler';
 import { FaturaDetaySayfasi, Faturalar } from './sayfalar/Faturalar';
 import { IrsaliyeDetaySayfasi, Irsaliyeler } from './sayfalar/Irsaliyeler';
+import { IrsaliyeFormu } from './sayfalar/IrsaliyeFormu';
+import { irsaliyeTuru } from '@erp/ortak';
 import { TeklifDetaySayfasi, Teklifler } from './sayfalar/Teklifler';
 import { SevkiyatDetaySayfasi, Sevkiyatlar } from './sayfalar/Sevkiyat';
 import { Ikon, Logo, type IkonAdi } from './bilesenler/Ikon';
@@ -181,6 +183,8 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
   else if (rota === 'alisfaturayeni' || rota.startsWith('alisfaturayeni-')) sayfa = <SatisFaturaFormu key={rota} yon="alis" tur={ek('alisfaturayeni')} />;
   else if (rota === 'alisraporu') sayfa = <SatisRaporu key="alis" yon="alis" />;
   else if (rota === 'irsaliyeler-alis' || rota === 'irsaliyeler-satis') sayfa = <Irsaliyeler key={rota} sabitYon={rota.endsWith('alis') ? 'alis' : 'satis'} />;
+  else if (rota === 'irsaliyeler-satisiade' || rota === 'irsaliyeler-alisiade') sayfa = <Irsaliyeler key={rota} sabitYon={rota.startsWith('irsaliyeler-alis') ? 'alis' : 'satis'} ilkTur={rota.endsWith('alisiade') ? 'alis_iade' : 'satis_iade'} />;
+  else if (rota.startsWith('irsaliyeyeni-')) sayfa = <IrsaliyeFormu key={rota} tur={rota.slice(13)} yon={irsaliyeTuru(rota.slice(13)).yon} />;
   else if (rota === 'siparisler-satinalma') sayfa = <Siparisler key={rota} gorunum="satinalma" />;
   else if (rota.startsWith('satistanim-') && [...SATIS_TANIM_TURLERI, ...SATINALMA_TANIM_TURLERI].some((t) => t.tur === rota.slice(11))) sayfa = <SatisTanimlari key={rota} tur={rota.slice(11) as SatisTanimTuru} />;
   else if (rota === 'satisraporu') sayfa = <SatisRaporu key="satis" />;

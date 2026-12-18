@@ -18,3 +18,4 @@ export * from './sirket.js';
 export * from './devreyeAlma.js';
 export * from './satisFatura.js';
 export * from './alisFatura.js';
+export * from './irsaliyeTuru.js';

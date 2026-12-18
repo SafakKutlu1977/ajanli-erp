@@ -105,7 +105,7 @@ describe('demo API', () => {
     await api.sevkiyatTopla('f-merkez', 'sv2', [{ satirId: 'sv2-1', toplanan: 390 }, { satirId: 'sv2-2', toplanan: 1000 }]);
     await expect(api.sevkiyatYolaCikar('f-merkez', 'sv2', { soforTckn: '12345678901' })).rejects.toMatchObject({ durum: 400 });
     const y = await api.sevkiyatYolaCikar('f-merkez', 'sv2', {});
-    expect(y).toMatchObject({ durum: 'yolda', irsaliyeNo: 'ORI2026000000003', eDurum: 'hazir', plaka: '34DWN101' });
+    expect(y).toMatchObject({ durum: 'yolda', irsaliyeNo: 'ORI2026000000005', eDurum: 'hazir', plaka: '34DWN101' });
     expect(await api.irsaliyeXml('f-merkez', 'sv2')).toContain('<cbc:DeliveredQuantity unitCode="C62">390</cbc:DeliveredQuantity>');
     const sp = await api.siparis('f-merkez', 'sp2');
     expect(sp.durum).toBe('kismi');
@@ -300,6 +300,37 @@ describe('demo API', () => {
     const rapor = await api.satisRaporu('f-merkez', { grup: 'tur', yon: 'alis' });
     expect(rapor.find((r) => r.anahtar === 'Satınalma İade Faturası')!.net).toBeLessThan(0);
     expect((await api.satisTanimlari('f-merkez', 'tedarikci_turu')).length).toBe(3);
+    const mizan = await api.mizan('f-merkez', { seviye: 1 });
+    expect(Math.abs(Math.round((mizan.reduce((t, x) => t + x.borc, 0) - mizan.reduce((t, x) => t + x.alacak, 0)) * 100))).toBe(0);
+  });
+
+  it('siparişsiz irsaliye: türüne göre stok hareket eder, faturası stoğa ikinci kez dokunmaz', async () => {
+    await api.giris('merkez@ornek.test', 'demo');
+    const ornek = (await api.irsaliyeler('f-merkez')).filter((i) => !i.siparisId);
+    expect(ornek.map((i) => i.evrakTuru).sort()).toEqual(['alis_iade', 'satis_iade', 'toptan_alis', 'toptan_satis']);
+    const stok = async () => (await api.stok('f-merkez')).find((s) => s.depoId === 'd-ana' && s.urunId === 'u2')?.miktar ?? 0;
+    const once = await stok();
+    await expect(api.siparissizIrsaliye('f-merkez', { evrakTuru: 'toptan_alis', cariId: 'c2', depoId: 'd-ana', satirlar: [{ urunId: 'u2', miktar: 10, birimFiyat: 6, iskontoOrani: 0, kdvOrani: 1 }] }))
+      .rejects.toMatchObject({ durum: 400 });
+    const giris = await api.siparissizIrsaliye('f-merkez', { evrakTuru: 'toptan_alis', cariId: 'c2', depoId: 'd-ana', belgeNo: 'T-1',
+      satirlar: [{ urunId: 'u2', miktar: 10, birimFiyat: 6, iskontoOrani: 0, kdvOrani: 1 }] });
+    expect(giris).toMatchObject({ siparisId: null, evrakTuru: 'toptan_alis', tutar: 60, durum: 'acik' });
+    expect(await stok()).toBe(once + 10);
+    const fa = await api.irsaliyelerdenFatura('f-merkez', { irsaliyeIdler: [giris.id], belgeNo: 'TF-1' });
+    expect(fa).toMatchObject({ evrakTuru: 'alis', genelToplam: 60.6, no: 'TF-1' });
+    expect(await stok()).toBe(once + 10);
+    expect((await api.irsaliye('f-merkez', giris.id)).durum).toBe('faturalandi');
+    // Satış iadesi irsaliyesi faturalanınca SIF- iade fişi olur; normal irsaliyeyle birleşmez.
+    const iade = ornek.find((i) => i.evrakTuru === 'satis_iade')!;
+    const satis = ornek.find((i) => i.evrakTuru === 'toptan_satis')!;
+    await expect(api.irsaliyelerdenFatura('f-merkez', { irsaliyeIdler: [iade.id, satis.id] })).rejects.toMatchObject({ durum: 400 });
+    const fis = await api.irsaliyelerdenFatura('f-merkez', { irsaliyeIdler: [iade.id] });
+    expect(fis.evrakTuru).toBe('iade');
+    expect(fis.no.startsWith('SIF-')).toBe(true);
+    const cikis = await api.siparissizIrsaliye('f-merkez', { evrakTuru: 'perakende_satis', cariId: 'c4', depoId: 'd-ana', satirlar: [{ urunId: 'u2', miktar: 3, birimFiyat: 8, iskontoOrani: 0, kdvOrani: 1 }] });
+    const ara = await stok();
+    await api.irsaliyeIptal('f-merkez', cikis.id);
+    expect(await stok()).toBe(ara + 3);
     const mizan = await api.mizan('f-merkez', { seviye: 1 });
     expect(Math.abs(Math.round((mizan.reduce((t, x) => t + x.borc, 0) - mizan.reduce((t, x) => t + x.alacak, 0)) * 100))).toBe(0);
   });

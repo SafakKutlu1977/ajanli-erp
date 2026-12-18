@@ -295,19 +295,20 @@ export interface TeklifGonderGirdisi { kime: string; bilgi?: string; not?: strin
 export type IrsaliyeDurumu = 'acik' | 'kismi' | 'faturalandi' | 'iptal';
 export interface Irsaliye {
   id: string; yon: 'satis' | 'alis'; no: string; tarih: string; ettn: string | null; cariId: string; cariUnvan: string; cariKodu: string;
-  siparisId: string; siparisNo: string; depoId: string; depoAdi: string; sevkiyatId: string | null; sevkiyatNo: string | null;
+  siparisId: string | null; siparisNo: string | null; depoId: string; depoAdi: string; sevkiyatId: string | null; sevkiyatNo: string | null;
+  evrakTuru?: IrsaliyeTuru; iadeNedeni?: string | null; personel?: string | null;
   belgeNo: string | null; aciklama: string | null; plaka: string | null; soforAd: string | null; teslimAdresi: string | null;
   xmlVar: boolean; iptal: boolean; satirSayisi: number; toplamMiktar: number; tutar: number; durum: IrsaliyeDurumu;
 }
 export interface IrsaliyeSatir {
-  id: string; sira: number; siparisSatirId: string; urunId: string; urunKodu: string; urunAdi: string; birim: Birim;
+  id: string; sira: number; siparisSatirId: string | null; urunId: string; urunKodu: string; urunAdi: string; birim: Birim;
   miktar: number; faturaMiktar: number; birimFiyat: number; iskontoOrani: number; kdvOrani: number; tutar: number;
 }
 export type IrsaliyeDetay = Irsaliye & {
   satirlar: IrsaliyeSatir[]; faturalar: { id: string; no: string; tarih: string; genelToplam: number; durum: string }[];
 };
 export interface IrsaliyeFiltresi {
-  yon?: 'satis' | 'alis'; durum?: IrsaliyeDurumu | 'faturalanmamis'; cariId?: string; siparisId?: string; baslangic?: string; bitis?: string; ara?: string;
+  yon?: 'satis' | 'alis'; evrakTuru?: IrsaliyeTuru; durum?: IrsaliyeDurumu | 'faturalanmamis'; cariId?: string; siparisId?: string; baslangic?: string; bitis?: string; ara?: string;
 }
 export interface IrsaliyeGirdisi {
   satirlar: { satirId: string; miktar: number }[]; tarih?: string; belgeNo?: string; aciklama?: string;
@@ -348,7 +349,7 @@ export interface FaturaAyarGirdisi {
 export type { SevkiyatDurumu, ToplamaSatiri } from '@erp/ortak';
 export type { SirketBilgileri, SirketBilgileriGirdisi, SirketKunye } from '@erp/ortak';
 import type { SirketBilgileri, SirketBilgileriGirdisi } from '@erp/ortak';
-import type { AlisFaturaGirdisi, AlisFaturaTuru, GibFaturaTipi, SatisFaturaGirdisi, SatisFaturaTuru, SatisRaporGrubu, SatisTanimTuru } from '@erp/ortak';
+import type { IrsaliyeTuru, SiparissizIrsaliyeGirdisi, AlisFaturaGirdisi, AlisFaturaTuru, GibFaturaTipi, SatisFaturaGirdisi, SatisFaturaTuru, SatisRaporGrubu, SatisTanimTuru } from '@erp/ortak';
 import type { SevkiyatDurumu, ToplamaSatiri } from '@erp/ortak';
 export type EIrsaliyeDurumu = 'hazir' | 'gonderiliyor' | 'gonderildi' | 'kabul' | 'red' | 'hata';
 export interface Arac {
@@ -367,7 +368,7 @@ export interface Sevkiyat {
   eIrsaliye: boolean; satirSayisi: number; toplamMiktar: number; olusturmaZamani: string;
 }
 export interface SevkiyatSatir {
-  id: string; sira: number; siparisSatirId: string; urunId: string; urunKodu: string; urunAdi: string; birim: Birim;
+  id: string; sira: number; siparisSatirId: string | null; urunId: string; urunKodu: string; urunAdi: string; birim: Birim;
   barkod: string | null; rafReyon: string | null; miktar: number; toplanan: number | null; stok: number;
 }
 export type SevkiyatDetay = Sevkiyat & { satirlar: SevkiyatSatir[] };
@@ -455,6 +456,7 @@ export interface Api {
   irsaliyeler(firmaId: string, f?: IrsaliyeFiltresi): Promise<Irsaliye[]>;
   irsaliye(firmaId: string, id: string): Promise<IrsaliyeDetay>;
   siparistenIrsaliye(firmaId: string, siparisId: string, g: IrsaliyeGirdisi): Promise<IrsaliyeDetay>;
+  siparissizIrsaliye(firmaId: string, g: SiparissizIrsaliyeGirdisi): Promise<IrsaliyeDetay>;
   irsaliyeIptal(firmaId: string, id: string): Promise<IrsaliyeDetay>;
   irsaliyeBelgeXml(firmaId: string, id: string): Promise<string>;
   irsaliyelerdenFatura(firmaId: string, g: { irsaliyeIdler: string[]; tarih?: string; aciklama?: string; belgeNo?: string }): Promise<FaturaDetay>;

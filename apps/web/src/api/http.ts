@@ -131,6 +131,7 @@ export function httpApi(taban = ''): Api {
     irsaliyeler: (f, filtre) => istek('GET', `/firmalar/${f}/irsaliyeler${q({ ...filtre })}`),
     irsaliye: (f, id) => istek('GET', `/firmalar/${f}/irsaliyeler/${id}`),
     siparistenIrsaliye: (f, id, g) => istek('POST', `/firmalar/${f}/siparisler/${id}/irsaliye`, g),
+    siparissizIrsaliye: (f, g) => istek('POST', `/firmalar/${f}/irsaliyeler`, g),
     irsaliyeIptal: (f, id) => istek('POST', `/firmalar/${f}/irsaliyeler/${id}/iptal`),
     irsaliyeBelgeXml: (f, id) => metin(`/firmalar/${f}/irsaliyeler/${id}/xml`),
     irsaliyelerdenFatura: (f, g) => istek('POST', `/firmalar/${f}/faturalar/irsaliyelerden`, g),

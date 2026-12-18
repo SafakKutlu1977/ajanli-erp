@@ -16,7 +16,8 @@ import {
   type SatisFaturaTuru, type SatisRaporGrubu, type SatisTanimTuru,
 } from '@erp/ortak';
 
-const sayiOku = (s: string) => Number(String(s).replace(/\./g, '').replace(',', '.')) || 0;
+/** "1.234,5" Türkçe yazımı; virgül yoksa nokta ondalık sayılır ("8.4"). */
+const sayiOku = (s: string) => (String(s).includes(',') ? Number(String(s).replace(/\./g, '').replace(',', '.')) : Number(s)) || 0;
 type Yon = 'satis' | 'alis';
 const turAdi = (f: Fatura) => (f.yon === 'alis' ? alisFaturaTuru(f.evrakTuru).ad : satisFaturaTuru(f.evrakTuru).ad);
 /** Modüle göre rota, başlık ve tür listesi. */
