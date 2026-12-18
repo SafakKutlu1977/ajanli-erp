@@ -56,7 +56,8 @@ interface KaynakOzeti { kaynakTur: MuhKaynakTuru; kaynakId: string; no: string; 
 async function kaynakTaslagi(tx: TxSql, firmaId: string, tur: MuhKaynakTuru, id: string, k: Kurulum): Promise<{ ozet: KaynakOzeti; taslak: FisTaslagi } | undefined> {
   const c = k.yeni();
   if (tur === 'fatura') {
-    const [f] = await tx`SELECT fa.id, fa.yon, fa.tip, fa.no, fa.tarih::text, fa.genel_toplam::float8 AS tutar, fa.durum, row_to_json(x) AS cari
+    const [f] = await tx`SELECT fa.id, fa.yon, CASE WHEN fa.tip = 'IADE' THEN 'IADE' ELSE 'SATIS' END AS tip, fa.no,
+      fa.evrak_turu AS "evrakTuru", fa.tevkifat_orani::float8 AS "tevkifatOrani", fa.tarih::text, fa.genel_toplam::float8 AS tutar, fa.durum, row_to_json(x) AS cari
       FROM erp.fatura fa JOIN LATERAL (SELECT ${tx.unsafe(CARI_MUH)} FROM erp.cari c WHERE c.id = fa.cari_id) x ON true
       WHERE fa.id = ${id} AND fa.firma_id = ${firmaId}`;
     if (!f) return undefined;

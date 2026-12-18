@@ -9,7 +9,7 @@ export type CariTuru = 'musteri' | 'tedarikci' | 'her_ikisi';
 
 export interface YonetimCarisi { id: string; kod: string; unvan: string; tur: CariTuru; riskLimiti: number | null; borc: number; alacak: number }
 export interface YonetimCariHareketi { cariId: string; tarih: string; belgeTuru: string; borc: number; alacak: number }
-export interface YonetimFaturasi { yon: 'satis' | 'alis'; tip: 'SATIS' | 'IADE'; tarih: string; araToplam: number; durum: string }
+export interface YonetimFaturasi { yon: 'satis' | 'alis'; tip: string; tarih: string; araToplam: number; durum: string }
 export interface YonetimSiparisSatiri { siparisId: string; tur: 'satis' | 'satinalma'; durum: string; teslimTarihi: string | null; tutar: number; miktar: number; teslimMiktar: number }
 export interface YonetimStoku { deger: number; kalem: number; kritik: number; eksi: number }
 

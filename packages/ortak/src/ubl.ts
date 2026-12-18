@@ -29,8 +29,14 @@ export interface UblSatir {
 
 export interface UblFatura {
   senaryo: 'TEMELFATURA' | 'TICARIFATURA' | 'EARSIVFATURA';
-  tip: 'SATIS' | 'IADE';
+  tip: 'SATIS' | 'IADE' | 'ISTISNA' | 'IHRACKAYITLI' | 'TEVKIFAT';
   no: string;
+  /** %0 KDV'li satırlar için muafiyet sebebi (varsayılan 351). */
+  istisna?: { kod: string; ad: string };
+  /** KDV tevkifatı: kod, ad ve oran (0,5 = 5/10). */
+  tevkifat?: { kod: string; ad: string; oran: number };
+  /** İade faturasında iade edilen fatura. */
+  iadeFatura?: { no: string; tarih: string };
   ettn: string;
   tarih: string;
   saat: string;
@@ -73,9 +79,10 @@ function taraf(t: UblTaraf): string {
     </cac:Party>`;
 }
 
-function vergiAlt(matrah: number, kdv: number, oran: number, pb: string): string {
-  // %0 KDV'de muafiyet sebebi zorunludur; 351 "KDV - İstisna olmayan diğer".
-  const muafiyet = oran === 0 ? '<cbc:TaxExemptionReasonCode>351</cbc:TaxExemptionReasonCode><cbc:TaxExemptionReason>İstisna olmayan diğer</cbc:TaxExemptionReason>' : '';
+function vergiAlt(matrah: number, kdv: number, oran: number, pb: string, istisna?: { kod: string; ad: string }): string {
+  // %0 KDV'de muafiyet sebebi zorunludur; varsayılan 351 "KDV - İstisna olmayan diğer".
+  const m = istisna ?? { kod: '351', ad: 'İstisna olmayan diğer' };
+  const muafiyet = oran === 0 ? `<cbc:TaxExemptionReasonCode>${kac(m.kod)}</cbc:TaxExemptionReasonCode><cbc:TaxExemptionReason>${kac(m.ad)}</cbc:TaxExemptionReason>` : '';
   return `<cac:TaxSubtotal>
         <cbc:TaxableAmount currencyID="${pb}">${tutar(matrah)}</cbc:TaxableAmount>
         <cbc:TaxAmount currencyID="${pb}">${tutar(kdv)}</cbc:TaxAmount>
@@ -104,6 +111,7 @@ export function ublFaturaXml(f: UblFatura): string {
   const pb = f.paraBirimi;
   const t = ublToplamlari(f.satirlar);
   const earsiv = f.senaryo === 'EARSIVFATURA';
+  const tevkifat = f.tevkifat ? yuvarla(t.kdv * f.tevkifat.oran) : 0;
   const satirlar = f.satirlar.map((s) => {
     const brut = yuvarla(s.miktar * s.birimFiyat);
     const kdv = yuvarla(s.tutar * s.kdvOrani / 100);
@@ -117,7 +125,7 @@ export function ublFaturaXml(f: UblFatura): string {
     ${iskonto}
     <cac:TaxTotal>
       <cbc:TaxAmount currencyID="${pb}">${tutar(kdv)}</cbc:TaxAmount>
-      ${vergiAlt(s.tutar, kdv, s.kdvOrani, pb)}
+      ${vergiAlt(s.tutar, kdv, s.kdvOrani, pb, f.istisna)}
     </cac:TaxTotal>
     <cac:Item><cbc:Name>${kac(s.urunAdi)}</cbc:Name><cac:SellersItemIdentification><cbc:ID>${kac(s.urunKodu)}</cbc:ID></cac:SellersItemIdentification></cac:Item>
     <cac:Price><cbc:PriceAmount currencyID="${pb}">${s.birimFiyat.toFixed(4)}</cbc:PriceAmount></cac:Price>
@@ -142,6 +150,7 @@ export function ublFaturaXml(f: UblFatura): string {
   ${f.notlar.map((n) => `<cbc:Note>${kac(n)}</cbc:Note>`).join('\n  ')}
   <cbc:DocumentCurrencyCode>${pb}</cbc:DocumentCurrencyCode>
   <cbc:LineCountNumeric>${f.satirlar.length}</cbc:LineCountNumeric>
+  ${f.iadeFatura ? `<cac:BillingReference><cac:InvoiceDocumentReference><cbc:ID>${kac(f.iadeFatura.no)}</cbc:ID><cbc:IssueDate>${f.iadeFatura.tarih}</cbc:IssueDate><cbc:DocumentTypeCode>IADE</cbc:DocumentTypeCode></cac:InvoiceDocumentReference></cac:BillingReference>` : ''}
   ${f.siparis ? `<cac:OrderReference><cbc:ID>${kac(f.siparis.no)}</cbc:ID><cbc:IssueDate>${f.siparis.tarih}</cbc:IssueDate></cac:OrderReference>` : ''}
   ${earsiv ? `<cac:AdditionalDocumentReference><cbc:ID>ELEKTRONIK</cbc:ID><cbc:IssueDate>${f.tarih}</cbc:IssueDate><cbc:DocumentTypeCode>SEND_TYPE</cbc:DocumentTypeCode></cac:AdditionalDocumentReference>` : ''}
   <cac:Signature>
@@ -159,14 +168,23 @@ export function ublFaturaXml(f: UblFatura): string {
   </cac:AccountingCustomerParty>
   <cac:TaxTotal>
     <cbc:TaxAmount currencyID="${pb}">${tutar(t.kdv)}</cbc:TaxAmount>
-    ${[...t.oranlar.entries()].sort((a, b) => a[0] - b[0]).map(([oran, o]) => vergiAlt(o.matrah, o.kdv, oran, pb)).join('\n    ')}
+    ${[...t.oranlar.entries()].sort((a, b) => a[0] - b[0]).map(([oran, o]) => vergiAlt(o.matrah, o.kdv, oran, pb, f.istisna)).join('\n    ')}
   </cac:TaxTotal>
+  ${tevkifat ? `<cac:WithholdingTaxTotal>
+    <cbc:TaxAmount currencyID="${pb}">${tutar(tevkifat)}</cbc:TaxAmount>
+    <cac:TaxSubtotal>
+      <cbc:TaxableAmount currencyID="${pb}">${tutar(t.kdv)}</cbc:TaxableAmount>
+      <cbc:TaxAmount currencyID="${pb}">${tutar(tevkifat)}</cbc:TaxAmount>
+      <cbc:Percent>${Math.round(f.tevkifat!.oran * 100)}</cbc:Percent>
+      <cac:TaxCategory><cac:TaxScheme><cbc:Name>${kac(f.tevkifat!.ad)}</cbc:Name><cbc:TaxTypeCode>${kac(f.tevkifat!.kod)}</cbc:TaxTypeCode></cac:TaxScheme></cac:TaxCategory>
+    </cac:TaxSubtotal>
+  </cac:WithholdingTaxTotal>` : ''}
   <cac:LegalMonetaryTotal>
     <cbc:LineExtensionAmount currencyID="${pb}">${tutar(t.matrah)}</cbc:LineExtensionAmount>
     <cbc:TaxExclusiveAmount currencyID="${pb}">${tutar(t.matrah)}</cbc:TaxExclusiveAmount>
     <cbc:TaxInclusiveAmount currencyID="${pb}">${tutar(t.odenecek)}</cbc:TaxInclusiveAmount>
     <cbc:AllowanceTotalAmount currencyID="${pb}">${tutar(t.iskonto)}</cbc:AllowanceTotalAmount>
-    <cbc:PayableAmount currencyID="${pb}">${tutar(t.odenecek)}</cbc:PayableAmount>
+    <cbc:PayableAmount currencyID="${pb}">${tutar(t.odenecek - tevkifat)}</cbc:PayableAmount>
   </cac:LegalMonetaryTotal>
   ${satirlar}
 </Invoice>

@@ -79,7 +79,7 @@ export function demoMuhasebe(y: MuhasebeYardimcilari) {
     if (tur === 'fatura') {
       const f = d.faturalar.find((x: any) => x.id === id && x.firmaId === firmaId);
       if (!f) return undefined;
-      const t = faturaFisi({ yon: f.yon, tip: f.tip, no: f.no, tarih: f.tarih, cari: cariMuh(f.cariId),
+      const t = faturaFisi({ yon: f.yon, tip: f.tip === 'IADE' ? 'IADE' : 'SATIS', evrakTuru: f.evrakTuru, tevkifatOrani: f.tevkifatOrani, no: f.no, tarih: f.tarih, cari: cariMuh(f.cariId),
         satirlar: f.satirlar.map((s: any) => ({ urun: urunMuh(s.urunId), tutar: s.tutar, kdvOrani: s.kdvOrani })) }, c);
       return { ozet: { kaynakTur: tur, kaynakId: id, no: f.no, tarih: f.tarih, aciklama: t.aciklama, tutar: f.genelToplam }, taslak: t };
     }

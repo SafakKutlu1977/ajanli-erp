@@ -7,6 +7,7 @@ import { IsHatasi, yetkisiz } from './hata.js';
 import { yetkiYukle, type Yetki } from './yetki.js';
 import { organizasyonRotalari } from './rotalar/organizasyon.js';
 import { cariRotalari } from './rotalar/cari.js';
+import { satisRotalari } from './rotalar/satis.js';
 import { stokRotalari } from './rotalar/stok.js';
 import { urunRotalari } from './rotalar/urun.js';
 import { aktarimRotalari } from './rotalar/aktarim.js';
@@ -142,6 +143,7 @@ export function uygulamaOlustur(ayar: UygulamaAyarlari): FastifyInstance {
 
   app.register(organizasyonRotalari);
   app.register(cariRotalari);
+  app.register(satisRotalari);
   app.register(stokRotalari);
   app.register(urunRotalari);
   app.register(aktarimRotalari);

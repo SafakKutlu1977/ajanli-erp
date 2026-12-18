@@ -40,7 +40,7 @@ export async function uyariVerisiTopla(api: Api, firmaId: string, izin: (i: stri
     const yok = (k?: string) => !k || !plan.has(k);
     muhasebe = {
       hesapSayisi: hesaplar.length, otomatik: muhAyar.otomatik,
-      eksikBaglantilar: MUHASEBE_AYAR_ALANLARI.filter((a) => yok(muhAyar.hesaplar[a.ad])).map((a) => ({ baslik: a.baslik, kod: muhAyar.hesaplar[a.ad] ?? '' })),
+      eksikBaglantilar: MUHASEBE_AYAR_ALANLARI.filter((a) => !a.istege && yok(muhAyar.hesaplar[a.ad])).map((a) => ({ baslik: a.baslik, kod: muhAyar.hesaplar[a.ad] ?? '' })),
       eksikKdv: KDV_ORANLARI.flatMap((o) => {
         const k = muhAyar.kdv[o] ?? {};
         const alanlar: [string, string | undefined][] = o === 0 ? [['satış hesabı', k.satis]] : [['satış hesabı', k.satis], ['hesaplanan KDV', k.hesaplanan], ['indirilecek KDV', k.indirilecek]];

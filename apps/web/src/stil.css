@@ -1359,3 +1359,17 @@ tr.uyari-satir td { background: rgba(245, 158, 11, 0.08); }
 .da-zorunlu{background:var(--vurgu-acik);color:var(--vurgu)}
 .da-oneri{background:var(--bg);color:var(--soluk);border:1px solid var(--cizgi)}
 @media (max-width:700px){.da-adim{grid-template-columns:1fr}.da-adim button{justify-self:start}}
+
+/* Satış modülü */
+.serit-secim{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--soluk)}
+.serit-secim select{min-width:240px;min-height:34px;padding:4px 8px}
+.islemler.acik-panel .panel-not{margin:8px 12px 12px;font-size:13px}
+.panel-form{display:grid;gap:8px;padding:8px 10px 10px}
+.panel-form label{font-size:13px}
+.satis-formu .islemler .kisayollar{font-size:12px;line-height:1.4}
+.satis-satirlar td{vertical-align:top}
+.satis-satirlar select{min-width:220px}
+.satis-satirlar input.s{width:90px}
+.satis-satirlar .yan-yana{display:flex;align-items:center;gap:6px}
+.satis-satirlar small.ipucu{display:block;margin-top:2px}
+.satis-toplamlar{border-top:1.5px solid var(--cizgi);margin-top:12px}

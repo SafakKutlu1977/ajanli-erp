@@ -22,17 +22,23 @@ const BASLIK = `fa.id, fa.yon, fa.senaryo, fa.tip, fa.no, fa.ettn, fa.tarih::tex
   fa.cari_id AS "cariId", c.unvan AS "cariUnvan", c.vergi_no AS "cariVergiNo", fa.siparis_id AS "siparisId", s.no AS "siparisNo",
   fa.para_birimi AS "paraBirimi", fa.ara_toplam::float8 AS "araToplam", fa.kdv_toplam::float8 AS "kdvToplam",
   fa.genel_toplam::float8 AS "genelToplam", fa.aciklama, fa.durum, fa.entegrator, fa.entegrator_mesaj AS "entegratorMesaj",
-  fa.gonderim_zamani AS "gonderimZamani"`;
+  fa.gonderim_zamani AS "gonderimZamani", fa.evrak_turu AS "evrakTuru", fa.depo_id AS "depoId", dp.ad AS "depoAdi",
+  fa.satis_personeli_id AS "satisPersoneliId", sp.ad AS "satisPersoneli", fa.iade_nedeni_id AS "iadeNedeniId", inn.ad AS "iadeNedeni",
+  fa.istisna_kodu AS "istisnaKodu", fa.tevkifat_kodu AS "tevkifatKodu", fa.tevkifat_orani::float8 AS "tevkifatOrani",
+  fa.tevkifat_tutari::float8 AS "tevkifatTutari", fa.iade_fatura_no AS "iadeFaturaNo", fa.iade_fatura_tarihi::text AS "iadeFaturaTarihi",
+  c.kod AS "cariKodu"`;
+const BAGLAR = `LEFT JOIN erp.depo dp ON dp.id = fa.depo_id LEFT JOIN erp.satis_tanim sp ON sp.id = fa.satis_personeli_id
+  LEFT JOIN erp.satis_tanim inn ON inn.id = fa.iade_nedeni_id`;
 
-async function faturaDetay(tx: TxSql, firmaId: string, id: string) {
+export async function faturaDetay(tx: TxSql, firmaId: string, id: string) {
   const [f] = await tx`SELECT ${tx.unsafe(BASLIK)} FROM erp.fatura fa
-    JOIN erp.cari c ON c.id = fa.cari_id LEFT JOIN erp.siparis s ON s.id = fa.siparis_id
+    JOIN erp.cari c ON c.id = fa.cari_id LEFT JOIN erp.siparis s ON s.id = fa.siparis_id ${tx.unsafe(BAGLAR)}
     WHERE fa.id = ${id} AND fa.firma_id = ${firmaId}`;
   if (!f) throw bulunamadi('Fatura');
   const satirlar = await tx`
     SELECT fs.id, fs.sira, fs.urun_id AS "urunId", u.kod AS "urunKodu", u.ad AS "urunAdi", fs.birim,
            fs.miktar::float8 AS miktar, fs.birim_fiyat::float8 AS "birimFiyat", fs.iskonto_orani::float8 AS "iskontoOrani",
-           fs.kdv_orani AS "kdvOrani", fs.tutar::float8 AS tutar
+           fs.kdv_orani AS "kdvOrani", fs.tutar::float8 AS tutar, fs.aciklama
     FROM erp.fatura_satir fs JOIN erp.urun u ON u.id = fs.urun_id WHERE fs.fatura_id = ${id} ORDER BY fs.sira`;
   const irsaliyeler = await tx`SELECT i.id, i.no, i.tarih::text AS tarih FROM erp.irsaliye_fatura x JOIN erp.irsaliye i ON i.id = x.irsaliye_id
     WHERE x.fatura_id = ${id} ORDER BY i.tarih, i.no`;
@@ -141,12 +147,13 @@ export function faturaRotalari(fabrika: EntegratorFabrikasi = entegratorOlustur)
 
     app.get('/firmalar/:firmaId/faturalar', async (istek) => {
       const { firmaId } = firmaParam.parse(istek.params);
-      const f = z.object({ yon: z.enum(['satis', 'alis']).optional() }).parse(istek.query);
+      const f = z.object({ yon: z.enum(['satis', 'alis']).optional(), evrakTuru: z.string().max(30).optional(), haric: z.string().max(30).optional() }).parse(istek.query);
       firmaIzniGerekli(istek.yetki, firmaId, 'fatura.oku');
       return app.baglamla(istek, (tx) => tx`
         SELECT ${tx.unsafe(BASLIK)} FROM erp.fatura fa
-        JOIN erp.cari c ON c.id = fa.cari_id LEFT JOIN erp.siparis s ON s.id = fa.siparis_id
+        JOIN erp.cari c ON c.id = fa.cari_id LEFT JOIN erp.siparis s ON s.id = fa.siparis_id ${tx.unsafe(BAGLAR)}
         WHERE fa.firma_id = ${firmaId} ${f.yon ? tx`AND fa.yon = ${f.yon}` : tx``}
+          ${f.evrakTuru ? tx`AND fa.evrak_turu = ${f.evrakTuru}` : tx``} ${f.haric ? tx`AND fa.evrak_turu <> ${f.haric}` : tx``}
         ORDER BY fa.tarih DESC, fa.sira DESC LIMIT 500`);
     });
 
@@ -317,12 +324,12 @@ async function faturaKes(tx: TxSql, yetki: Yetki, firmaId: string, k: {
 
   // Satış faturası numarası seri içinde boşluksuz ilerler.
   await tx`SELECT pg_advisory_xact_lock(hashtextextended(${firmaId + ':fatura:' + k.yon}, 0))`;
-  const [{ sira }] = await tx`SELECT coalesce(max(sira), 0) + 1 AS sira FROM erp.fatura WHERE firma_id = ${firmaId} AND yon = ${k.yon}`;
+  const [{ sira }] = await tx`SELECT coalesce(max(sira), 0) + 1 AS sira FROM erp.fatura WHERE firma_id = ${firmaId} AND yon = ${k.yon} AND evrak_turu <> 'iade'`;
   const no = satis ? faturaNo(firma.fatura_on_eki, Number(tarih.slice(0, 4)), sira) : g.belgeNo!;
   const [fa] = await tx`
-    INSERT INTO erp.fatura (firma_id, yon, senaryo, sira, no, cari_id, siparis_id, tarih, saat, ara_toplam, kdv_toplam, genel_toplam, aciklama, olusturan)
+    INSERT INTO erp.fatura (firma_id, yon, senaryo, sira, no, cari_id, siparis_id, tarih, saat, ara_toplam, kdv_toplam, genel_toplam, aciklama, olusturan, evrak_turu)
     VALUES (${firmaId}, ${k.yon}, ${senaryo}, ${sira}, ${no}, ${k.cariId}, ${k.siparis?.id ?? null}, ${tarih}, ${saat},
-            ${t.araToplam}, ${t.kdvToplam}, ${t.genelToplam}, ${g.aciklama ?? null}, ${yetki.kullaniciId})
+            ${t.araToplam}, ${t.kdvToplam}, ${t.genelToplam}, ${g.aciklama ?? null}, ${yetki.kullaniciId}, ${satis ? 'toptan' : 'alis'})
     RETURNING id, ettn`;
   const faturaSatirlari = kalemler.map((x, i) => ({
     fatura_id: fa.id, firma_id: firmaId, sira: i + 1, urun_id: x.urunId, siparis_satir_id: x.siparisSatirId,

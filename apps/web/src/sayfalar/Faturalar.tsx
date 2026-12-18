@@ -5,6 +5,7 @@ import { Ikon } from '../bilesenler/Ikon';
 import type { IzgaraSutunu } from '../bilesenler/IzgaraAraclari';
 import { AltPanel, Islem, IslemGrubu, ListeDuzeni, ListeSecenekleri, OzetSerit, SayfaSerit, SecenekKutusu, useKalici, useKisayollar, useListeIzgarasi } from '../bilesenler/ListeDuzeni';
 import type { Fatura, FaturaAyarGirdisi, FaturaDurumu, FaturaSenaryo } from '../api/tipler';
+import { ISTISNA_KODLARI, TEVKIFAT_KODLARI, satisFaturaTuru } from '@erp/ortak';
 
 const DURUM: Record<FaturaDurumu, { ad: string; sinif: string }> = {
   kesildi: { ad: 'Kesildi', sinif: '' }, gonderiliyor: { ad: 'Gönderiliyor', sinif: 'mavi' }, gonderildi: { ad: 'Alıcıya iletildi', sinif: 'mavi' },
@@ -199,13 +200,14 @@ export function FaturaDetaySayfasi({ id }: { id: string }) {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
-  useKisayollar({ Escape: () => git('faturalar') });
+  const liste = !f || f.yon === 'alis' ? 'faturalar' : f.evrakTuru === 'iade' ? 'satisiadeleri' : 'satisfaturalari';
+  useKisayollar({ Escape: () => git(liste) });
   const gonderilebilir = f && f.yon === 'satis' && f.senaryo !== 'KAGIT' && (f.durum === 'kesildi' || f.durum === 'hata');
 
   return (
     <>
-      <SayfaSerit ikon="fatura" baslik={f?.no ?? 'Fatura'} sayi={f && `${f.yon === 'satis' ? 'Satış' : 'Alış'} faturası · ${SENARYO[f.senaryo]}`}>
-        <button className="sade" onClick={() => git('faturalar')}>← Faturalar</button>
+      <SayfaSerit ikon="fatura" baslik={f?.no ?? 'Fatura'} sayi={f && `${f.yon === 'satis' ? satisFaturaTuru(f.evrakTuru).ad : 'Alış faturası'} · ${SENARYO[f.senaryo]}`}>
+        <button className="sade" onClick={() => git(liste)}>← {liste === 'faturalar' ? 'Faturalar' : liste === 'satisiadeleri' ? 'Satış iade fişleri' : 'Satış faturaları'}</button>
       </SayfaSerit>
       <Durum hata={hata} yukleniyor={!f && !hata} />
       {f && (
@@ -215,7 +217,7 @@ export function FaturaDetaySayfasi({ id }: { id: string }) {
             {izin('fatura.yaz') && f.durum === 'gonderildi' && <Islem ikon="yenile" yazi="Durumu sorgula" disabled={mesgul} onClick={() => islem(() => api.faturaDurum(firmaId, id))} />}
             {f.yon === 'satis' && f.senaryo !== 'KAGIT' && <Islem ikon="indir" yazi="XML indir" disabled={mesgul} onClick={xmlIndir} />}
             <Islem ikon="yazdir" yazi="Yazdır" kisayol="Ctrl+P" onClick={() => print()} />
-            <Islem ikon="kapat" yazi="Listeye dön" kisayol="Esc" onClick={() => git('faturalar')} />
+            <Islem ikon="kapat" yazi="Listeye dön" kisayol="Esc" onClick={() => git(liste)} />
           </IslemGrubu>
           <IslemGrubu anahtar="faturadetay.yardimci" baslik="Yardımcı işlemler">
             {f.siparisId && <Islem ikon="siparisler" yazi={`${f.siparisNo} siparişi`} onClick={() => git(`siparis-${f.siparisId}`)} />}
@@ -236,6 +238,12 @@ export function FaturaDetaySayfasi({ id }: { id: string }) {
               {f.siparisNo && <div><small>Sipariş</small><a href={`#siparis-${f.siparisId}`}>{f.siparisNo}</a></div>}
               {!!f.irsaliyeler?.length && <div><small>İrsaliye</small><span className="irs-baglar">{f.irsaliyeler.map((i) => <a key={i.id} href={`#irsaliye-${i.id}`}>{i.no}</a>)}</span></div>}
               <div><small>Tarih</small><b>{tarih(f.tarih)} {f.saat.slice(0, 5)}</b></div>
+              {f.depoAdi && <div><small>Depo</small><b>{f.depoAdi}</b></div>}
+              {f.satisPersoneli && <div><small>Satış personeli</small><b>{f.satisPersoneli}</b></div>}
+              {f.iadeNedeni && <div><small>İade nedeni</small><b>{f.iadeNedeni}</b></div>}
+              {f.iadeFaturaNo && <div><small>İade edilen fatura</small><b>{f.iadeFaturaNo}{f.iadeFaturaTarihi ? ` · ${tarih(f.iadeFaturaTarihi)}` : ''}</b></div>}
+              {f.istisnaKodu && <div><small>KDV istisnası</small><b>{f.istisnaKodu} {ISTISNA_KODLARI.find(([k]) => k === f.istisnaKodu)?.[1]}</b></div>}
+              {f.tevkifatKodu && <div><small>Tevkifat</small><b>{f.tevkifatKodu} {TEVKIFAT_KODLARI.find((k) => k.kod === f.tevkifatKodu)?.ad} ({f.tevkifatOrani ? `${Math.round(f.tevkifatOrani * 10)}/10` : ''})</b></div>}
             </div>
             <div className="scroll"><table className="stack veri-izgara sik">
               <thead><tr><th>Ürün</th><th className="s">Miktar</th><th className="s">Birim fiyat</th><th className="s">İsk.</th><th className="s">KDV</th><th className="s">Tutar</th></tr></thead>
@@ -248,7 +256,7 @@ export function FaturaDetaySayfasi({ id }: { id: string }) {
                 </tr>))}</tbody>
             </table></div>
             <div className="toplamlar">
-              <span>Matrah <b>{tl(f.araToplam)}</b></span><span>KDV <b>{tl(f.kdvToplam)}</b></span><span className="genel">Ödenecek <b>{tl(f.genelToplam)}</b></span>
+              <span>Matrah <b>{tl(f.araToplam)}</b></span><span>KDV <b>{tl(f.kdvToplam)}</b></span>{!!f.tevkifatTutari && <span>Tevkif edilen KDV <b>−{tl(f.tevkifatTutari)}</b></span>}<span className="genel">{f.evrakTuru === 'iade' ? 'İade tutarı' : 'Ödenecek'} <b>{tl(f.genelToplam)}</b></span>
             </div>
             {f.aciklama && <p className="not">{f.aciklama}</p>}
           </section>

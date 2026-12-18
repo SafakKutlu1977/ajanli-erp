@@ -4,7 +4,7 @@ export type BelgeTuru = 'acilis' | 'fatura' | 'tahsilat' | 'odeme' | 'iade' | 'd
 import type { CariSinifi, CekDurumu, CekTuru, CekYonu, FinansEvrakTuru, FinansHesapTuru, FinansSatirGirdisi } from '@erp/ortak';
 import type { CariKart } from '@erp/ortak';
 import type { BakiyeTuru, BaglantiTuru, MizanSatiri, MuhFisTuru, MuhKaynakTuru, MuhasebeAyari } from '@erp/ortak';
-export type StokHareketTuru = 'acilis' | 'giris' | 'cikis' | 'sayim_fazlasi' | 'sayim_eksigi' | 'fire' | 'transfer' | 'sevk' | 'kabul';
+export type StokHareketTuru = 'acilis' | 'giris' | 'cikis' | 'sayim_fazlasi' | 'sayim_eksigi' | 'fire' | 'transfer' | 'sevk' | 'kabul' | 'iade';
 export type Birim = 'ADET' | 'KG' | 'GR' | 'LT' | 'ML' | 'PAKET' | 'KOLI' | 'PORSIYON';
 
 export interface Ben {
@@ -202,7 +202,7 @@ export interface CariGirdisi {
 export interface CariHareketGirdisi { tarih?: string; belgeTuru: BelgeTuru; belgeNo?: string; aciklama?: string; borc: number; alacak: number; vade?: string }
 export interface DepoGirdisi { kod: string; ad: string; subeId?: string }
 export interface StokHareketGirdisi {
-  depoId: string; urunId: string; tur: Exclude<StokHareketTuru, 'transfer' | 'sevk' | 'kabul'>; miktar: number;
+  depoId: string; urunId: string; tur: Exclude<StokHareketTuru, 'transfer' | 'sevk' | 'kabul' | 'iade'>; miktar: number;
   birimMaliyet?: number; lotNo?: string; skt?: string; belgeNo?: string; aciklama?: string;
 }
 export type EvrakTuru = 'acilis' | 'giris' | 'cikis' | 'fire' | 'sayim' | 'transfer';
@@ -322,12 +322,19 @@ export interface TeslimGirdisi { satirlar: { satirId: string; miktar: number }[]
 export type FaturaDurumu = 'kesildi' | 'gonderiliyor' | 'gonderildi' | 'kabul' | 'red' | 'hata' | 'iptal';
 export type FaturaSenaryo = 'TEMELFATURA' | 'TICARIFATURA' | 'EARSIVFATURA' | 'KAGIT';
 export interface Fatura {
-  id: string; yon: 'satis' | 'alis'; senaryo: FaturaSenaryo; tip: 'SATIS' | 'IADE'; no: string; ettn: string; tarih: string; saat: string;
+  id: string; yon: 'satis' | 'alis'; senaryo: FaturaSenaryo; tip: GibFaturaTipi; no: string; ettn: string; tarih: string; saat: string;
   cariId: string; cariUnvan: string; cariVergiNo: string | null; siparisId: string | null; siparisNo: string | null; paraBirimi: string;
   araToplam: number; kdvToplam: number; genelToplam: number; aciklama: string | null; durum: FaturaDurumu;
   entegrator: string | null; entegratorMesaj: string | null; gonderimZamani: string | null;
+  /** Satış fatura türü (toptan, ihracat, iade…); alış faturalarında 'alis'. */
+  evrakTuru?: SatisFaturaTuru | 'alis'; cariKodu?: string | null; depoId?: string | null; depoAdi?: string | null;
+  satisPersoneliId?: string | null; satisPersoneli?: string | null; iadeNedeniId?: string | null; iadeNedeni?: string | null;
+  istisnaKodu?: string | null; tevkifatKodu?: string | null; tevkifatOrani?: number; tevkifatTutari?: number;
+  iadeFaturaNo?: string | null; iadeFaturaTarihi?: string | null;
 }
-export interface FaturaSatir { id: string; sira: number; urunId: string; urunKodu: string; urunAdi: string; birim: string; miktar: number; birimFiyat: number; iskontoOrani: number; kdvOrani: number; tutar: number }
+export interface FaturaSatir { id: string; sira: number; urunId: string; urunKodu: string; urunAdi: string; birim: string; miktar: number; birimFiyat: number; iskontoOrani: number; kdvOrani: number; tutar: number; aciklama?: string | null }
+export interface SatisTanim { id: string; tur: SatisTanimTuru; kod: string; ad: string; telefon: string | null; eposta: string | null; aktif: boolean }
+export interface SatisRaporSatiri { anahtar: string; evrakSayisi: number; miktar: number; satis: number; iade: number; net: number; kdv: number }
 export type FaturaDetay = Fatura & { satirlar: FaturaSatir[]; irsaliyeler?: { id: string; no: string; tarih: string }[] };
 export interface FaturaAyarlari {
   firma: { unvan: string; vergiNo: string; vergiDairesi: string | null; adres: string | null; il: string | null; ilce: string | null; faturaOnEki: string | null; irsaliyeOnEki?: string | null };
@@ -341,6 +348,7 @@ export interface FaturaAyarGirdisi {
 export type { SevkiyatDurumu, ToplamaSatiri } from '@erp/ortak';
 export type { SirketBilgileri, SirketBilgileriGirdisi, SirketKunye } from '@erp/ortak';
 import type { SirketBilgileri, SirketBilgileriGirdisi } from '@erp/ortak';
+import type { GibFaturaTipi, SatisFaturaGirdisi, SatisFaturaTuru, SatisRaporGrubu, SatisTanimTuru } from '@erp/ortak';
 import type { SevkiyatDurumu, ToplamaSatiri } from '@erp/ortak';
 export type EIrsaliyeDurumu = 'hazir' | 'gonderiliyor' | 'gonderildi' | 'kabul' | 'red' | 'hata';
 export interface Arac {
@@ -450,7 +458,11 @@ export interface Api {
   irsaliyeIptal(firmaId: string, id: string): Promise<IrsaliyeDetay>;
   irsaliyeBelgeXml(firmaId: string, id: string): Promise<string>;
   irsaliyelerdenFatura(firmaId: string, g: { irsaliyeIdler: string[]; tarih?: string; aciklama?: string; belgeNo?: string }): Promise<FaturaDetay>;
-  faturalar(firmaId: string, f?: { yon?: 'satis' | 'alis' }): Promise<Fatura[]>;
+  faturalar(firmaId: string, f?: { yon?: 'satis' | 'alis'; evrakTuru?: string; haric?: string }): Promise<Fatura[]>;
+  satisFaturasiKes(firmaId: string, g: SatisFaturaGirdisi): Promise<FaturaDetay>;
+  satisTanimlari(firmaId: string, tur?: SatisTanimTuru): Promise<SatisTanim[]>;
+  satisTanimKaydet(firmaId: string, g: { tur: SatisTanimTuru; kod: string; ad: string; telefon?: string | null; eposta?: string | null; aktif?: boolean }, id?: string): Promise<SatisTanim>;
+  satisRaporu(firmaId: string, q: { grup: SatisRaporGrubu; baslangic?: string; bitis?: string; evrakTuru?: string }): Promise<SatisRaporSatiri[]>;
   araclar(firmaId: string): Promise<Arac[]>;
   aracKaydet(firmaId: string, g: AracGirdisi, id?: string): Promise<Arac>;
   sevkiyatlar(firmaId: string, f?: { durum?: string; siparisId?: string }): Promise<Sevkiyat[]>;

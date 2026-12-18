@@ -37,7 +37,7 @@ export async function devreyeAlmaVerisi(api: Api, firmaId: string, izin: (i: str
     const yok = (k?: string) => !k || !plan.has(k);
     muhasebe = {
       hesapSayisi: hesaplar.length, otomatik: muhAyar.otomatik,
-      eksikBaglanti: MUHASEBE_AYAR_ALANLARI.filter((a) => yok(muhAyar.hesaplar[a.ad])).length,
+      eksikBaglanti: MUHASEBE_AYAR_ALANLARI.filter((a) => !a.istege && yok(muhAyar.hesaplar[a.ad])).length,
       eksikKdv: KDV_ORANLARI.reduce<number>((t, o) => {
         const k = muhAyar.kdv[o] ?? {};
         return t + (o === 0 ? [k.satis] : [k.satis, k.hesaplanan, k.indirilecek]).filter(yok).length;

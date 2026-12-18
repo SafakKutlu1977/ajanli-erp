@@ -22,9 +22,10 @@ export function DurumEtiketi({ durum }: { durum: SiparisDurumu }) {
 export interface FormSatiri { urunId: string; miktar: string; birimFiyat: string; iskontoOrani: string; elle?: boolean; kaynak?: string }
 export const bosSatir = (): FormSatiri => ({ urunId: '', miktar: '1', birimFiyat: '', iskontoOrani: '0' });
 
-export function Siparisler() {
+/** gorunum: Satış menüsündeki "Güncel sipariş" (açık siparişler) ve "Kısmi sipariş" (kısmen teslim edilmiş) listeleri. */
+export function Siparisler({ gorunum }: { gorunum?: 'guncel' | 'kismi' } = {}) {
   const { api, firmaId, izin, git } = useBaglam();
-  const [tur, setTur] = useState<SiparisTuru>(() => (sessionStorage.getItem('erp.siparis.tur') as SiparisTuru) || 'satis');
+  const [tur, setTur] = useState<SiparisTuru>(() => (gorunum ? 'satis' : (sessionStorage.getItem('erp.siparis.tur') as SiparisTuru) || 'satis'));
   const [acik, setAcik] = useState(false);
   const [altGoster, setAltGoster] = useKalici('erp.siparisliste.alt', true);
   const [kapananlar, setKapananlar] = useKalici('erp.siparisliste.kapanan', true);
@@ -50,7 +51,8 @@ export function Siparisler() {
   ];
   const iz = useListeIzgarasi<Siparis>({
     ad: 'siparisliste', satirlar: veri, sutunlar, gizli: ['aciklama', 'ara', 'kdv', 'teslimTarihi'], kimlik: (x) => x.id, ac: (x) => git(`siparis-${x.id}`),
-    ekKosul: (x) => kapananlar || (x.durum !== 'tamamlandi' && x.durum !== 'iptal'),
+    ekKosul: (x) => (gorunum === 'kismi' ? x.durum === 'kismi' : gorunum === 'guncel' ? x.durum === 'onaylandi' || x.durum === 'kismi'
+      : kapananlar || (x.durum !== 'tamamlandi' && x.durum !== 'iptal')),
     satirSinifi: (x) => (x.durum === 'iptal' ? 'soluk' : ''),
     altBilgi: (l) => <>Toplam <b>{tl(l.reduce((t, x) => t + x.genelToplam, 0))}</b></>,
     bosMetin: `Henüz ${TUR_ADI[tur].toLocaleLowerCase('tr')} siparişi yok.`,
@@ -70,8 +72,8 @@ export function Siparisler() {
 
   return (
     <>
-      <SayfaSerit ikon="siparisler" baslik="Siparişler" sayi={`${iz.liste.length} kayıt`}>
-        <div className="secmeli sekme" role="tablist">
+      <SayfaSerit ikon="siparisler" baslik={gorunum === 'kismi' ? 'Kısmi sipariş listesi' : gorunum === 'guncel' ? 'Güncel sipariş listesi' : 'Siparişler'} sayi={`${iz.liste.length} kayıt`}>
+        <div className="secmeli sekme" role="tablist" hidden={!!gorunum}>
           {(['satis', 'satinalma'] as const).map((t) => (
             <button key={t} role="tab" aria-selected={tur === t} className={tur === t ? 'secili' : ''} onClick={() => turSec(t)}>
               <Ikon ad={t === 'satis' ? 'satis' : 'satinalma'} />{TUR_ADI[t]}

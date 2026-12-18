@@ -55,7 +55,7 @@ export const maliKalemKoduMu = (k: string): boolean => MALI_KALEM_KODLARI.includ
 
 export interface MaliCari { id: string; kod: string; unvan: string; tur: 'musteri' | 'tedarikci' | 'her_ikisi' }
 export interface MaliCariHareketi { cariId: string; tarih: string; borc: number; alacak: number }
-export interface MaliFaturasi { yon: 'satis' | 'alis'; tip: 'SATIS' | 'IADE'; tarih: string; kdvToplam: number; durum: string }
+export interface MaliFaturasi { yon: 'satis' | 'alis'; tip: string; tarih: string; kdvToplam: number; durum: string }
 export interface MaliStokSatiri { hesapTuru: string | null; kategori: string | null; tutar: number }
 export interface MaliElleKalem { kod: string; tutar: number; aciklama?: string | null }
 

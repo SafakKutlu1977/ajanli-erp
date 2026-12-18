@@ -131,13 +131,14 @@ export interface MuhasebeAyari {
   kdv: Partial<Record<`${KdvOrani}`, KdvBaglantisi>>;
 }
 
-export interface AyarAlani { ad: string; baslik: string; grup: string; aciklama?: string }
+export interface AyarAlani { ad: string; baslik: string; grup: string; aciklama?: string; /** Boş bırakılabilir; boşsa yedek hesap kullanılır. */ istege?: boolean }
 export const MUHASEBE_AYAR_ALANLARI: AyarAlani[] = [
   { ad: 'musteriAna', baslik: 'Müşteri ana hesabı', grup: 'Cari', aciklama: 'Müşteri kartında hesap yoksa bunun altında açılır.' },
   { ad: 'tedarikciAna', baslik: 'Tedarikçi ana hesabı', grup: 'Cari', aciklama: 'Tedarikçi kartında hesap yoksa bunun altında açılır.' },
   { ad: 'stok', baslik: 'Stok hesabı', grup: 'Stok' },
   { ad: 'satis', baslik: 'Satış hesabı', grup: 'Stok', aciklama: 'KDV oranına özel satış hesabı yoksa kullanılır.' },
   { ad: 'satisIade', baslik: 'Satıştan iade hesabı', grup: 'Stok' },
+  { ad: 'yurtdisiSatis', baslik: 'Yurt dışı satışlar hesabı', grup: 'Stok', istege: true, aciklama: 'İhracat faturaları (ör. 601.01). Boşsa %0 KDV satış hesabı kullanılır.' },
   { ad: 'fire', baslik: 'Fire / zayi hesabı', grup: 'Stok' },
   { ad: 'sayimFazlasi', baslik: 'Sayım fazlası hesabı', grup: 'Stok' },
   { ad: 'sayimEksigi', baslik: 'Sayım eksiği hesabı', grup: 'Stok' },
@@ -333,6 +334,9 @@ export class HesapCozucu {
   satis(u: UrunMuh, kdv: number) {
     return this.muavin(this.bag(u, 'satis') || this.ayar.kdv[`${kdv as KdvOrani}`]?.satis || this.ayar.hesaplar.satis, `${u.kod} ${u.ad} satış hesabı`);
   }
+  yurtdisiSatis(u: UrunMuh) {
+    return this.ayar.hesaplar.yurtdisiSatis ? this.genel('yurtdisiSatis', 'Yurt dışı satışlar hesabı') : this.satis(u, 0);
+  }
   satisIade(u: UrunMuh) { return this.muavin(this.bag(u, 'satisIade') || this.ayar.hesaplar.satisIade, `${u.kod} ${u.ad} satış iade hesabı`); }
   fire(u: UrunMuh) { return this.muavin(this.bag(u, 'fire') || this.ayar.hesaplar.fire, `${u.kod} ${u.ad} fire hesabı`); }
   kdv(oran: number, tur: keyof KdvBaglantisi) {
@@ -382,6 +386,10 @@ function taslak(c: HesapCozucu, tur: MuhFisTuru, tarih: string, aciklama: string
 
 export interface FaturaMuh {
   yon: 'satis' | 'alis'; tip: 'SATIS' | 'IADE'; no: string; tarih: string; cari: CariMuh; durum?: string;
+  /** Satış fatura türü (toptan, ihracat, alis_fiyat_farki, tevkifatli, iade…). */
+  evrakTuru?: string | null;
+  /** Tevkifatlı satışta KDV'nin alıcıca ödenen oranı (0,5 = 5/10). */
+  tevkifatOrani?: number | null;
   satirlar: { urun: UrunMuh; tutar: number; kdvOrani: number }[];
 }
 
@@ -392,11 +400,17 @@ export function faturaFisi(f: FaturaMuh, c: HesapCozucu): FisTaslagi {
   const aciklama = `${f.no} ${f.cari.unvan}`;
   let toplam = 0;
   for (const x of f.satirlar) {
-    const kdv = yuvarla(x.tutar * x.kdvOrani / 100);
+    const tamKdv = yuvarla(x.tutar * x.kdvOrani / 100);
+    // Tevkifatta KDV'nin tevkif edilen kısmı alıcı tarafından beyan edilir; satıcı yalnızca kalanı hesaplar.
+    const kdv = f.tevkifatOrani ? yuvarla(tamKdv - yuvarla(tamKdv * f.tevkifatOrani)) : tamKdv;
     toplam += x.tutar + kdv;
     const B = (kod: string | undefined, t: number) => s.push({ hesapKodu: kod ?? '', aciklama, borc: t, alacak: 0 });
     const A = (kod: string | undefined, t: number) => s.push({ hesapKodu: kod ?? '', aciklama, borc: 0, alacak: t });
-    if (f.yon === 'satis' && f.tip === 'SATIS') { A(c.satis(x.urun, x.kdvOrani), x.tutar); if (kdv) A(c.kdv(x.kdvOrani, 'hesaplanan'), kdv); }
+    if (f.yon === 'satis' && f.tip === 'SATIS') {
+      // Satınalma fiyat farkı tedarikçiye kesilir: stok maliyetini düşürür. İhracat yurt dışı satışlara gider.
+      const gelir = f.evrakTuru === 'alis_fiyat_farki' ? c.stok(x.urun) : f.evrakTuru === 'ihracat' ? c.yurtdisiSatis(x.urun) : c.satis(x.urun, x.kdvOrani);
+      A(gelir, x.tutar); if (kdv) A(c.kdv(x.kdvOrani, 'hesaplanan'), kdv);
+    }
     if (f.yon === 'satis' && f.tip === 'IADE') { B(c.satisIade(x.urun), x.tutar); if (kdv) B(c.kdv(x.kdvOrani, 'satisIadeKdv'), kdv); }
     if (f.yon === 'alis' && f.tip === 'SATIS') { B(c.stok(x.urun), x.tutar); if (kdv) B(c.kdv(x.kdvOrani, 'indirilecek'), kdv); }
     if (f.yon === 'alis' && f.tip === 'IADE') { A(c.stok(x.urun), x.tutar); if (kdv) A(c.kdv(x.kdvOrani, 'hesaplanan'), kdv); }
