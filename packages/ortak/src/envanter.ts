@@ -15,7 +15,8 @@ export type Aktiflik = 'aktif' | 'pasif' | 'tumu';
 export type EnvanterSiralamasi = 'kod' | 'ad' | 'miktar' | 'tutar';
 
 /** Maliyetinden alış ortalaması hesaplanan hareket türleri. */
-export const ALIS_HAREKETLERI = ['acilis', 'giris', 'kabul'] as const;
+/** Maliyeti alış (giriş) maliyeti sayılan hareketler; üretim girişi üretim maliyetiyle girer. */
+export const ALIS_HAREKETLERI = ['acilis', 'giris', 'kabul', 'uretim_giris'] as const;
 
 export interface EnvanterSecenekleri {
   tarih: string;

@@ -140,6 +140,23 @@ export const EKRANLAR: Record<string, EkranBilgisi> = {
       { metin: 'Sefer yola çıkınca tüm sevkiyatlar yola çıkar ve irsaliyeleri kesilir. Her durakta teslim kaydedilir, sefer kapanınca maliyet sevkiyatlara dağıtılır.' },
     ],
   },
+  uretim: {
+    baslik: 'Üretim',
+    adimlar: [
+      { metin: 'Üretim reçetesi, bir mamulün hangi malzemelerden ne kadar tüketilerek üretildiğini tanımlar. Tolerans yüzdesi ve sabit tüketim satır bazında girilir.' },
+      { metin: 'Üretim fişi reçeteden açılır: miktarı, depoları, parti numarasını ve son kullanma tarihini belirlersiniz. İhtiyaç listesi eksik malzemeyi önceden gösterir.', hedef: '.islemler' },
+      { metin: 'Üretim kaydı girişinde her tartım ya da adet bir kayıttır ve GS1 karekodlu etiketi basılır. Palet için taşıyıcı açarsanız SSCC etiketi de çıkar.' },
+      { metin: 'Fiş tamamlanınca malzemeler FEFO ile stoktan düşer, mamul üretim maliyetiyle lot ve SKT bilgisiyle stoğa girer, muhasebe fişi kendiliğinden kesilir.' },
+    ],
+  },
+  uretimKayit: {
+    baslik: 'Üretim kaydı girişi',
+    adimlar: [
+      { metin: 'Üstten üretim fişini seçin. Planlanan, üretilen ve kalan miktar sayaçlarda görünür.' },
+      { metin: 'Kg bazlı reçetede brüt tartımı ve darayı girin, net ağırlık etikete (310n) yazılır. Adetli üründe kayıt başına miktar ve etiket adedini girin.' },
+      { metin: 'F2 ya da Enter kaydı alır ve etiketi yazdırır. Etiket GTIN, üretim tarihi, son kullanma, parti ve seri numarasını GS1 DataMatrix karekodla taşır.' },
+    ],
+  },
   sevkiyat: {
     baslik: 'Sevkiyat panosu',
     adimlar: [
@@ -413,6 +430,8 @@ export function ekranAnahtari(rota: string): string {
   if (rota.startsWith('stok')) return 'stok';
   if (rota === 'wms' || rota.startsWith('wms-')) return 'wms';
   if (rota === 'tms' || rota.startsWith('tms-')) return 'tms';
+  if (rota === 'uretim-kayit' || rota.startsWith('uretim-kayit-')) return 'uretimKayit';
+  if (rota === 'uretim' || rota.startsWith('uretim-')) return 'uretim';
   if (rota === 'analiz-kalemler') return 'analizKalem';
   if (rota === 'analiz-maliyet') return 'maliyet';
   if (rota === 'analiz-maliyetayar') return 'maliyetAyar';

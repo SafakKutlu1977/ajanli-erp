@@ -24,9 +24,9 @@ export const MUH_FIS_TURLERI: Record<MuhFisTuru, { ad: string; onEk: string }> =
 };
 export const muhFisNo = (tur: MuhFisTuru, yil: number, sira: number) => `${MUH_FIS_TURLERI[tur].onEk}-${yil}-${String(sira).padStart(5, '0')}`;
 
-export type MuhKaynakTuru = 'fatura' | 'finans' | 'stok' | 'cari' | 'ik';
+export type MuhKaynakTuru = 'fatura' | 'finans' | 'stok' | 'cari' | 'ik' | 'uretim';
 export const MUH_KAYNAK_TURLERI: Record<MuhKaynakTuru, string> = {
-  fatura: 'Fatura', finans: 'Finans evrakı', stok: 'Stok evrakı', cari: 'Cari hareket', ik: 'İK fişi',
+  fatura: 'Fatura', finans: 'Finans evrakı', stok: 'Stok evrakı', cari: 'Cari hareket', ik: 'İK fişi', uretim: 'Üretim fişi',
 };
 
 export interface MuhHesap { kod: string; ad: string; bakiyeTuru: BakiyeTuru; aktif?: boolean; aciklama?: string | null }
@@ -156,6 +156,9 @@ export const MUHASEBE_AYAR_ALANLARI: AyarAlani[] = [
   { ad: 'ucretGv', baslik: 'Ödenecek gelir vergisi', grup: 'İnsan kaynakları', aciklama: 'Ücret gelir vergisi stopajı (ör. 360.01).' },
   { ad: 'ucretDv', baslik: 'Ödenecek damga vergisi', grup: 'İnsan kaynakları', aciklama: 'Ücret damga vergisi (ör. 360.03).' },
   { ad: 'odenecekSgk', baslik: 'Ödenecek SGK primleri', grup: 'İnsan kaynakları', aciklama: 'İşçi ve işveren SGK, işsizlik primleri (ör. 361.01).' },
+  { ad: 'uretimMadde', baslik: 'Direkt ilk madde ve malzeme giderleri', grup: 'Üretim', aciklama: 'Üretimde tüketilen hammaddeler (ör. 710.01).' },
+  { ad: 'uretimMaddeYansitma', baslik: 'Direkt ilk madde yansıtma', grup: 'Üretim', aciklama: 'Mamul stoğuna aktarılan malzeme maliyeti (ör. 711.01).' },
+  { ad: 'uretimGiderYansitma', baslik: 'Genel üretim giderleri yansıtma', grup: 'Üretim', aciklama: 'Mamule yüklenen işletme ve ek giderler (ör. 731.01).' },
   { ad: 'personelKesinti', baslik: 'Personel kesintileri', grup: 'İnsan kaynakları', aciklama: 'Avans, icra, BES gibi ücretten yapılan kesintiler (ör. 336.01).' },
 ];
 
@@ -167,6 +170,7 @@ export const VARSAYILAN_MUHASEBE_AYARI: MuhasebeAyari = {
     sayimFazlasi: '397.01', sayimEksigi: '197.01', stokGirisKarsi: '397.01', stokCikisKarsi: '621.01',
     kasa: '100.01', banka: '102.01', pos: '108.01', alinanCek: '101.01', verilenCek: '103.01', acilisKarsi: '549.01', sorumluKdv: '360.02',
     personelGider: '770.01', odenecekUcret: '335.01', ucretGv: '360.01', ucretDv: '360.03', odenecekSgk: '361.01', personelKesinti: '336.01',
+    uretimMadde: '710.01', uretimMaddeYansitma: '711.01', uretimGiderYansitma: '731.01',
   },
   kdv: {
     0: { satis: '600.00' },
@@ -230,6 +234,10 @@ export const STANDART_HESAP_PLANI: [string, string][] = [
   ['653', 'KOMİSYON GİDERLERİ (-)'], ['653.01', 'POS KOMİSYONLARI'],
   ['659', 'DİĞER OLAĞAN GİDER VE ZARARLAR (-)'], ['659.01', 'DİĞER OLAĞAN GİDERLER'],
   ['689', 'DİĞER OLAĞANDIŞI GİDER VE ZARARLAR (-)'], ['689.01', 'FİRE VE ZAYİATLAR'],
+  ['710', 'DİREKT İLK MADDE VE MALZEME GİDERLERİ'], ['710.01', 'DİREKT İLK MADDE VE MALZEME GİDERLERİ'],
+  ['711', 'DİREKT İLK MADDE VE MALZEME YANSITMA HESABI'], ['711.01', 'DİREKT İLK MADDE VE MALZEME YANSITMA'],
+  ['730', 'GENEL ÜRETİM GİDERLERİ'], ['730.01', 'GENEL ÜRETİM GİDERLERİ'],
+  ['731', 'GENEL ÜRETİM GİDERLERİ YANSITMA HESABI'], ['731.01', 'GENEL ÜRETİM GİDERLERİ YANSITMA'],
   ['760', 'PAZARLAMA SATIŞ VE DAĞITIM GİDERLERİ'], ['760.01', 'PAZARLAMA GİDERLERİ'],
   ['770', 'GENEL YÖNETİM GİDERLERİ'], ['770.01', 'PERSONEL GİDERLERİ'], ['770.02', 'KİRA GİDERLERİ'], ['770.03', 'ELEKTRİK, SU, DOĞALGAZ'], ['770.04', 'DİĞER GENEL YÖNETİM GİDERLERİ'],
   ['780', 'FİNANSMAN GİDERLERİ'], ['780.01', 'BANKA FAİZ VE MASRAFLARI'],
@@ -485,6 +493,41 @@ export function stokFisi(e: StokEvrakMuh, c: HesapCozucu): FisTaslagi {
   }
   if (!s.length && !c.hatalar.length) return bos;
   return taslak(c, e.tur === 'acilis' ? 'acilis' : 'mahsup', e.tarih, bos.aciklama, s);
+}
+
+export interface UretimFisMuh {
+  no: string; tarih: string;
+  mamul: { urun: UrunMuh; miktar: number };
+  tuketim: { urun: UrunMuh; miktar: number; birimMaliyet: number }[];
+  /** Mamule yüklenen işletme ve ek giderler. */
+  gider: number;
+}
+
+/**
+ * Üretim fişi (7/A): tüketilen malzemeler 710'a (stoktan çıkış), mamul maliyetiyle stoğa girer;
+ * karşılığı 711 (malzeme) ve 731 (genel üretim gideri) yansıtma hesaplarıdır.
+ */
+export function uretimFisi(e: UretimFisMuh, c: HesapCozucu): FisTaslagi {
+  const aciklama = `Üretim fişi ${e.no}`;
+  const bos: FisTaslagi = { tur: 'mahsup', tarih: e.tarih, aciklama, satirlar: [], yeniHesaplar: [], hatalar: [], gerekmez: true };
+  const s: FisSatiri[] = [];
+  let malzeme = 0;
+  for (const x of e.tuketim) {
+    const t = yuvarla(x.miktar * x.birimMaliyet);
+    if (!t) continue;
+    malzeme = yuvarla(malzeme + t);
+    const metin = `${e.no} ${x.urun.kod} üretime çıkış`;
+    s.push({ hesapKodu: c.genel('uretimMadde', 'Direkt ilk madde ve malzeme gideri hesabı') ?? '', aciklama: metin, borc: t, alacak: 0 });
+    s.push({ hesapKodu: c.stok(x.urun) ?? '', aciklama: metin, borc: 0, alacak: t });
+  }
+  const gider = yuvarla(e.gider);
+  const toplam = yuvarla(malzeme + gider);
+  if (!toplam) return bos;
+  const metin = `${e.no} ${e.mamul.urun.kod} üretim girişi`;
+  s.push({ hesapKodu: c.stok(e.mamul.urun) ?? '', aciklama: metin, borc: toplam, alacak: 0 });
+  if (malzeme) s.push({ hesapKodu: c.genel('uretimMaddeYansitma', 'Direkt ilk madde yansıtma hesabı') ?? '', aciklama: metin, borc: 0, alacak: malzeme });
+  if (gider) s.push({ hesapKodu: c.genel('uretimGiderYansitma', 'Genel üretim giderleri yansıtma hesabı') ?? '', aciklama: metin, borc: 0, alacak: gider });
+  return taslak(c, 'mahsup', e.tarih, aciklama, s);
 }
 
 export interface CariHareketMuh {

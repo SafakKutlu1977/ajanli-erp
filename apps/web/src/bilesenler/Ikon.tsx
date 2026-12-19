@@ -53,6 +53,8 @@ const YOLLAR: Record<string, string> = {
   ara: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5 20 20',
   depo: 'M3 10l9-6 9 6v10H3zM7 20v-7h10v7M7 16h10',
   asagi: 'M6 9l6 6 6-6',
+  uretim: 'M3 21V11l5 3v-3l5 3V5h4v16zM3 21h18M17 9h4v12M7 17h2M12 17h2',
+  karekod: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM6.5 6.5v1M16.5 6.5v1M6.5 16.5v1M14 14h2v2h-2zM18 14h2M14 18v2M17 17h3v3h-3z',
   raf: 'M4 3v18M20 3v18M4 9h16M4 15h16M7 6h3v3H7zM13 12h4v3h-4zM8 18h3v2H8z',
   rota: 'M6 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM8 18h7.5a3 3 0 0 0 0-6h-7a3 3 0 0 1 0-6H16',
   teklif: 'M6 3h9l4 4v14H6zM14.5 3v4.5H19M9.5 18l5-7M10 11.5h.01M14 17.5h.01',

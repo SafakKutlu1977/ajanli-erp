@@ -1,5 +1,6 @@
 import type { IkApi } from './ikTipler';
 import type { LojistikApi } from './lojistikTipler';
+import type { UretimApi } from './uretimTipler';
 import type { EBelgeSeriTuru, EvrakNumaraTuru } from '@erp/ortak';
 export type FirmaTuru = 'merkez' | 'franchise' | 'bagimsiz';
 export type CariTuru = 'musteri' | 'tedarikci' | 'her_ikisi';
@@ -7,7 +8,7 @@ export type BelgeTuru = 'acilis' | 'fatura' | 'tahsilat' | 'odeme' | 'iade' | 'd
 import type { CariSinifi, CekDurumu, CekTuru, CekYonu, FinansEvrakTuru, FinansHesapTuru, FinansSatirGirdisi } from '@erp/ortak';
 import type { CariKart } from '@erp/ortak';
 import type { BakiyeTuru, BaglantiTuru, MizanSatiri, MuhFisTuru, MuhKaynakTuru, MuhasebeAyari } from '@erp/ortak';
-export type StokHareketTuru = 'acilis' | 'giris' | 'cikis' | 'sayim_fazlasi' | 'sayim_eksigi' | 'fire' | 'transfer' | 'sevk' | 'kabul' | 'iade';
+export type StokHareketTuru = 'acilis' | 'giris' | 'cikis' | 'sayim_fazlasi' | 'sayim_eksigi' | 'fire' | 'transfer' | 'sevk' | 'kabul' | 'iade' | 'uretim_giris' | 'uretim_cikis';
 export type Birim = 'ADET' | 'KG' | 'GR' | 'LT' | 'ML' | 'PAKET' | 'KOLI' | 'PORSIYON';
 
 export interface Ben {
@@ -406,7 +407,7 @@ export interface AjanYaniti {
 export interface AktarimIstegi { satirlar: HamSatir[]; kaydet: boolean; depoId?: string; kaynak?: string }
 
 /** Arayüzün ihtiyaç duyduğu tüm sunucu işlemleri. Gerçek API ve demo aynı arayüzü uygular. */
-export interface Api extends IkApi, LojistikApi {
+export interface Api extends IkApi, LojistikApi, UretimApi {
   giris(eposta: string, parola: string): Promise<void>;
   cikis(): void;
   oturumVar(): boolean;
