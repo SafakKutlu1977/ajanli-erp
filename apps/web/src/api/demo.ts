@@ -27,6 +27,7 @@ import { ikDemo, type IkDurumu } from './ikDemo';
 import { demoLojistik, type LojistikDurumu } from './lojistikDemo';
 import { uretimDemo, type UretimDurumuDemo } from './uretimDemo';
 import { eksikUstHesaplar, hesapSatiriDogrula } from '@erp/ortak';
+import { DEMO_GUNCELLENDI } from './olaylarDemo';
 import type { MaliAnalizSorgusu, MaliKalemGirdisi, FinansEvrakGirdisi, FinansEvrakDetay, FinansHareket, FinansHesap, CekSenet } from './tipler';
 import { FINANS_EVRAK_TURLERI, acikKalemler, babsHesapla, cariBelgeTuru, finansEvrakHatasi, finansEvrakNo, kurus, tutarYaz, type CariSinifi, type CekDurumu, type CekTuru, type CekYonu, type FinansEvrakTuru, type FinansHesapTuru, type FinansSatirGirdisi, type SatirCozumu } from '@erp/ortak';
 
@@ -101,6 +102,7 @@ interface Durum extends MuhasebeDurumu, IkDurumu, LojistikDurumu {
 
 export const DEMO_PAROLA = 'demo';
 const ANAHTAR = 'erp.demo.v9';
+
 const OTURUM = 'erp.demo.oturum';
 
 const KULLANICILAR: Kullanici[] = [
@@ -323,6 +325,16 @@ export function demoApi(): Api & { sifirla(): void } {
   try { oturum = KULLANICILAR.find((k) => k.id === localStorage.getItem(OTURUM)); } catch { /* yok say */ }
 
   const kaydet = () => { try { localStorage.setItem(ANAHTAR, JSON.stringify(d)); } catch { /* yok say */ } };
+  // Önizleme aynı anda birden çok sekmede/pencerede açık olabilir. Biri kaydedince ötekiler bellekteki eski
+  // veriyle çalışmaya devam edip sonraki kayıtta yeniyi ezmesin: başka sekmenin kaydı hemen belleğe alınır.
+  try {
+    addEventListener('storage', (e) => {
+      if (e.key !== ANAHTAR || !e.newValue) return;
+      try { d = JSON.parse(e.newValue); } catch { return; }
+      d.araclar ??= []; d.sevkiyatlar ??= []; d.fiyatGruplari ??= []; d.evraklar ??= [];
+      dispatchEvent(new Event(DEMO_GUNCELLENDI));
+    });
+  } catch { /* yok say */ }
   const yeniId = () => `x${++d.sayac}`;
   const bekle = <T,>(v: T) => new Promise<T>((r) => setTimeout(() => r(structuredClone(v)), 120));
   const hata = (durum: number, kod: string, mesaj: string) => new ApiHatasi(durum, kod, mesaj);
