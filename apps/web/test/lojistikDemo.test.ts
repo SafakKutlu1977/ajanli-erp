@@ -79,6 +79,17 @@ describe('demo WMS ve TMS', () => {
     expect(await stokU()).toBe(depoOnce - 5);
   });
 
+  it('sayım: yerleşmemiş stok istenirse sıfırlanır, depo stoğu sayılan miktara eşitlenir', async () => {
+    const stokU = async () => (await api.stok(F)).find((s) => s.depoId === 'd-ana' && s.urunId === 'u1')?.miktar ?? 0;
+    const yerlesmemis = (await api.wmsMutabakat(F, 'd-ana')).find((x) => x.urunId === 'u1')!.fark;
+    expect(yerlesmemis).toBeGreaterThan(0);
+    const g = await api.wmsSayimGorevi(F, { depoId: 'd-ana', urunId: 'u1', korSayim: false, stogaYansit: true });
+    await api.wmsSayimGir(F, g.id, g.satirlar.map((s) => ({ satirId: s.id, sayilan: 100 })));
+    await api.wmsGorevTamamla(F, g.id, { stogaYansit: true, yerlesmemisSifirla: true });
+    expect(await stokU()).toBe(100 * g.satirlar.length);
+    expect((await api.wmsMutabakat(F, 'd-ana')).find((x) => x.urunId === 'u1')).toBeUndefined();
+  });
+
   it('TMS: sefer planla, sevkiyat sefer dışında yola çıkamaz, çıkış/teslim/dönüş maliyeti dağıtılır', async () => {
     await api.sevkiyatTopla(F, 'sv2', [{ satirId: 'sv2-1', toplanan: 400 }, { satirId: 'sv2-2', toplanan: 1000 }]);
     expect((await api.tmsPlanlanacak(F)).map((x) => x.id)).toContain('sv2');

@@ -201,4 +201,21 @@ describe('wms', () => {
     const h = (await o.istek(merkez, 'GET', w(`/hareketler?gorevId=${g.id}`))).json();
     expect(h.map((x: { tur: string }) => x.tur).sort()).toEqual(['duzeltme', 'yerlestirme']);
   });
+
+  it('sayım: yerleşmemiş stok istenirse sıfırlanır, depo stoğu gözlerdeki toplama eşitlenir', async () => {
+    const gir = await o.istek(merkez, 'POST', f('/stok/evraklar'), { tur: 'giris', depoId: k.depo, satirlar: [{ urunId: k.ekmek, miktar: 30 }] });
+    expect(gir.statusCode, gir.body).toBe(201);
+    const a1 = await lokId('A-01-01');
+    const yerlesmis = async () => (await o.admin`SELECT coalesce(sum(miktar), 0)::float8 AS m FROM erp.wms_hareket WHERE depo_id = ${k.depo} AND urun_id = ${k.ekmek}`)[0].m as number;
+    expect(await depoStok(k.ekmek)).toBeGreaterThan(await yerlesmis());
+    const g = (await o.istek(merkez, 'POST', w('/gorevler/sayim'), { depoId: k.depo, lokasyonIdler: [a1], korSayim: false, stogaYansit: true })).json();
+    const sayim = g.satirlar.map((s: Satir) => ({ satirId: s.id, sayilan: s.sistemMiktar ?? 0 }));
+    // A-01-01'de ekmek yoksa "bulunan mal" olarak eklenir.
+    if (!g.satirlar.some((s: Satir) => s.urunId === k.ekmek)) sayim.push({ lokasyonId: a1, urunId: k.ekmek, lotNo: 'B1', skt: '2027-06-30', sayilan: 5 });
+    const sr = await o.istek(merkez, 'POST', w(`/gorevler/${g.id}/sayim`), { satirlar: sayim });
+    expect(sr.statusCode, sr.body).toBe(200);
+    const t = await o.istek(merkez, 'POST', w(`/gorevler/${g.id}/tamamla`), { stogaYansit: true, yerlesmemisSifirla: true });
+    expect(t.statusCode, t.body).toBe(200);
+    expect(await depoStok(k.ekmek)).toBe(await yerlesmis());
+  });
 });

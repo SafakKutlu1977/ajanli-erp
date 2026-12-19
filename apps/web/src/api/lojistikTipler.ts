@@ -160,7 +160,7 @@ export interface LojistikApi {
   wmsSayimGorevi(firmaId: string, g: SayimGirdisi): Promise<WmsGorevDetay>;
   wmsSayimGir(firmaId: string, id: string, satirlar: SayimSatirGirdisi[]): Promise<WmsGorevDetay>;
   wmsSatirOnay(firmaId: string, id: string, satirId: string, g: { miktar: number; lokasyonId?: string; lotNo?: string; seriNo?: string; skt?: string }): Promise<WmsGorevDetay>;
-  wmsGorevTamamla(firmaId: string, id: string, g?: { eksikKapat?: boolean; stogaYansit?: boolean }): Promise<WmsGorevDetay>;
+  wmsGorevTamamla(firmaId: string, id: string, g?: { eksikKapat?: boolean; stogaYansit?: boolean; yerlesmemisSifirla?: boolean }): Promise<WmsGorevDetay>;
   wmsGorevIptal(firmaId: string, id: string): Promise<WmsGorevDetay>;
   wmsTransfer(firmaId: string, g: { kaynakLokasyonId: string; hedefLokasyonId: string; urunId: string; miktar: number; lotNo?: string; seriNo?: string; aciklama?: string }): Promise<unknown>;
   wmsIkmal(firmaId: string, depoId: string): Promise<IkmalOnerisiSatiri[]>;

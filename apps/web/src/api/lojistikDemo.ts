@@ -289,13 +289,21 @@ export function demoLojistik(y: LojistikYardimcilari) {
     g.durum = 'tamamlandi'; g.tamamlanmaZamani = simdi();
   };
 
-  const gorevuKapat = (firmaId: string, g: DGorev) => {
+  const gorevuKapat = (firmaId: string, g: DGorev, yerlesmemisSifirla = false) => {
     if (g.tur === 'toplama') return toplamaTamamla(g);
     if (g.tur === 'sayim') {
       const guncel = (s: DGorevSatir) => y3(hareketler().filter((h) => h.lokasyonId === s.kaynak && h.urunId === s.urunId && h.lotNo === (s.lotNo ?? '') && h.seriNo === (s.seriNo ?? ''))
         .reduce((t, h) => t + h.miktar, 0));
       const satirlar = g.satirlar.map((s) => ({ s, guncel: guncel(s) }));
       const farklar = sayimFarklari(satirlar.map(({ s, guncel: m }) => ({ urunId: s.urunId, lotNo: s.lotNo, sistem: m, sayilan: s.sayilan })));
+      // Yerleşmemiş miktar göz farkları yazılmadan önce alınır (göz düzeltmesi bu miktarı değiştirmez).
+      if (g.stogaYansit && yerlesmemisSifirla) {
+        // Sayılan ürünlerin hiçbir göze yerleşmemiş miktarı da yok sayılır: depo stoğu gözlerdeki toplama eşitlenir.
+        for (const u of new Set(g.satirlar.filter((s) => s.sayilan != null).map((s) => s.urunId))) {
+          const ym = y3(yerlesmemis(g.depoId, u));
+          if (Math.abs(ym) > 1e-9) farklar.push({ urunId: u, lotNo: null, fark: -ym });
+        }
+      }
       for (const { s, guncel: m } of satirlar) {
         if (s.sayilan == null) continue;
         const fark = y3(s.sayilan - m);
@@ -951,7 +959,7 @@ export function demoLojistik(y: LojistikYardimcilari) {
             : `${bekleyen.length} satır henüz onaylanmadı. Eksik olarak kapatmak için onay verin.`);
         }
         for (const s of bekleyen) s.durum = 'eksik';
-        gorevuKapat(firmaId, gv);
+        gorevuKapat(firmaId, gv, gv.tur === 'sayim' && !!g.yerlesmemisSifirla);
         return gorevDetay(firmaId, id);
       });
       kaydet();

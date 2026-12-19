@@ -835,7 +835,7 @@ export async function wmsRotalari(app: FastifyInstance): Promise<void> {
     });
   });
 
-  const gorevuKapat = async (tx: TxSql, yetki: Yetki, firmaId: string, gv: Awaited<ReturnType<typeof gorevKilitle>>) => {
+  const gorevuKapat = async (tx: TxSql, yetki: Yetki, firmaId: string, gv: Awaited<ReturnType<typeof gorevKilitle>>, yerlesmemisSifirla = false) => {
     if (gv.tur === 'toplama') return toplamaTamamla(tx, yetki, firmaId, gv.id);
     if (gv.tur === 'sayim') {
       const satirlar = await tx`SELECT s.id, s.kaynak_lokasyon_id AS lok, s.urun_id, coalesce(s.lot_no, '') AS lot, s.skt::text AS skt, coalesce(s.seri_no, '') AS seri,
@@ -844,6 +844,14 @@ export async function wmsRotalari(app: FastifyInstance): Promise<void> {
                     AND h.lot_no = coalesce(s.lot_no, '') AND h.seri_no = coalesce(s.seri_no, '')), 0)::float8 AS guncel
         FROM erp.wms_gorev_satir s WHERE s.gorev_id = ${gv.id}`;
       const farklar = sayimFarklari(satirlar.map((s) => ({ urunId: s.urun_id, lotNo: s.lot || null, sistem: s.guncel, sayilan: s.sayilan })));
+      // Yerleşmemiş miktar göz farkları yazılmadan önce alınır (göz düzeltmesi bu miktarı değiştirmez).
+      if (gv.stoga_yansit && yerlesmemisSifirla) {
+        // Sayılan ürünlerin hiçbir göze yerleşmemiş miktarı da yok sayılır: depo stoğu gözlerdeki toplama eşitlenir.
+        for (const u of new Set(satirlar.filter((s) => s.sayilan != null).map((s) => s.urun_id as string))) {
+          const y = y3(await yerlesmemisMiktar(tx, gv.depo_id, u));
+          if (Math.abs(y) > 1e-9) farklar.push({ urunId: u, lotNo: null, fark: -y });
+        }
+      }
       for (const s of satirlar) {
         if (s.sayilan == null) continue;
         const fark = y3(s.sayilan - s.guncel);
@@ -875,7 +883,7 @@ export async function wmsRotalari(app: FastifyInstance): Promise<void> {
   app.post(`${P}/gorevler/:id/tamamla`, async (istek) => {
     const { id } = idParam.parse(istek.params);
     const { firmaId, yetki } = yaz(istek);
-    const g = z.object({ eksikKapat: z.boolean().default(false), stogaYansit: z.boolean().optional() }).parse(istek.body ?? {});
+    const g = z.object({ eksikKapat: z.boolean().default(false), stogaYansit: z.boolean().optional(), yerlesmemisSifirla: z.boolean().default(false) }).parse(istek.body ?? {});
     return app.baglamla(istek, async (tx) => {
       const gv = await gorevKilitle(tx, firmaId, id);
       acikGerekli(gv);
@@ -887,7 +895,7 @@ export async function wmsRotalari(app: FastifyInstance): Promise<void> {
       }
       if (gv.tur === 'sayim' && bekleyen.length && !g.eksikKapat) throw new IsHatasi(409, 'gecersiz_durum', `${bekleyen.length} satır sayılmadı. Sayılmayanları farksız kabul etmek için onay verin.`);
       if (gv.tur === 'sayim' && bekleyen.length) await tx`UPDATE erp.wms_gorev_satir SET durum = 'eksik' WHERE gorev_id = ${id} AND durum = 'bekliyor'`;
-      await gorevuKapat(tx, yetki, firmaId, gv);
+      await gorevuKapat(tx, yetki, firmaId, gv, gv.tur === 'sayim' && g.yerlesmemisSifirla);
       await degisiklikKaydet(tx, yetki, { firmaId, islem: 'guncelle', tablo: 'wms_gorev', kayitId: id, sonraki: { durum: 'tamamlandi', eksik: bekleyen.length }, olay: 'WmsGoreviTamamlandi' });
       return gorevDetay(tx, firmaId, id);
     });

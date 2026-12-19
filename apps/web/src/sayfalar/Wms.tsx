@@ -493,6 +493,7 @@ export function WmsGorevDetay({ id }: { id: string }) {
   const is = useIslem(yenile);
   const yaz = izin('stok.yaz');
   const acik = g && (g.durum === 'acik' || g.durum === 'devam');
+  const [sayimKapat, setSayimKapat] = useState(false);
   useKisayollar({ Escape: () => git('wms-gorevler') });
   return (
     <>
@@ -504,7 +505,8 @@ export function WmsGorevDetay({ id }: { id: string }) {
       {g && (
         <ListeDuzeni panel={<>
           <IslemGrubu anahtar="wmsgorev.islem" baslik="İşlemler">
-            {yaz && acik && <Islem ikon="onay" yazi="Görevi tamamla" disabled={is.mesgul} onClick={() => gorevTamamla(g, is.calistir, (x) => api.wmsGorevTamamla(firmaId, id, x))} />}
+            {yaz && acik && <Islem ikon="onay" yazi={g.tur === 'sayim' ? 'Sayımı tamamla' : 'Görevi tamamla'} disabled={is.mesgul}
+              onClick={() => (g.tur === 'sayim' ? setSayimKapat(true) : gorevTamamla(g, is.calistir, (x) => api.wmsGorevTamamla(firmaId, id, x)))} />}
             {yaz && acik && <Islem ikon="cariler" yazi="Personel ata" disabled={is.mesgul} onClick={async () => {
               const k = await metinIste('Görevi kime atayalım?', 'Personel');
               if (k !== null) is.calistir(() => api.wmsGorevGuncelle(firmaId, id, { atanan: k }));
@@ -533,6 +535,7 @@ export function WmsGorevDetay({ id }: { id: string }) {
             {g.tur === 'sayim' && <div><small>Sayım</small><b>{g.korSayim ? 'Kör sayım' : 'Açık sayım'}</b><span>{g.stogaYansit ? 'Fark depo stoğuna yansır' : 'Yalnızca lokasyon düzeltilir'}</span></div>}
           </div>
           {g.tur === 'sayim' ? <SayimEkrani g={g} yaz={!!(yaz && acik)} yenile={yenile} /> : <TerminalEkrani g={g} yaz={!!(yaz && acik)} yenile={yenile} />}
+          {sayimKapat && <SayimTamamlaPenceresi g={g} kapat={() => setSayimKapat(false)} tamamla={async (x) => { await api.wmsGorevTamamla(firmaId, id, x); setSayimKapat(false); yenile(); }} />}
         </ListeDuzeni>
       )}
     </>
@@ -541,14 +544,82 @@ export function WmsGorevDetay({ id }: { id: string }) {
 
 async function gorevTamamla(g: WmsGorevDetay, calistir: ReturnType<typeof useIslem>['calistir'], tamamla: (x?: { eksikKapat?: boolean; stogaYansit?: boolean }) => Promise<unknown>) {
   const bekleyen = g.satirlar.filter((s) => s.durum === 'bekliyor').length;
-  if (g.tur === 'sayim') {
-    const m = bekleyen ? `${bekleyen} satır sayılmadı; farksız kabul edilecek. ` : '';
-    const yansit = await onayla(`${m}Sayım farkı depo stoğuna (stok sayım fişiyle) yansıtılsın mı? "Hayır" derseniz yalnızca lokasyonlar düzeltilir.`, { evet: 'Stoğa yansıt' });
-    calistir(() => tamamla({ eksikKapat: true, stogaYansit: yansit }));
-    return;
-  }
   if (bekleyen && !(await onayla(`${bekleyen} satır onaylanmadı. Eksik olarak kapatılsın mı? Mal kaynak gözde kalır.`, { tehlike: true, evet: 'Eksik kapat' }))) return;
   calistir(() => tamamla({ eksikKapat: bekleyen > 0 }));
+}
+
+/**
+ * Sayımı kapatma penceresi. Vazgeçmek sayımı kapatmaz; kapatırken farkın depo stoğuna
+ * (stok sayım fişiyle) yansıyıp yansımayacağı açıkça seçilir. Ürün bazında depo stoğunun
+ * nasıl değişeceği ve sayıma girmeyen "yerleşmemiş stok" gösterilir; istenirse o da sıfırlanır.
+ */
+function SayimTamamlaPenceresi({ g, kapat, tamamla }: { g: WmsGorevDetay; kapat: () => void; tamamla: (x: { eksikKapat: boolean; stogaYansit: boolean; yerlesmemisSifirla: boolean }) => Promise<void> }) {
+  const { api, firmaId, izin } = useBaglam();
+  const stokYaz = izin('stok.yaz');
+  const [yansit, setYansit] = useState(stokYaz);
+  const [sifirla, setSifirla] = useState(false);
+  const { veri } = useVeri(() => Promise.all([api.wmsStok(firmaId, { depoId: g.depoId }), api.wmsMutabakat(firmaId, g.depoId)]), [firmaId, g.depoId]);
+  const bekleyen = g.satirlar.filter((s) => s.durum === 'bekliyor').length;
+  const urunler = useMemo(() => {
+    if (!veri) return undefined;
+    const [stok, mutabakat] = veri;
+    const m = new Map<string, { urunId: string; kod: string; ad: string; birim: string; sistem: number; sayilan: number; yerlesmemis: number; depo: number }>();
+    for (const s of g.satirlar) {
+      const sistem = stok.filter((x) => x.lokasyonId === s.kaynakLokasyonId && x.urunId === s.urunId && (x.lotNo ?? '') === (s.lotNo ?? '') && (x.seriNo ?? '') === (s.seriNo ?? ''))
+        .reduce((t, x) => t + x.miktar, 0);
+      let u = m.get(s.urunId);
+      if (!u) {
+        const yer = mutabakat.find((x) => x.urunId === s.urunId)?.fark ?? 0;
+        const goz = stok.filter((x) => x.urunId === s.urunId).reduce((t, x) => t + x.miktar, 0);
+        u = { urunId: s.urunId, kod: s.urunKodu, ad: s.urunAdi, birim: s.birim, sistem: 0, sayilan: 0, yerlesmemis: yer, depo: goz + yer };
+        m.set(s.urunId, u);
+      }
+      u.sistem += sistem; u.sayilan += s.sayilan ?? sistem;
+    }
+    return [...m.values()];
+  }, [veri, g.satirlar]);
+  const yerlesmemisVar = !!urunler?.some((u) => Math.abs(u.yerlesmemis) > 1e-9);
+  const sonra = (u: NonNullable<typeof urunler>[number]) => (yansit ? u.depo + (u.sayilan - u.sistem) - (sifirla ? u.yerlesmemis : 0) : u.depo);
+  return (
+    <Pencere baslik={`${g.no} sayımını tamamla`} acik genis kapat={kapat} kaydetYazi={yansit ? 'Tamamla ve stoğa yansıt' : 'Tamamla'}
+      onKaydet={() => tamamla({ eksikKapat: true, stogaYansit: yansit, yerlesmemisSifirla: yansit && sifirla })}>
+      {bekleyen > 0 && <p className="not">{bekleyen} satır sayılmadı; bu satırlar farksız kabul edilir.</p>}
+      <fieldset className="grup">
+        <label className="kutu"><input type="radio" name="sayim-yansit" checked={yansit} disabled={!stokYaz} onChange={() => setYansit(true)} />
+          <span><b>Farkı depo stoğuna yansıt</b><br /><small>Stok sayım fişi kesilir; Stok modülündeki miktarlar ve muhasebe güncellenir.</small></span></label>
+        <label className="kutu"><input type="radio" name="sayim-yansit" checked={!yansit} onChange={() => setYansit(false)} />
+          <span><b>Yalnızca lokasyonları düzelt</b><br /><small>Depo stoğu değişmez; gözlerdeki miktarlar sayılana düzeltilir.</small></span></label>
+      </fieldset>
+      {!stokYaz && <p className="not">Stoğa yansıtmak için stok yazma yetkisi gerekir.</p>}
+      {yerlesmemisVar && yansit && (
+        <div className="uyari-kutu dikey" role="note">
+          <p><b>Dikkat: bu ürünlerin bir kısmı hiçbir göze yerleşmemiş.</b> Sayım yalnızca saydığınız gözleri kapsar; yerleşmemiş miktar
+            (açılış, stok fişi girişi ya da henüz yerleştirilmemiş mal kabulü) depo stoğunda olduğu gibi kalır. Bu yüzden Stok&apos;taki miktar saydığınız rakama eşit olmayabilir.</p>
+          <label className="kutu"><input type="checkbox" checked={sifirla} onChange={(e) => setSifirla(e.target.checked)} />
+            <span><b>Yerleşmemiş stoğu da sıfırla</b> — depoda saydığım gözler dışında bu üründen mal yok. Stok, sayılan miktara eşitlenir.</span></label>
+          <p><small>Mal gerçekten depoda ama rafa konmadıysa bu kutuyu işaretlemeyin; <a href="#wms-yerlesmemis">Yerleşmemiş stok</a> ekranından gözlere yerleştirin.</small></p>
+        </div>
+      )}
+      {!urunler ? <p className="not">Stok etkisi hesaplanıyor…</p> : (
+        <div className="scroll"><table className="stack veri-izgara sik">
+          <thead><tr><th>Ürün</th><th className="s">Gözlerde (sistem)</th><th className="s">Sayılan</th><th className="s">Yerleşmemiş</th><th className="s">Depo stoğu şimdi</th><th className="s">Tamamlanınca</th></tr></thead>
+          <tbody>{urunler.map((u) => {
+            const yeni = sonra(u); const fark = Math.round((yeni - u.depo) * 1000) / 1000;
+            return (
+              <tr key={u.urunId}>
+                <td data-l="Ürün"><b>{u.ad}</b> <span className="kod">{u.kod}</span></td>
+                <td data-l="Gözlerde" className="s">{g.korSayim ? '—' : miktar(u.sistem)}</td>
+                <td data-l="Sayılan" className="s">{miktar(u.sayilan)}</td>
+                <td data-l="Yerleşmemiş" className={`s ${Math.abs(u.yerlesmemis) > 1e-9 ? 'kotu' : ''}`}>{miktar(u.yerlesmemis)}</td>
+                <td data-l="Şimdi" className="s">{miktar(u.depo)} {u.birim}</td>
+                <td data-l="Sonra" className="s"><b>{miktar(yeni)} {u.birim}</b>{fark ? <div className={`kod ${fark < 0 ? 'kotu' : 'iyi'}`}>{fark > 0 ? '+' : ''}{miktar(fark)}</div> : null}</td>
+              </tr>
+            );
+          })}</tbody>
+        </table></div>
+      )}
+    </Pencere>
+  );
 }
 
 function TerminalEkrani({ g, yaz, yenile }: { g: WmsGorevDetay; yaz: boolean; yenile: () => void }) {
@@ -767,8 +838,10 @@ export function WmsSayim() {
   const { veri: lok } = useVeri(() => d.depoId ? api.wmsLokasyonlar(firmaId, d.depoId) : Promise.resolve([]), [firmaId, d.depoId]);
   const { veri: urunler } = useVeri(() => api.urunler(firmaId), [firmaId]);
   const { veri: gorevler } = useVeri(() => api.wmsGorevler(firmaId, { tur: 'sayim', depoId: d.depoId }), [firmaId, d.depoId]);
+  const { veri: mutabakat } = useVeri(() => d.depoId ? api.wmsMutabakat(firmaId, d.depoId) : Promise.resolve([]), [firmaId, d.depoId]);
+  const yerlesmemis = (mutabakat ?? []).filter((x) => x.fark > 1e-9);
   const bolgeler = useMemo(() => [...new Set((lok ?? []).filter((l) => l.tip === 'raf' || l.tip === 'zemin').map((l) => l.bolge))].sort(), [lok]);
-  const [f, setF] = useState({ kapsam: 'bolge' as 'bolge' | 'goz' | 'urun' | 'tum', bolge: '', gozler: '', urunId: '', korSayim: true, stogaYansit: false, atanan: '' });
+  const [f, setF] = useState({ kapsam: 'bolge' as 'bolge' | 'goz' | 'urun' | 'tum', bolge: '', gozler: '', urunId: '', korSayim: true, stogaYansit: true, atanan: '' });
   const is = useIslem(() => undefined);
   return (
     <>
@@ -778,6 +851,13 @@ export function WmsSayim() {
           <section className="panel panel-form">
             <h2>Yeni sayım görevi</h2>
             <p className="not">Sayım başladığı andaki göz miktarları alınır. Kör sayımda sayan kişi sistem miktarını görmez. Fark, istenirse stok sayım fişiyle depo stoğuna ve muhasebeye yansır.</p>
+            {yerlesmemis.length > 0 && (
+              <div className="uyari-kutu dikey" role="note">
+                <p><b>{yerlesmemis.length} üründe hiçbir göze yerleşmemiş stok var.</b> Sayım yalnızca gözleri kapsar; yerleşmemiş miktar sayıma girmez ve depo stoğunda kalır.
+                  Örneğin {yerlesmemis[0].urunAdi}: depoda {miktar(yerlesmemis[0].depoMiktari)}, gözlerde {miktar(yerlesmemis[0].lokasyonMiktari)} {yerlesmemis[0].birim}.</p>
+                <p><small>Sayımdan önce <a href="#wms-yerlesmemis">Yerleşmemiş stok</a> ekranından gözlere yerleştirin ya da sayımı tamamlarken &quot;Yerleşmemiş stoğu da sıfırla&quot; seçeneğini kullanın.</small></p>
+              </div>
+            )}
             <div className="izgara">
               <label>Kapsam<select id="sayim-kapsam" value={f.kapsam} onChange={(e) => setF((x) => ({ ...x, kapsam: e.target.value as typeof f.kapsam }))}>
                 <option value="bolge">Bölge</option><option value="goz">Belirli gözler</option><option value="urun">Bir ürünün bulunduğu gözler</option><option value="tum">Tüm depo</option></select></label>
