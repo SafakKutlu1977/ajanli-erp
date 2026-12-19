@@ -5,6 +5,7 @@ import { StokEnvanteri } from './sayfalar/Envanter';
 import { Yonetim } from './sayfalar/Yonetim';
 import { useEffect, useMemo, useState } from 'react';
 import type { Api, Ben } from './api/tipler';
+import { DEMO_GUNCELLENDI } from './api/olaylarDemo';
 import { Baglam } from './baglam';
 import { Durum, hataMesaji } from './bilesenler/ortak';
 import { Giris } from './sayfalar/Giris';
@@ -95,6 +96,20 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
   const [hata, setHata] = useState<string>();
   const [firmaId, setFirmaId] = useState<string>();
   const [rota, setRota] = useState(hashOku);
+  // Demo verisi başka sekmede değişince açık ekran yeniden yüklenir (form doldururken ya da pencere açıkken beklenir).
+  const [tazele, setTazele] = useState(0);
+  useEffect(() => {
+    if (!demo) return;
+    let bekleyen = false;
+    const dene = () => {
+      const a = document.activeElement;
+      const mesgul = !!document.querySelector('dialog[open]') || (a instanceof HTMLElement && a.matches('input, textarea, select'));
+      if (mesgul) { if (!bekleyen) { bekleyen = true; setTimeout(() => { bekleyen = false; dene(); }, 3000); } return; }
+      setTazele((x) => x + 1);
+    };
+    addEventListener(DEMO_GUNCELLENDI, dene);
+    return () => removeEventListener(DEMO_GUNCELLENDI, dene);
+  }, [demo]);
   const [maskot, maskotAyarla] = useMaskotAyari();
 
   useEffect(() => {
@@ -283,7 +298,7 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
             {demo && sifirla && <button onClick={() => { sifirla(); location.reload(); }}><Ikon ad="yenile" boyut={18} />Örnek veriyi sıfırla</button>}
           </div>
         </aside>
-        <main key={firmaId}>{anaRota === 'stok' && <StokMenusu rota={rota} />}{anaRota === 'finans' && <FinansMenusu rota={rota} />}{anaRota === 'muhasebe' && <MuhasebeMenusu rota={rota} />}{anaRota === 'sistem' && <SistemMenusu rota={rota} />}{anaRota === 'edevlet' && <EDevletMenusu rota={rota} />}{anaRota === 'satis' && <SatisMenusu rota={rota} />}{anaRota === 'satinalma' && <SatinalmaMenusu rota={rota} />}{anaRota === 'ik' && <IkMenusu rota={rota} />}{anaRota === 'wms' && <WmsMenusu rota={rota} />}{anaRota === 'tms' && <TmsMenusu rota={rota} />}{anaRota === 'uretim' && <UretimMenusu rota={rota} />}{sayfa}</main>
+        <main key={`${firmaId}-${tazele}`}>{anaRota === 'stok' && <StokMenusu rota={rota} />}{anaRota === 'finans' && <FinansMenusu rota={rota} />}{anaRota === 'muhasebe' && <MuhasebeMenusu rota={rota} />}{anaRota === 'sistem' && <SistemMenusu rota={rota} />}{anaRota === 'edevlet' && <EDevletMenusu rota={rota} />}{anaRota === 'satis' && <SatisMenusu rota={rota} />}{anaRota === 'satinalma' && <SatinalmaMenusu rota={rota} />}{anaRota === 'ik' && <IkMenusu rota={rota} />}{anaRota === 'wms' && <WmsMenusu rota={rota} />}{anaRota === 'tms' && <TmsMenusu rota={rota} />}{anaRota === 'uretim' && <UretimMenusu rota={rota} />}{sayfa}</main>
       </div>
       <OnayKutusu />
       <Maskot sayfa={anaRota} ekran={ekranAnahtari(rota)} asistanaGit={() => { location.hash = 'asistan'; }} />
