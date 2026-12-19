@@ -173,4 +173,52 @@ describe('üretim', () => {
   it('kullanılan reçete silinmez', async () => {
     expect((await o.istek(merkez, 'DELETE', u(`/receteler/${k.recete}`))).statusCode).toBe(409);
   });
+
+  it('taşıyıcı tanımları: kapasiteyle otomatik kasa açma, kayıt atama ve brüt ağırlık', async () => {
+    const kasa = await o.istek(merkez, 'POST', u('/tasiyici-tanimlari'), { kod: 'KS-01', ad: 'Plastik kasa', tip: 'kasa', dara: 1.5, kapasiteAdet: 2 });
+    expect(kasa.statusCode, kasa.body).toBe(201);
+    expect((await o.istek(merkez, 'POST', u('/tasiyici-tanimlari'), { kod: 'KS-01', ad: 'Tekrar' })).statusCode).toBe(409);
+    expect((await o.istek(merkez, 'POST', u('/tasiyici-tanimlari'), { kod: 'X', ad: 'Kutu', tip: 'kutu' })).statusCode).toBe(400);
+    const palet = (await o.istek(merkez, 'POST', u('/tasiyici-tanimlari'), { kod: 'PL-01', ad: 'Euro palet', tip: 'palet', dara: 25, kapasiteKg: 500 })).json();
+    // Reçetenin varsayılan taşıyıcısı kasa: açık taşıyıcı yoksa kayıt girilince kendiliğinden açılır.
+    const rc = await o.istek(merkez, 'PUT', u(`/receteler/${k.recete}`), { ...recete(), tasiyiciTanimId: kasa.json().id });
+    expect(rc.statusCode, rc.body).toBe(200);
+    expect(rc.json()).toMatchObject({ tasiyiciTanimId: kasa.json().id, tasiyiciTanimAdi: 'Plastik kasa' });
+    const f = (await o.istek(merkez, 'POST', u('/fisler'), { receteId: k.recete, planlananMiktar: 100 })).json();
+    const kr = await o.istek(merkez, 'POST', u(`/fisler/${f.id}/kayitlar`), { miktar: 20, dara: 0.5, adet: 3 });
+    expect(kr.statusCode, kr.body).toBe(201);
+    let fis = kr.json().fis;
+    expect(fis.tasiyicilar).toHaveLength(2);
+    expect(fis.tasiyicilar[0]).toMatchObject({ tanimKodu: 'KS-01', tip: 'kasa', kapali: true, kayitSayisi: 2, miktar: 40, dara: 1.5, kapasiteAdet: 2, brutKg: 42.5 });
+    expect(fis.tasiyicilar[0].etiket.metin).toContain('(3103)040000(3303)042500(37)2');
+    expect(fis.tasiyicilar[1]).toMatchObject({ kapali: false, kayitSayisi: 1 });
+    const [k1, k2] = fis.tasiyicilar;
+    // Kapalı ya da dolacak taşıyıcıya kayıt girilmez.
+    expect((await o.istek(merkez, 'POST', u(`/fisler/${f.id}/kayitlar`), { miktar: 20, tasiyiciId: k1.id })).statusCode).toBe(409);
+    const dolu = await o.istek(merkez, 'POST', u(`/fisler/${f.id}/kayitlar`), { miktar: 20, adet: 2, tasiyiciId: k2.id });
+    expect(dolu.statusCode).toBe(409);
+    expect(dolu.json().kod).toBe('tasiyici_dolu');
+    // Taşıyıcısız kayıt, sonra seçilen taşıyıcıya atanır: kasa dolunca kapanır.
+    const ts = (await o.istek(merkez, 'POST', u(`/fisler/${f.id}/kayitlar`), { miktar: 20, tasiyicisiz: true })).json();
+    const serbest = ts.fis.kayitlar.find((x: { tasiyiciId: string | null }) => !x.tasiyiciId);
+    expect(serbest).toBeTruthy();
+    const at = await o.istek(merkez, 'PUT', u(`/fisler/${f.id}/kayitlar/${serbest.id}`), { tasiyiciId: k2.id });
+    expect(at.statusCode, at.body).toBe(200);
+    fis = at.json();
+    expect(fis.tasiyicilar[1]).toMatchObject({ kayitSayisi: 2, kapali: true });
+    // Palet açılır, kayıt paletten taşıyıcısıza alınabilir; palet kg kapasitesi denetlenir.
+    fis = (await o.istek(merkez, 'POST', u(`/fisler/${f.id}/tasiyicilar`), { tanimId: palet.id })).json();
+    const p = fis.tasiyicilar.at(-1);
+    expect(p).toMatchObject({ tanimKodu: 'PL-01', dara: 25, kapasiteKg: 500, kapali: false });
+    expect((await o.istek(merkez, 'PUT', u(`/fisler/${f.id}/kayitlar/${serbest.id}`), { tasiyiciId: p.id })).json().tasiyicilar.at(-1)).toMatchObject({ kayitSayisi: 1, brutKg: 45 });
+    expect((await o.istek(merkez, 'POST', u(`/fisler/${f.id}/kayitlar`), { miktar: 490, tasiyiciId: p.id })).statusCode).toBe(409);
+    // Kapalı taşıyıcı yeniden açılabilir.
+    expect((await o.istek(merkez, 'POST', u(`/fisler/${f.id}/tasiyicilar/${k1.id}/ac`))).json().tasiyicilar[0].kapali).toBe(false);
+    // Kullanılmış tanım silinmez; listede kullanım sayısı görünür, başka firma görmez.
+    expect((await o.istek(merkez, 'DELETE', u(`/tasiyici-tanimlari/${kasa.json().id}`))).statusCode).toBe(409);
+    const l = (await o.istek(merkez, 'GET', u('/tasiyici-tanimlari'))).json();
+    expect(l.map((x: { kod: string; kullanimSayisi: number }) => [x.kod, x.kullanimSayisi])).toEqual([['KS-01', 2], ['PL-01', 1]]);
+    expect((await o.istek(kadikoy, 'GET', `/firmalar/${o.veri.kadikoyId}/uretim/tasiyici-tanimlari`)).json()).toEqual([]);
+    expect((await o.istek(merkez, 'POST', u(`/fisler/${f.id}/iptal`))).statusCode).toBe(200);
+  });
 });

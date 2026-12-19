@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   agirlikAi, dijitalLink, gs1EtiketIcerigi, gtin14, icKarekodMetni, lotNoUret, ortalamaBirimMaliyet, receteHatasi, receteIhtiyaci, receteKoduOner,
   seriNoUret, sktHesapla, ssccOlustur, tasiyiciEtiketi, toleransDurumu, uretilebilirMiktar, uretimAyariHatasi, uretimEtiketi, uretimFisNo,
-  uretimMaliyeti, VARSAYILAN_URETIM_AYARI,
+  uretimMaliyeti, VARSAYILAN_URETIM_AYARI, tasiyiciTanimHatasi, tasiyiciSigmaHatasi, tasiyiciDoldu,
 } from './uretim.js';
 import { gs1Coz } from './wms.js';
 import { eanKontrolHanesi } from './barkod.js';
@@ -158,5 +158,36 @@ describe('üretim muhasebesi', () => {
   });
   it('maliyetsiz üretim muhasebeye etki etmez', () => {
     expect(uretimFisi({ no: 'X', tarih: '2026-12-18', mamul: { urun: u('M'), miktar: 1 }, tuketim: [{ urun: u('A'), miktar: 1, birimMaliyet: 0 }], gider: 0 }, c()).gerekmez).toBe(true);
+  });
+});
+
+describe('taşıyıcı tanımları', () => {
+  it('tanım doğrulaması', () => {
+    const t = { kod: 'KS-01', ad: 'Plastik kasa', tip: 'kasa' as const, dara: 1.8, kapasiteAdet: 4, kapasiteKg: 100 };
+    expect(tasiyiciTanimHatasi(t)).toBeNull();
+    expect(tasiyiciTanimHatasi({ ...t, kod: '' })).toMatch(/kodu/);
+    expect(tasiyiciTanimHatasi({ ...t, dara: -1 })).toMatch(/Dara/);
+    expect(tasiyiciTanimHatasi({ ...t, kapasiteAdet: 0 })).toMatch(/Adet/);
+    expect(tasiyiciTanimHatasi({ ...t, tip: 'kutu' as never })).toMatch(/tipi/);
+  });
+  it('kapasite: adet ve kg', () => {
+    const k = { kapasiteAdet: 4, kapasiteKg: 100 };
+    expect(tasiyiciSigmaHatasi(k, { adet: 3, kg: 75 }, { adet: 1, kg: 25 })).toBeNull();
+    expect(tasiyiciSigmaHatasi(k, { adet: 4, kg: 75 }, { adet: 1, kg: 1 })).toMatch(/dolu/);
+    expect(tasiyiciSigmaHatasi(k, { adet: 1, kg: 80 }, { adet: 1, kg: 25 })).toMatch(/100 kg/);
+    // Ağırlık birimi olmayan üründe kg denetlenmez
+    expect(tasiyiciSigmaHatasi(k, { adet: 1, kg: 0 }, { adet: 1 })).toBeNull();
+    expect(tasiyiciDoldu(k, { adet: 4, kg: 10 })).toBe(true);
+    expect(tasiyiciDoldu(k, { adet: 2, kg: 100 })).toBe(true);
+    expect(tasiyiciDoldu({ kapasiteAdet: null, kapasiteKg: null }, { adet: 99, kg: 9999 })).toBe(false);
+  });
+  it('taşıyıcı etiketi brüt ağırlığı (330n) dara ile basar ve okuyucu çözer', () => {
+    const barkod = '869000000010' + eanKontrolHanesi('869000000010');
+    const e = tasiyiciEtiketi({ sscc: ssccOlustur('8690000', 7), barkod, birim: 'KG', toplamMiktar: 100.25, kayitSayisi: 4, lotNo: 'L1', daraKg: 27.2 });
+    expect(e.hatalar).toEqual([]);
+    expect(e.alanlar.map((a) => a.ai)).toEqual(['00', '02', '3103', '3303', '37', '10']);
+    expect(e.alanlar.find((a) => a.ai === '3303')).toMatchObject({ ad: 'Brüt ağırlık (kg)', deger: '127450' });
+    expect(gs1Coz(e.ham)).toMatchObject({ netKg: 100.25, lot: 'L1' });
+    expect(gs1Coz(e.metin)).toMatchObject({ netKg: 100.25 });
   });
 });

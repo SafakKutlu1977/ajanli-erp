@@ -55,6 +55,27 @@ describe('demo üretim', () => {
     }
   });
 
+  it('taşıyıcı tanımları: kasa kapasitesi dolunca kapanır, kayıt taşınır, brüt ağırlık basılır', async () => {
+    const tanimlar = await api.tasiyiciTanimlari(F);
+    expect(tanimlar.map((t) => t.kod)).toEqual(['KS-01', 'PL-01', 'PL-02']);
+    const kasa = tanimlar.find((t) => t.kod === 'KS-01')!;
+    const f = (await api.uretimFisleri(F)).find((x) => x.durum === 'uretimde')!;
+    let d = await api.uretimTasiyiciAc(F, f.id, kasa.id);
+    const t = d.tasiyicilar.at(-1)!;
+    expect(t).toMatchObject({ tanimKodu: 'KS-01', tip: 'kasa', kapali: false, kapasiteAdet: 4 });
+    for (let i = 0; i < 4; i++) d = (await api.uretimKaydiEkle(F, f.id, { miktar: 5, dara: 0.2, tasiyiciId: t.id })).fis;
+    const dolu = d.tasiyicilar.find((x) => x.id === t.id)!;
+    expect(dolu).toMatchObject({ kapali: true, kayitSayisi: 4, miktar: 20 });
+    expect(dolu.brutKg).toBeCloseTo(20 + 4 * 0.2 + 1.8, 3);
+    expect(dolu.etiket.metin).toContain('(3303)022600');
+    await expect(api.uretimKaydiEkle(F, f.id, { miktar: 5, tasiyiciId: t.id })).rejects.toBeTruthy();
+    const k = d.kayitlar.find((x) => x.tasiyiciId === t.id)!;
+    d = await api.uretimKaydiTasi(F, f.id, k.id, null);
+    expect(d.kayitlar.find((x) => x.id === k.id)!.tasiyiciId).toBeNull();
+    expect((await api.tasiyiciTanimlari(F)).find((x) => x.id === kasa.id)!.kullanimSayisi).toBe(1);
+    await expect(api.tasiyiciTanimSil(F, kasa.id)).rejects.toMatchObject({ durum: 409 });
+  });
+
   it('hızlı üretim, yetersiz stok ve Digital Link ayarı', async () => {
     const r = (await api.receteler(F)).find((x) => x.kod === 'RCT.0001')!;
     await expect(api.uretimFisiOlustur(F, { receteId: r.id, planlananMiktar: 100000, tamamla: true })).rejects.toMatchObject({ durum: 409 });
