@@ -493,6 +493,7 @@ export function WmsGorevDetay({ id }: { id: string }) {
   const is = useIslem(yenile);
   const yaz = izin('stok.yaz');
   const acik = g && (g.durum === 'acik' || g.durum === 'devam');
+  const [sayimKapat, setSayimKapat] = useState(false);
   useKisayollar({ Escape: () => git('wms-gorevler') });
   return (
     <>
@@ -504,7 +505,8 @@ export function WmsGorevDetay({ id }: { id: string }) {
       {g && (
         <ListeDuzeni panel={<>
           <IslemGrubu anahtar="wmsgorev.islem" baslik="İşlemler">
-            {yaz && acik && <Islem ikon="onay" yazi="Görevi tamamla" disabled={is.mesgul} onClick={() => gorevTamamla(g, is.calistir, (x) => api.wmsGorevTamamla(firmaId, id, x))} />}
+            {yaz && acik && <Islem ikon="onay" yazi={g.tur === 'sayim' ? 'Sayımı tamamla' : 'Görevi tamamla'} disabled={is.mesgul}
+              onClick={() => (g.tur === 'sayim' ? setSayimKapat(true) : gorevTamamla(g, is.calistir, (x) => api.wmsGorevTamamla(firmaId, id, x)))} />}
             {yaz && acik && <Islem ikon="cariler" yazi="Personel ata" disabled={is.mesgul} onClick={async () => {
               const k = await metinIste('Görevi kime atayalım?', 'Personel');
               if (k !== null) is.calistir(() => api.wmsGorevGuncelle(firmaId, id, { atanan: k }));
@@ -533,6 +535,7 @@ export function WmsGorevDetay({ id }: { id: string }) {
             {g.tur === 'sayim' && <div><small>Sayım</small><b>{g.korSayim ? 'Kör sayım' : 'Açık sayım'}</b><span>{g.stogaYansit ? 'Fark depo stoğuna yansır' : 'Yalnızca lokasyon düzeltilir'}</span></div>}
           </div>
           {g.tur === 'sayim' ? <SayimEkrani g={g} yaz={!!(yaz && acik)} yenile={yenile} /> : <TerminalEkrani g={g} yaz={!!(yaz && acik)} yenile={yenile} />}
+          {sayimKapat && <SayimTamamlaPenceresi g={g} kapat={() => setSayimKapat(false)} tamamla={async (x) => { await api.wmsGorevTamamla(firmaId, id, x); setSayimKapat(false); yenile(); }} />}
         </ListeDuzeni>
       )}
     </>
@@ -541,14 +544,33 @@ export function WmsGorevDetay({ id }: { id: string }) {
 
 async function gorevTamamla(g: WmsGorevDetay, calistir: ReturnType<typeof useIslem>['calistir'], tamamla: (x?: { eksikKapat?: boolean; stogaYansit?: boolean }) => Promise<unknown>) {
   const bekleyen = g.satirlar.filter((s) => s.durum === 'bekliyor').length;
-  if (g.tur === 'sayim') {
-    const m = bekleyen ? `${bekleyen} satır sayılmadı; farksız kabul edilecek. ` : '';
-    const yansit = await onayla(`${m}Sayım farkı depo stoğuna (stok sayım fişiyle) yansıtılsın mı? "Hayır" derseniz yalnızca lokasyonlar düzeltilir.`, { evet: 'Stoğa yansıt' });
-    calistir(() => tamamla({ eksikKapat: true, stogaYansit: yansit }));
-    return;
-  }
   if (bekleyen && !(await onayla(`${bekleyen} satır onaylanmadı. Eksik olarak kapatılsın mı? Mal kaynak gözde kalır.`, { tehlike: true, evet: 'Eksik kapat' }))) return;
   calistir(() => tamamla({ eksikKapat: bekleyen > 0 }));
+}
+
+/**
+ * Sayımı kapatma penceresi. Vazgeçmek sayımı kapatmaz; kapatırken farkın depo stoğuna
+ * (stok sayım fişiyle) yansıyıp yansımayacağı açıkça seçilir. Varsayılan: stoğa yansıt.
+ */
+function SayimTamamlaPenceresi({ g, kapat, tamamla }: { g: WmsGorevDetay; kapat: () => void; tamamla: (x: { eksikKapat: boolean; stogaYansit: boolean }) => Promise<void> }) {
+  const { izin } = useBaglam();
+  const stokYaz = izin('stok.yaz');
+  const [yansit, setYansit] = useState(stokYaz);
+  const bekleyen = g.satirlar.filter((s) => s.durum === 'bekliyor').length;
+  const farklar = g.satirlar.filter((s) => s.sayilan != null && Math.abs(s.sayilan - s.miktar) > 1e-9);
+  return (
+    <Pencere baslik={`${g.no} sayımını tamamla`} acik kapat={kapat} kaydetYazi={yansit ? 'Tamamla ve stoğa yansıt' : 'Tamamla'} onKaydet={() => tamamla({ eksikKapat: true, stogaYansit: yansit })}>
+      {bekleyen > 0 && <p className="not">{bekleyen} satır sayılmadı; bu satırlar farksız kabul edilir.</p>}
+      <p className="not">{farklar.length ? `${farklar.length} satırda sayım farkı var.` : 'Sayımda fark görünmüyor.'} Gözlerdeki miktarlar her durumda sayılan miktara düzeltilir.</p>
+      <fieldset className="grup">
+        <label className="kutu"><input type="radio" name="sayim-yansit" checked={yansit} disabled={!stokYaz} onChange={() => setYansit(true)} />
+          <span><b>Farkı depo stoğuna yansıt</b><br /><small>Stok sayım fişi kesilir; Stok modülündeki miktarlar ve muhasebe güncellenir.</small></span></label>
+        <label className="kutu"><input type="radio" name="sayim-yansit" checked={!yansit} onChange={() => setYansit(false)} />
+          <span><b>Yalnızca lokasyonları düzelt</b><br /><small>Depo stoğu değişmez; fark "yerleşmemiş stok" olarak görünür.</small></span></label>
+      </fieldset>
+      {!stokYaz && <p className="not">Stoğa yansıtmak için stok yazma yetkisi gerekir.</p>}
+    </Pencere>
+  );
 }
 
 function TerminalEkrani({ g, yaz, yenile }: { g: WmsGorevDetay; yaz: boolean; yenile: () => void }) {
@@ -768,7 +790,7 @@ export function WmsSayim() {
   const { veri: urunler } = useVeri(() => api.urunler(firmaId), [firmaId]);
   const { veri: gorevler } = useVeri(() => api.wmsGorevler(firmaId, { tur: 'sayim', depoId: d.depoId }), [firmaId, d.depoId]);
   const bolgeler = useMemo(() => [...new Set((lok ?? []).filter((l) => l.tip === 'raf' || l.tip === 'zemin').map((l) => l.bolge))].sort(), [lok]);
-  const [f, setF] = useState({ kapsam: 'bolge' as 'bolge' | 'goz' | 'urun' | 'tum', bolge: '', gozler: '', urunId: '', korSayim: true, stogaYansit: false, atanan: '' });
+  const [f, setF] = useState({ kapsam: 'bolge' as 'bolge' | 'goz' | 'urun' | 'tum', bolge: '', gozler: '', urunId: '', korSayim: true, stogaYansit: true, atanan: '' });
   const is = useIslem(() => undefined);
   return (
     <>
