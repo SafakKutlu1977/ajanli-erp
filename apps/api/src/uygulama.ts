@@ -30,6 +30,8 @@ import { teklifRotalari } from './rotalar/teklif.js';
 import { stokTanimRotalari } from './rotalar/stokTanim.js';
 import { finansRotalari } from './rotalar/finans.js';
 import { muhasebeRotalari } from './rotalar/muhasebe.js';
+import { wmsRotalari } from './rotalar/wms.js';
+import { tmsRotalari } from './rotalar/tms.js';
 import { smtpGondericisi, type EpostaGonderici } from './eposta.js';
 import { claudeIstemcisi, type MesajOlustur } from './ajan/cekirdek.js';
 
@@ -168,6 +170,8 @@ export function uygulamaOlustur(ayar: UygulamaAyarlari): FastifyInstance {
   app.register(maliyetRotalari);
   app.register(ikRotalari);
   app.register(irsaliyeRotalari);
+  app.register(wmsRotalari);
+  app.register(tmsRotalari);
   app.register(teklifRotalari(ayar.epostaGonderici === undefined ? smtpGondericisi() : ayar.epostaGonderici));
   app.register(ajanRotalari({ sql: ayar.sql, model: ayar.ajanModeli ?? claudeIstemcisi() }));
   return app;

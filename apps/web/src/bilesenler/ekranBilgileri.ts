@@ -123,6 +123,23 @@ export const EKRANLAR: Record<string, EkranBilgisi> = {
       { metin: 'İrsaliyesi kesilmiş ama faturalanmamış miktarlar için Faturala düğmesi çıkar. Fatura açık irsaliyeleri kapatır ve cari hesaba kendiliğinden işlenir.' },
     ],
   },
+  wms: {
+    baslik: 'Depo yönetimi (WMS)',
+    adimlar: [
+      { metin: 'Depo yönetimi stoğu raf gözü seviyesinde izler. Üstten çalıştığınız depoyu seçin; menüdeki Lokasyonlar ekranında koridor, raf ve gözleri tanımlarsınız.' },
+      { metin: 'Mal kabul ürünleri lot ve son kullanma tarihiyle kabul alanına alır ve yerleştirme görevi açar. Görevler el terminali gibi barkod okutarak tamamlanır.' },
+      { metin: 'Sevkiyatlar toplama dalgasıyla FEFO kuralına göre gözlerden toplanır ve sevk alanına konur; araç yola çıkınca sevk alanından düşer.' },
+      { metin: 'Sayım görevindeki farklar onaylanınca stok sayım evrakı ve muhasebe kaydı kendiliğinden oluşur.' },
+    ],
+  },
+  tms: {
+    baslik: 'Taşıma yönetimi (TMS)',
+    adimlar: [
+      { metin: 'Takip panosu yoldaki seferleri, bugünün planını ve belgesi yaklaşan araç ile şoförleri gösterir.' },
+      { metin: 'Sefer planla ekranında toplanmış sevkiyatları seçip araca atarsınız; kapasite, rota ve tahmini navlun anında hesaplanır.' },
+      { metin: 'Sefer yola çıkınca tüm sevkiyatlar yola çıkar ve irsaliyeleri kesilir. Her durakta teslim kaydedilir, sefer kapanınca maliyet sevkiyatlara dağıtılır.' },
+    ],
+  },
   sevkiyat: {
     baslik: 'Sevkiyat panosu',
     adimlar: [
@@ -394,6 +411,8 @@ export function ekranAnahtari(rota: string): string {
   if (rota.startsWith('stokekstre') || rota.startsWith('rapor-stokekstre')) return 'stokekstre';
   if (rota.startsWith('cariekstre') || rota.startsWith('rapor-cariekstre')) return 'cariekstre';
   if (rota.startsWith('stok')) return 'stok';
+  if (rota === 'wms' || rota.startsWith('wms-')) return 'wms';
+  if (rota === 'tms' || rota.startsWith('tms-')) return 'tms';
   if (rota === 'analiz-kalemler') return 'analizKalem';
   if (rota === 'analiz-maliyet') return 'maliyet';
   if (rota === 'analiz-maliyetayar') return 'maliyetAyar';

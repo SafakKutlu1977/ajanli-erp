@@ -32,6 +32,9 @@ import { IrsaliyeFormu } from './sayfalar/IrsaliyeFormu';
 import { irsaliyeTuru } from '@erp/ortak';
 import { TeklifDetaySayfasi, Teklifler } from './sayfalar/Teklifler';
 import { SevkiyatDetaySayfasi, Sevkiyatlar } from './sayfalar/Sevkiyat';
+import { WmsSayfasi } from './sayfalar/Wms';
+import { TmsSayfasi } from './sayfalar/Tms';
+import { TmsMenusu, tmsRotasiMi, WmsMenusu, wmsRotasiMi } from './bilesenler/LojistikMenusu';
 import { Ikon, Logo, type IkonAdi } from './bilesenler/Ikon';
 import { Maskot, DawnKarakter, useMaskotAyari } from './bilesenler/Maskot';
 import { OnayKutusu } from './bilesenler/Onay';
@@ -68,6 +71,8 @@ const MENU: { rota: string; ad: string; izin: string; ikon: IkonAdi; hedef?: str
   { rota: 'ik', ad: 'İnsan Kaynakları', izin: 'ik.oku', ikon: 'cariler', hedef: 'ik-personel' },
   { rota: 'sevkiyat', ad: 'Sevkiyat', izin: 'siparis.oku', ikon: 'kamyon' },
   { rota: 'depolar', ad: 'Depolar', izin: 'stok.oku', ikon: 'depolar' },
+  { rota: 'wms', ad: 'Depo Yönetimi', izin: 'stok.oku', ikon: 'raf' },
+  { rota: 'tms', ad: 'Taşıma Yönetimi', izin: 'siparis.oku', ikon: 'rota' },
   { rota: 'musterimerkezi', ad: 'Müşteri Merkezi', izin: 'cari.oku', ikon: 'cariler' },
   { rota: 'yonetim', ad: 'Yönetim', izin: 'cari.oku', ikon: 'yonetim' },
   { rota: 'analiz', ad: 'Analiz', izin: 'cari.oku', ikon: 'analiz' },
@@ -118,7 +123,7 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
 
   const anaRota = ikRotasiMi(rota) ? 'ik' : rota.startsWith('urun') || rota.startsWith('evrak') || rota.startsWith('stok') || rota === 'fiyatgruplari' || rota.startsWith('fiyatlistesi') || rota === 'birimtanimlari' ? 'stok'
     : rota.startsWith('rapor') ? 'raporlar' : rota.startsWith('analiz') ? 'analiz' : rota.startsWith('fatura-') ? 'satis' : rota.startsWith('irsaliye-') || rota === 'irsaliyeler' ? 'satis' : rota.startsWith('siparis-') ? 'siparisler' : rota.startsWith('teklif-') ? 'teklifler'
-    : satinalmaRotasiMi(rota) ? 'satinalma' : satisRotasiMi(rota) ? 'satis' : edevletRotasiMi(rota) ? 'edevlet' : muhasebeRotasiMi(rota) ? 'muhasebe' : finansRotasiMi(rota) ? 'finans' : rota.startsWith('sevk') ? 'sevkiyat' : sistemRotasiMi(rota) ? 'sistem' : rota;
+    : satinalmaRotasiMi(rota) ? 'satinalma' : satisRotasiMi(rota) ? 'satis' : edevletRotasiMi(rota) ? 'edevlet' : muhasebeRotasiMi(rota) ? 'muhasebe' : finansRotasiMi(rota) ? 'finans' : wmsRotasiMi(rota) ? 'wms' : tmsRotasiMi(rota) ? 'tms' : rota.startsWith('sevk') ? 'sevkiyat' : sistemRotasiMi(rota) ? 'sistem' : rota;
   const ek = (onEk: string) => (rota.startsWith(`${onEk}-`) ? rota.slice(onEk.length + 1) : undefined);
   let sayfa;
   if (rota.startsWith('urun-')) sayfa = <UrunKartiSayfasi key={rota} id={rota.slice(5)} />;
@@ -225,6 +230,8 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
   else if (rota === 'numaralandirma') sayfa = <EvrakNumaralari />;
   else if (rota === 'irsaliyeler') sayfa = <Irsaliyeler />;
   else if (rota.startsWith('irsaliye-')) sayfa = <IrsaliyeDetaySayfasi key={rota} id={rota.slice(9)} />;
+  else if (wmsRotasiMi(rota)) sayfa = <WmsSayfasi rota={rota} />;
+  else if (tmsRotasiMi(rota)) sayfa = <TmsSayfasi rota={rota} />;
   else if (rota.startsWith('sevk-')) sayfa = <SevkiyatDetaySayfasi key={rota} id={rota.slice(5)} />;
   else if (rota === 'sevkiyat' || rota === 'sevkiyat-toplama' || rota === 'sevkiyat-araclar') {
     sayfa = <Sevkiyatlar sekme={rota === 'sevkiyat' ? 'pano' : rota === 'sevkiyat-toplama' ? 'toplama' : 'araclar'} />;
@@ -272,7 +279,7 @@ export function Uygulama({ api, demo, sifirla }: { api: Api; demo: boolean; sifi
             {demo && sifirla && <button onClick={() => { sifirla(); location.reload(); }}><Ikon ad="yenile" boyut={18} />Örnek veriyi sıfırla</button>}
           </div>
         </aside>
-        <main key={firmaId}>{anaRota === 'stok' && <StokMenusu rota={rota} />}{anaRota === 'finans' && <FinansMenusu rota={rota} />}{anaRota === 'muhasebe' && <MuhasebeMenusu rota={rota} />}{anaRota === 'sistem' && <SistemMenusu rota={rota} />}{anaRota === 'ik' && <IkMenusu rota={rota} />}{anaRota === 'edevlet' && <EDevletMenusu rota={rota} />}{anaRota === 'satis' && <SatisMenusu rota={rota} />}{anaRota === 'satinalma' && <SatinalmaMenusu rota={rota} />}{sayfa}</main>
+        <main key={firmaId}>{anaRota === 'stok' && <StokMenusu rota={rota} />}{anaRota === 'finans' && <FinansMenusu rota={rota} />}{anaRota === 'muhasebe' && <MuhasebeMenusu rota={rota} />}{anaRota === 'sistem' && <SistemMenusu rota={rota} />}{anaRota === 'edevlet' && <EDevletMenusu rota={rota} />}{anaRota === 'satis' && <SatisMenusu rota={rota} />}{anaRota === 'satinalma' && <SatinalmaMenusu rota={rota} />}{anaRota === 'ik' && <IkMenusu rota={rota} />}{anaRota === 'wms' && <WmsMenusu rota={rota} />}{anaRota === 'tms' && <TmsMenusu rota={rota} />}{sayfa}</main>
       </div>
       <OnayKutusu />
       <Maskot sayfa={anaRota} ekran={ekranAnahtari(rota)} asistanaGit={() => { location.hash = 'asistan'; }} />

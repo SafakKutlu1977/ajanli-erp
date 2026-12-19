@@ -1503,3 +1503,23 @@ dialog.genis:has(.dokum-duzen){width:min(1100px,calc(100vw - 24px))}
 .org-departmanlar .panel>div+div{margin-top:6px}
 .org-departmanlar .org-kart{width:100%;min-width:0}
 @media print{.org-kart{border:1px solid #999}}
+
+/* WMS / TMS */
+.cubuk.asim i{background:var(--vurgu)}
+.kapasiteler{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:10px 0}
+.kapasite{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:4px 10px;padding:10px 12px;border-radius:10px;background:var(--bg)}
+.kapasite>span{color:var(--soluk);font-size:13px}.kapasite>b{text-align:end;font-size:14px}
+.kapasite .cubuk{grid-column:1/3}.kapasite small{text-align:end;font-weight:700}
+.sefer-kartlari{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;margin-top:14px}
+.planla-duzen{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);gap:16px;align-items:start}
+.planla-duzen>section:last-child{position:sticky;top:12px}
+@media(max-width:1000px){.planla-duzen{grid-template-columns:1fr}.planla-duzen>section:last-child{position:static}}
+.sira-oklar{display:inline-flex;gap:2px;margin-inline-start:6px}.sira-oklar button{padding:0 5px;min-height:0;line-height:1.4}
+.rota-krokisi{max-width:100%;height:auto;background:var(--bg);border-radius:10px;display:block}
+.depo-nokta{fill:var(--ink)}
+.durak-nokta{fill:#8a8299}.durak-nokta.vardi{fill:#2d4bb3}.durak-nokta.teslim_edildi{fill:var(--iyi)}.durak-nokta.teslim_edilemedi{fill:var(--vurgu)}
+.terminal{border:2px solid var(--ink);display:grid;gap:8px}
+.terminal-ust{display:flex;justify-content:space-between;align-items:start;gap:12px;flex-wrap:wrap}
+.terminal-sira{display:grid;gap:2px}.terminal-sira small{color:var(--soluk);text-transform:uppercase;letter-spacing:.06em;font-size:11px}
+.terminal-sira b{font:800 clamp(22px,3vw,30px)/1.15 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.02em}
+.terminal .barkod-okut{margin:0}.terminal .barkod-okut input{font-size:18px}

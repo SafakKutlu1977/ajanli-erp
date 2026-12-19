@@ -1,4 +1,5 @@
 import type { IkApi } from './ikTipler';
+import type { LojistikApi } from './lojistikTipler';
 import type { EBelgeSeriTuru, EvrakNumaraTuru } from '@erp/ortak';
 export type FirmaTuru = 'merkez' | 'franchise' | 'bagimsiz';
 export type CariTuru = 'musteri' | 'tedarikci' | 'her_ikisi';
@@ -405,7 +406,7 @@ export interface AjanYaniti {
 export interface AktarimIstegi { satirlar: HamSatir[]; kaydet: boolean; depoId?: string; kaynak?: string }
 
 /** Arayüzün ihtiyaç duyduğu tüm sunucu işlemleri. Gerçek API ve demo aynı arayüzü uygular. */
-export interface Api extends IkApi {
+export interface Api extends IkApi, LojistikApi {
   giris(eposta: string, parola: string): Promise<void>;
   cikis(): void;
   oturumVar(): boolean;
