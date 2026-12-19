@@ -5,6 +5,7 @@ import { IRSALIYE_TURLERI, irsaliyeHatasi, irsaliyeNo, irsaliyeTuru, plakaDuzenl
 import { IsHatasi, bulunamadi } from '../hata.js';
 import { firmaIzniGerekli, izinVarMi, type Yetki } from '../yetki.js';
 import { degisiklikKaydet } from '../kayit.js';
+import { wmsIrsaliyeIptalEngeli } from './wms.js';
 import { depoKontrol, hareketYaz, urunKontrol } from './stok.js';
 import { tanimKontrol } from './satis.js';
 import { onEkGetir, seriSec } from './numaralandirma.js';
@@ -323,6 +324,7 @@ export async function irsaliyeRotalari(app: FastifyInstance): Promise<void> {
       if (!i) throw bulunamadi('İrsaliye');
       if (i.iptal) throw new IsHatasi(409, 'gecersiz_durum', 'İrsaliye zaten iptal edilmiş.');
       if (i.sevkiyat_id) throw new IsHatasi(409, 'gecersiz_durum', 'Sevkiyattan oluşan irsaliye sevkiyat ekranından yönetilir.');
+      await wmsIrsaliyeIptalEngeli(tx, id);
       if (i.siparis_id) await tx`SELECT id FROM erp.siparis WHERE id = ${i.siparis_id} FOR UPDATE`;
       const satirlar = await tx`SELECT siparis_satir_id, urun_id, miktar::float8 AS miktar, fatura_miktar::float8 AS fatura FROM erp.irsaliye_satir WHERE irsaliye_id = ${id}`;
       if (satirlar.some((x) => x.fatura > 0)) throw new IsHatasi(409, 'gecersiz_durum', 'Faturalanmış irsaliye iptal edilemez. Önce faturayı iade edin.');

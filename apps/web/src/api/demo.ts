@@ -23,6 +23,7 @@ import { VARSAYILAN_MALIYET_AYARI, maliyetAnalizi as maliyetHesapla, maliyetAyar
 import { MALI_KALEM_KODLARI, maliAnaliz as maliAnalizHesapla, belgeAyarHatasi, type BelgeAyarlari } from '@erp/ortak';
 import { ORNEK_LOGO } from './demoLogo';
 import { demoMuhasebe, type MuhasebeDurumu } from './demoMuhasebe';
+import { demoLojistik, type LojistikDurumu } from './lojistikDemo';
 import { eksikUstHesaplar, hesapSatiriDogrula } from '@erp/ortak';
 import type { MaliAnalizSorgusu, MaliKalemGirdisi, FinansEvrakGirdisi, FinansEvrakDetay, FinansHareket, FinansHesap, CekSenet } from './tipler';
 import { FINANS_EVRAK_TURLERI, acikKalemler, babsHesapla, cariBelgeTuru, finansEvrakHatasi, finansEvrakNo, kurus, tutarYaz, type CariSinifi, type CekDurumu, type CekTuru, type CekYonu, type FinansEvrakTuru, type FinansHesapTuru, type FinansSatirGirdisi, type SatirCozumu } from '@erp/ortak';
@@ -65,7 +66,7 @@ interface DemoCek {
   tutar: number; vade: string; durum: CekDurumu; cariId: string | null; sonCariId: string | null; girisEvrakId: string; sonEvrakId: string;
 }
 interface DemoSeri { id: string; firmaId: string; tur: EBelgeSeriTuru; kod: string; aciklama: string | null; aktif: boolean; varsayilan: boolean; zaman: number }
-interface Durum extends MuhasebeDurumu {
+interface Durum extends MuhasebeDurumu, LojistikDurumu {
   ebelgeSeriler?: DemoSeri[];
   evrakNumaralari?: Partial<Record<EvrakNumaraTuru, string>>;
   finansHesaplar?: DemoFinansHesap[];
@@ -316,7 +317,7 @@ export function demoApi(): Api & { sifirla(): void } {
   try { const k = localStorage.getItem(ANAHTAR); if (k) d = JSON.parse(k); } catch { /* yok say */ }
   d.araclar ??= []; d.sevkiyatlar ??= []; d.fiyatGruplari ??= []; d.evraklar ??= [];
   let oturum: Kullanici | undefined;
-  queueMicrotask(() => { const yeni = !d.faturalar.length || !d.muhHesaplar?.length || !d.satisTanimlari || !d.satisTanimlari.some((x) => x.tur === 'sa_personel'); if (!d.faturalar.length) ornekFatura(); muh.kur(); satisKur(); satinalmaKur(); const irsYok = !irsaliyeListesi().some((i) => !i.siparisId); irsaliyeOrnekKur(); const mlyt = maliyetOrnekKur(); if (yeni || irsYok || mlyt) kaydet(); });
+  queueMicrotask(() => { const yeni = !d.faturalar.length || !d.muhHesaplar?.length || !d.satisTanimlari || !d.satisTanimlari.some((x) => x.tur === 'sa_personel'); if (!d.faturalar.length) ornekFatura(); muh.kur(); satisKur(); satinalmaKur(); const irsYok = !irsaliyeListesi().some((i) => !i.siparisId); irsaliyeOrnekKur(); const mlyt = maliyetOrnekKur(); const lojistik = lj.kur(); if (yeni || irsYok || mlyt || lojistik) kaydet(); });
   try { oturum = KULLANICILAR.find((k) => k.id === localStorage.getItem(OTURUM)); } catch { /* yok say */ }
 
   const kaydet = () => { try { localStorage.setItem(ANAHTAR, JSON.stringify(d)); } catch { /* yok say */ } };
@@ -335,6 +336,18 @@ export function demoApi(): Api & { sifirla(): void } {
   };
   const merkezMi = () => d.firmalar.find((f) => f.id === oturum?.firmaId)?.tur === 'merkez';
   const muh = demoMuhasebe({ d: () => d as never, yeniId, hata, izin, bekle, kaydet, bugun: () => gunOnce(0), kullanici: () => oturum?.adSoyad ?? '' });
+  let disApi: Api & { sifirla(): void };
+  const lj = demoLojistik({ d: () => d as never, yeniId, hata, izin, bekle, kaydet, bugun: () => gunOnce(0), kullanici: () => oturum?.adSoyad ?? '',
+    izinVar: (firmaId, i) => { try { izin(firmaId, i); return true; } catch { return false; } },
+    bakiye: (depoId, urunId) => bakiye(depoId, urunId),
+    sayimEvraki: (firmaId, g) => {
+      const ev = evrakAc(firmaId, { tur: 'sayim', depoId: g.depoId, belgeNo: g.belgeNo, aciklama: g.aciklama });
+      evrakSatirlariniYaz(firmaId, ev, { tur: 'sayim', depoId: g.depoId, belgeNo: g.belgeNo, aciklama: g.aciklama, satirlar: g.satirlar });
+      muh.otomatik(firmaId, 'stok', ev.id);
+      return { id: ev.id, no: ev.no };
+    },
+    evrakNo: (id) => d.evraklar.find((e) => e.id === id)?.no ?? null,
+    api: () => disApi });
   /** Faturalanacak kalemler: sipariş satırının açık miktarı açık irsaliye satırlarına tarih sırasıyla dağıtılır. */
   const siparisKalemleri = (sp: Durum['siparisler'][number]): FaturaKalemi[] => sp.satirlar.flatMap((x) => {
     let kalan = x.teslimMiktar - (x.faturaMiktar ?? 0);
@@ -1486,7 +1499,8 @@ export function demoApi(): Api & { sifirla(): void } {
     } catch { return false; }
   };
 
-  return {
+  return (disApi = {
+    ...lj.api,
     async giris(eposta, parola) {
       const k = KULLANICILAR.find((x) => x.eposta === eposta.trim().toLowerCase());
       if (!k || parola !== DEMO_PAROLA) throw hata(401, 'giris_hatali', 'E-posta veya parola hatalı.');
@@ -1496,7 +1510,7 @@ export function demoApi(): Api & { sifirla(): void } {
     },
     cikis() { oturum = undefined; try { localStorage.removeItem(OTURUM); } catch { /* yok say */ } },
     oturumVar: () => !!oturum,
-    sifirla() { d = baslangic(); hareketleriEvrakla(); irsaliyeleriKur(); teklifleriKur(); stokTanimlariKur(); maliKalemleriKur(); belgeAyarlariKur(); finansKur(); yalnizMerkez(d); ornekFatura(); muh.kur(); satisKur(); satinalmaKur(); irsaliyeOrnekKur(); maliyetOrnekKur(); kaydet(); },
+    sifirla() { d = baslangic(); hareketleriEvrakla(); irsaliyeleriKur(); teklifleriKur(); stokTanimlariKur(); maliKalemleriKur(); belgeAyarlariKur(); finansKur(); yalnizMerkez(d); ornekFatura(); muh.kur(); satisKur(); satinalmaKur(); irsaliyeOrnekKur(); maliyetOrnekKur(); lj.kur(); kaydet(); },
     async ben(): Promise<Ben> {
       const ids = firmaIdler();
       return bekle({
@@ -2183,6 +2197,7 @@ export function demoApi(): Api & { sifirla(): void } {
       const ir = irsaliyeBul(firmaId, id);
       if (ir.iptal) throw hata(409, 'gecersiz_durum', 'İrsaliye zaten iptal edilmiş.');
       if (ir.sevkiyatId) throw hata(409, 'gecersiz_durum', 'Sevkiyattan doğan irsaliye buradan iptal edilemez.');
+      lj.irsaliyeIptalEngeli(ir.id);
       if (ir.satirlar.some((x) => x.faturaMiktar > 0)) throw hata(409, 'gecersiz_durum', 'Faturalanmış irsaliye iptal edilemez. Önce faturayı iade edin.');
       const sp = ir.siparisId ? siparisBul(firmaId, ir.siparisId) : undefined;
       if (irsaliyeTuru(ir.evrakTuru, ir.yon).stok === 'giris') {
@@ -2522,6 +2537,7 @@ export function demoApi(): Api & { sifirla(): void } {
       izin(firmaId, 'siparis.yaz');
       const sv = sevkiyatBul(firmaId, id);
       if (!['planlandi', 'toplandi'].includes(sv.durum)) throw hata(409, 'gecersiz_durum', 'Bu sevkiyat toplama için uygun durumda değil.');
+      lj.toplamaEngeli(id);
       for (const t of satirlar) {
         const x = sv.satirlar.find((y) => y.id === t.satirId);
         if (!x) throw hata(404, 'bulunamadi', 'Sevkiyat satırı bulunamadı.');
@@ -2536,6 +2552,7 @@ export function demoApi(): Api & { sifirla(): void } {
     async sevkiyatYolaCikar(firmaId, id, g) {
       izin(firmaId, 'siparis.yaz'); izin(firmaId, 'stok.yaz');
       const sv = sevkiyatBul(firmaId, id);
+      lj.seferEngeli(id, 'yola çıkarın');
       if (sv.durum !== 'toplandi') throw hata(409, 'gecersiz_durum', 'Bu sevkiyat yola çıkış için uygun durumda değil.');
       const sp = siparisBul(firmaId, sv.siparisId);
       if (!['onaylandi', 'kismi'].includes(sp.durum)) throw hata(409, 'gecersiz_durum', 'Sipariş artık sevk edilebilir durumda değil.');
@@ -2596,12 +2613,14 @@ export function demoApi(): Api & { sifirla(): void } {
           siparisSatirSira: sp.satirlar.find((y) => y.id === x.siparisSatirId)?.sira })) }) : null;
       Object.assign(sv, { durum: 'yolda', sevkZamani: n.toISOString(), ...arac, irsaliyeNo: no, xml, eDurum: eIrsaliye ? 'hazir' : null });
       ir.xml = xml;
+      lj.sevkCikisi(firmaId, sv.id);
       kaydet();
       return bekle(sevkiyatDisari(sv));
     },
     async sevkiyatTeslim(firmaId, id, teslimAlan) {
       izin(firmaId, 'siparis.yaz');
       const sv = sevkiyatBul(firmaId, id);
+      lj.seferEngeli(id, 'teslimini kaydedin');
       if (sv.durum !== 'yolda') throw hata(409, 'gecersiz_durum', 'Bu sevkiyat teslim için uygun durumda değil.');
       if (!teslimAlan || teslimAlan.trim().length < 2) throw hata(400, 'gecersiz_girdi', 'Teslim alan kişiyi yazın.');
       Object.assign(sv, { durum: 'teslim_edildi', teslimZamani: new Date().toISOString(), teslimAlan: teslimAlan.trim() });
@@ -2612,6 +2631,8 @@ export function demoApi(): Api & { sifirla(): void } {
       izin(firmaId, 'siparis.yaz');
       const sv = sevkiyatBul(firmaId, id);
       if (!['planlandi', 'toplandi'].includes(sv.durum)) throw hata(409, 'gecersiz_durum', 'Bu sevkiyat iptal için uygun durumda değil.');
+      lj.seferEngeli(id, 'çıkarın ya da seferi iptal edin');
+      lj.sevkIptali(firmaId, id);
       sv.durum = 'iptal'; kaydet();
       return bekle(sevkiyatDisari(sv));
     },
@@ -3135,5 +3156,5 @@ export function demoApi(): Api & { sifirla(): void } {
       return bekle(r.filter((s) => !d.cariler.find((x) => x.id === s.cariId)?.kart?.babsMuaf)
         .map((s) => { const c = d.cariler.find((x) => x.id === s.cariId); return { ...s, cariKod: c?.kod ?? '', cariUnvan: c?.unvan ?? '', vergiNo: c?.vergiNo ?? null, eposta: (c?.kart?.mutabakatEposta as string | undefined) ?? c?.eposta ?? null }; }));
     },
-  };
+  });
 }
