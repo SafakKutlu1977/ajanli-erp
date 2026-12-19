@@ -5,7 +5,7 @@
 import {
   BAGLANTI_ROLLERI, FINANS_EVRAK_TURLERI, HESAP_KODU_DESENI, HesapCozucu, MUH_FIS_TURLERI, VARSAYILAN_MUHASEBE_AYARI,
   cariHareketFisi, faturaFisi, finansFisi, fisHatasi, hesapKoduKarsilastir, mizanHesapla, muhFisNo, satirlariBirlestir,
-  standartHesapPlani, stokFisi, ustKod,
+  standartHesapPlani, stokFisi, ustKod, bordroToplami, ikFisi,
   type BakiyeTuru, type CariMuh, type FisTaslagi, type MuhBaglanti, type MuhFisTuru, type MuhHesap, type MuhKaynakTuru, type MuhasebeAyari, type UrunMuh,
 } from '@erp/ortak';
 import type { Api, MuhasebeBaglantisi } from './tipler';
@@ -104,6 +104,14 @@ export function demoMuhasebe(y: MuhasebeYardimcilari) {
       const tutar = yuvarla(hs.reduce((x: number, h: any) => x + h.miktar * (h.birimMaliyet ?? 0), 0));
       return { ozet: { kaynakTur: tur, kaynakId: id, no: e.no, tarih: e.tarih, aciklama: t.aciklama, tutar }, taslak: t };
     }
+    if (tur === 'ik') {
+      const e = (d.ikFisler ?? []).find((x: any) => x.id === id && x.firmaId === firmaId);
+      const b = e && (d.ikBordrolar ?? []).find((x: any) => x.id === e.bordroId);
+      if (!e || !b) return undefined;
+      const t = ikFisi({ tur: e.tur, no: e.no, tarih: e.tarih, donem: b.donem, odemeHesabi: e.odemeHesabi ?? undefined,
+        toplam: bordroToplami(b.satirlar.map((x: any) => x.sonuc)) }, c);
+      return { ozet: { kaynakTur: tur, kaynakId: id, no: e.no, tarih: e.tarih, aciklama: t.aciklama, tutar: e.tutar }, taslak: t };
+    }
     const h = d.cariHareketler.find((x: any) => x.id === id && !x.finansEvrakId && !x.faturaId);
     if (!h || cariFirmasi(h.cariId) !== firmaId) return undefined;
     const t = cariHareketFisi({ belgeTuru: h.belgeTuru, belgeNo: h.belgeNo, tarih: h.tarih, aciklama: h.aciklama, borc: h.borc, alacak: h.alacak, cari: cariMuh(h.cariId) }, c);
@@ -147,6 +155,7 @@ export function demoMuhasebe(y: MuhasebeYardimcilari) {
     if (!f.tur || f.tur === 'fatura') for (const x of d.faturalar) if (x.firmaId === firmaId && x.durum !== 'iptal' && yok('fatura', x.id) && tarihUygun(x.tarih)) r.push({ tur: 'fatura', id: x.id, tarih: x.tarih });
     if (!f.tur || f.tur === 'finans') for (const x of d.finansEvraklar ?? []) if (x.firmaId === firmaId && yok('finans', x.id) && tarihUygun(x.tarih)) r.push({ tur: 'finans', id: x.id, tarih: x.tarih });
     if (!f.tur || f.tur === 'stok') for (const x of d.evraklar) if (x.firmaId === firmaId && x.tur !== 'transfer' && yok('stok', x.id) && tarihUygun(x.tarih)) r.push({ tur: 'stok', id: x.id, tarih: x.tarih });
+    if (!f.tur || f.tur === 'ik') for (const x of d.ikFisler ?? []) if (x.firmaId === firmaId && yok('ik', x.id) && tarihUygun(x.tarih)) r.push({ tur: 'ik', id: x.id, tarih: x.tarih });
     if (!f.tur || f.tur === 'cari') for (const x of d.cariHareketler) if (!x.finansEvrakId && !x.faturaId && cariFirmasi(x.cariId) === firmaId && yok('cari', x.id) && tarihUygun(x.tarih)) r.push({ tur: 'cari', id: x.id, tarih: x.tarih });
     return r.sort((a, b) => a.tarih.localeCompare(b.tarih));
   };

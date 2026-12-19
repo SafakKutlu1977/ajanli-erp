@@ -5,10 +5,10 @@ import { Baslik, Durum, hataMesaji, useVeri } from '../bilesenler/ortak';
 import { dosyaIndir, XLSX_TURU } from '../bilesenler/xlsxYaz';
 import { ORNEK_ADI, SABLON_ADI, ornekXlsx, sablonXlsx } from './aktarimOrnekleri';
 
-interface Dosya { ad: string; sutunlar: string[]; satirlar: Record<string, unknown>[] }
+export interface Dosya { ad: string; sutunlar: string[]; satirlar: Record<string, unknown>[] }
 
 /** Excel (.xlsx) veya CSV dosyasını başlık satırı + veri satırları olarak okur. */
-async function dosyaOku(f: File): Promise<Dosya> {
+export async function dosyaOku(f: File): Promise<Dosya> {
   const ad = f.name;
   let tablo: unknown[][];
   if (/\.xlsx$/i.test(ad)) {

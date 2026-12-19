@@ -98,7 +98,9 @@ describe('ekstreler ve stok silme', () => {
     expect(e.satirlar[0]).toMatchObject({ tur: 'acilis', giris: 2400, bakiye: 2400 });
     expect(e.sonBakiye).toBe(await stok(k.depo, k.kofte));
     expect(e.sonBakiye).toBe(Math.round((e.toplamGiris - e.toplamCikis) * 1000) / 1000);
-    const yarin = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+    // Evrak tarihi sunucunun yerel gününe göre atanır; UTC "yarın" gece yarısından önce aynı güne düşebilir.
+    const son = e.satirlar.map((x: { tarih: string }) => x.tarih).sort().at(-1) as string;
+    const yarin = new Date(Date.parse(`${son}T00:00:00Z`) + 864e5).toISOString().slice(0, 10);
     const bos = (await o.istek(merkez, 'GET', f(`/urunler/${k.kofte}/ekstre?depoId=${k.depo}&baslangic=${yarin}`))).json();
     expect(bos).toMatchObject({ devir: e.sonBakiye, satirlar: [], sonBakiye: e.sonBakiye });
   });

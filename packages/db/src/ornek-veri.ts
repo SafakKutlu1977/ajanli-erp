@@ -30,7 +30,7 @@ export async function ornekVeriYukle(sql: Sql, parola: string): Promise<OrnekVer
     const [yonetici] = await tx`INSERT INTO erp.rol (ag_id, kod, ad, izinler)
       VALUES (${ag.id}, 'yonetici', 'Yönetici', ${['*']}) RETURNING id`;
     const [franchiseSahibi] = await tx`INSERT INTO erp.rol (ag_id, kod, ad, izinler)
-      VALUES (${ag.id}, 'franchise_sahibi', 'Franchise sahibi', ${['sube.oku', 'sube.yaz', 'firma.oku', 'cari.oku', 'cari.yaz', 'stok.oku', 'stok.yaz', 'siparis.oku', 'siparis.yaz', 'fatura.oku', 'fatura.yaz', 'muhasebe.oku', 'muhasebe.yaz']}) RETURNING id`;
+      VALUES (${ag.id}, 'franchise_sahibi', 'Franchise sahibi', ${['sube.oku', 'sube.yaz', 'firma.oku', 'cari.oku', 'cari.yaz', 'stok.oku', 'stok.yaz', 'siparis.oku', 'siparis.yaz', 'fatura.oku', 'fatura.yaz', 'muhasebe.oku', 'muhasebe.yaz', 'ik.oku', 'ik.yaz']}) RETURNING id`;
     const [merkezKul] = await tx`INSERT INTO erp.kullanici (ag_id, eposta, ad_soyad, parola_ozeti)
       VALUES (${ag.id}, 'merkez@ornek.test', 'Merkez Yönetici', ${ozet}) RETURNING id`;
     const [frKul] = await tx`INSERT INTO erp.kullanici (ag_id, eposta, ad_soyad, parola_ozeti)
