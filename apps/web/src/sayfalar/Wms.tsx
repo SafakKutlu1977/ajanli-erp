@@ -461,7 +461,7 @@ function MalKabulPenceresi({ irsaliye, kapat, tamam }: { irsaliye: MalKabulIrsal
 // ------------------------------------------------------------------ Görevler
 
 export function WmsGorevler() {
-  const { api, firmaId } = useBaglam();
+  const { api, firmaId, git, izin } = useBaglam();
   const d = useDepo();
   const [durum, setDurum] = useState<'acik' | 'kapali' | 'hepsi'>('acik');
   const [tur, setTur] = useState('');
@@ -469,7 +469,11 @@ export function WmsGorevler() {
     durum: durum === 'acik' ? 'acik,devam' : durum === 'kapali' ? 'tamamlandi,iptal' : undefined }), [firmaId, d.depoId, durum, tur]);
   return (
     <>
-      <SayfaSerit ikon="not" baslik="Depo görevleri" sayi={veri && `${veri.length} görev`}><DepoSecici d={d} /></SayfaSerit>
+      <SayfaSerit ikon="not" baslik="Depo görevleri" sayi={veri && `${veri.length} görev`}>
+        {izin('stok.yaz') && <button onClick={() => git('wms-sayim')}><Ikon ad="barkod" />Yeni sayım</button>}
+        {izin('stok.yaz') && <button onClick={() => git('wms-malkabul')}><Ikon ad="irsaliye" />Mal kabul</button>}
+        <DepoSecici d={d} />
+      </SayfaSerit>
       <div className="filtre">
         <div className="secmeli" role="tablist">
           {([['acik', 'Açık'], ['kapali', 'Kapanan'], ['hepsi', 'Tümü']] as const).map(([k, ad]) => (
@@ -557,7 +561,8 @@ function SayimTamamlaPenceresi({ g, kapat, tamamla }: { g: WmsGorevDetay; kapat:
   const { api, firmaId, izin } = useBaglam();
   const stokYaz = izin('stok.yaz');
   const [yansit, setYansit] = useState(stokYaz);
-  const [sifirla, setSifirla] = useState(false);
+  // Kullanıcı beklentisi: sayım sonrası stok = sayılan. Yerleşmemiş stok varsa sıfırlama varsayılan olarak seçili gelir.
+  const [sifirla, setSifirla] = useState(true);
   const { veri } = useVeri(() => Promise.all([api.wmsStok(firmaId, { depoId: g.depoId }), api.wmsMutabakat(firmaId, g.depoId)]), [firmaId, g.depoId]);
   const bekleyen = g.satirlar.filter((s) => s.durum === 'bekliyor').length;
   const urunler = useMemo(() => {
@@ -582,7 +587,7 @@ function SayimTamamlaPenceresi({ g, kapat, tamamla }: { g: WmsGorevDetay; kapat:
   const sonra = (u: NonNullable<typeof urunler>[number]) => (yansit ? u.depo + (u.sayilan - u.sistem) - (sifirla ? u.yerlesmemis : 0) : u.depo);
   return (
     <Pencere baslik={`${g.no} sayımını tamamla`} acik genis kapat={kapat} kaydetYazi={yansit ? 'Tamamla ve stoğa yansıt' : 'Tamamla'}
-      onKaydet={() => tamamla({ eksikKapat: true, stogaYansit: yansit, yerlesmemisSifirla: yansit && sifirla })}>
+      onKaydet={() => tamamla({ eksikKapat: true, stogaYansit: yansit, yerlesmemisSifirla: yansit && sifirla && yerlesmemisVar })}>
       {bekleyen > 0 && <p className="not">{bekleyen} satır sayılmadı; bu satırlar farksız kabul edilir.</p>}
       <fieldset className="grup">
         <label className="kutu"><input type="radio" name="sayim-yansit" checked={yansit} disabled={!stokYaz} onChange={() => setYansit(true)} />
@@ -600,6 +605,12 @@ function SayimTamamlaPenceresi({ g, kapat, tamamla }: { g: WmsGorevDetay; kapat:
           <p><small>Mal gerçekten depoda ama rafa konmadıysa bu kutuyu işaretlemeyin; <a href="#wms-yerlesmemis">Yerleşmemiş stok</a> ekranından gözlere yerleştirin.</small></p>
         </div>
       )}
+      {urunler && (() => {
+        const degisen = urunler.filter((u) => Math.abs(sonra(u) - u.depo) > 1e-9).length;
+        return degisen
+          ? <p className="iyi-not"><Ikon ad="onay" />Tamamlanınca {degisen} ürünün stoğu değişecek; aşağıdaki &quot;Tamamlanınca&quot; sütunu Stok&apos;ta göreceğiniz miktardır.</p>
+          : <div className="uyari-kutu dikey" role="note"><p><b>Bu sayım Stok&apos;u değiştirmeyecek.</b> {yansit ? 'Saydığınız miktarlar gözlerdeki miktarlarla aynı ve yerleşmemiş stok sıfırlanmıyor.' : 'Yalnızca lokasyonları düzelt seçili.'}</p></div>;
+      })()}
       {!urunler ? <p className="not">Stok etkisi hesaplanıyor…</p> : (
         <div className="scroll"><table className="stack veri-izgara sik">
           <thead><tr><th>Ürün</th><th className="s">Gözlerde (sistem)</th><th className="s">Sayılan</th><th className="s">Yerleşmemiş</th><th className="s">Depo stoğu şimdi</th><th className="s">Tamamlanınca</th></tr></thead>
