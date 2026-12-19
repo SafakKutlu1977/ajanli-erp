@@ -1530,6 +1530,7 @@ dialog.genis:has(.dokum-duzen){width:min(1100px,calc(100vw - 24px))}
 td.dugmeler-hucre{white-space:nowrap;text-align:right}
 td.dugmeler-hucre button{margin-left:6px}
 td.dugmeler-hucre button{min-height:32px;display:inline-flex}
+select.kucuk-secim{min-width:12rem;min-height:32px;padding:4px 8px;font-size:.85rem}
 .recete-satirlari select{min-width:240px}
 .recete-satirlari input{width:100%;min-width:70px}
 .recete-satirlari td.s input{width:90px;text-align:right}

@@ -8,8 +8,8 @@
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
-  ETIKET_BOYUTLARI, KAREKOD_TIPLERI, KAREKOD_TIP_ADLARI, URETIM_DURUM_ADLARI, kgCarpani, receteKoduOner, sktHesapla, toleransDurumu,
-  uretimAyariHatasi, uretimEtiketi, type Gs1Alan, type ToleransDurumu, type UretimAyari, type UretimDurumu,
+  ETIKET_BOYUTLARI, KAREKOD_TIPLERI, KAREKOD_TIP_ADLARI, TASIYICI_TIPLERI, TASIYICI_TIP_ADLARI, URETIM_DURUM_ADLARI, kgCarpani, receteKoduOner, sktHesapla,
+  tasiyiciTanimHatasi, toleransDurumu, uretimAyariHatasi, uretimEtiketi, type Gs1Alan, type TasiyiciTipi, type ToleransDurumu, type UretimAyari, type UretimDurumu,
 } from '@erp/ortak';
 import { useBaglam } from '../baglam';
 import { Durum, Pencere, bugun, hataMesaji, miktar, tarih, tl, useVeri } from '../bilesenler/ortak';
@@ -19,7 +19,7 @@ import { Ikon } from '../bilesenler/Ikon';
 import { onayla } from '../bilesenler/Onay';
 import { EtiketOnizleme, etiketleriYazdir, gs1128Bolumleri, type EtiketVerisi } from '../bilesenler/Etiket';
 import type { IzgaraSutunu } from '../bilesenler/IzgaraAraclari';
-import type { ReceteGirdisi, ReceteOzeti, UretimFisDetay, UretimFisOzeti, UretimKaydi, UretimTasiyici } from '../api/uretimTipler';
+import type { ReceteGirdisi, ReceteOzeti, TasiyiciTanimGirdisi, TasiyiciTanimKaydi, UretimFisDetay, UretimFisOzeti, UretimKaydi, UretimTasiyici } from '../api/uretimTipler';
 
 const DURUM_SINIF: Record<UretimDurumu, string> = { planlandi: '', uretimde: 'mavi', tamamlandi: 'yesil', iptal: 'soluk' };
 export const UretimDurumEtiketi = ({ d }: { d: UretimDurumu }) => <span className={`etiket durum ${DURUM_SINIF[d]}`}>{URETIM_DURUM_ADLARI[d]}</span>;
@@ -45,13 +45,15 @@ function useIslem(yenile: () => void) {
 /** GS1 alan değerini okunur biçime çevirir: YYMMDD → GG.AA.20YY, 310n → kg. */
 export function alanOkunur(a: Gs1Alan): string {
   if (['11', '13', '15', '17'].includes(a.ai)) return `${a.deger.slice(4, 6)}.${a.deger.slice(2, 4)}.20${a.deger.slice(0, 2)}`;
-  if (/^310\d$/.test(a.ai)) return `${miktar(Number(a.deger) / 10 ** Number(a.ai[3]))} kg`;
+  if (/^3[13]0\d$/.test(a.ai)) return `${miktar(Number(a.deger) / 10 ** Number(a.ai[3]))} kg`;
   return a.deger;
 }
 
 /** Üretim kaydının (ürün) etiketi. */
-export function kayitEtiketi(f: UretimFisDetay, k: Pick<UretimKaydi, 'seriNo' | 'miktar' | 'etiket'>, firma?: string): EtiketVerisi {
+export function kayitEtiketi(f: UretimFisDetay, k: Pick<UretimKaydi, 'seriNo' | 'miktar' | 'etiket'> & Partial<Pick<UretimKaydi, 'dara' | 'tasiyiciId'>>, firma?: string): EtiketVerisi {
   const gtin = k.etiket.alanlar.find((a) => a.ai === '01')?.deger;
+  const carpan = kgCarpani(f.birim);
+  const t = k.tasiyiciId ? f.tasiyicilar?.find((x) => x.id === k.tasiyiciId) : undefined;
   return {
     boyut: f.ayar.etiketBoyutu,
     firma: f.ayar.firmaBilgisi ? firma : undefined,
@@ -62,26 +64,28 @@ export function kayitEtiketi(f: UretimFisDetay, k: Pick<UretimKaydi, 'seriNo' | 
     rozet: f.satilamaz ? 'SATILAMAZ' : k.etiket.gs1 ? undefined : 'İç kod',
     satirlar: [
       ...(gtin ? [['GTIN', gtin] as [string, string]] : []),
-      [kgCarpani(f.birim) ? 'Net miktar' : 'Miktar', `${miktar(k.miktar)} ${f.birim}`],
+      [carpan ? 'Net miktar' : 'Miktar', `${miktar(k.miktar)} ${f.birim}`],
+      ...(carpan && k.dara ? [['Dara', `${miktar(k.dara)} kg`], ['Brüt', `${miktar(m3(k.miktar * carpan + k.dara))} kg`]] as [string, string][] : []),
       ['Üretim tarihi', tarih(f.uretimTarihi)],
       ...(f.skt ? [['Son kullanma', tarih(f.skt)] as [string, string]] : []),
       ['Lot / parti', f.lotNo],
       ['Seri no', k.seriNo],
+      ...(t ? [['Taşıyıcı', `${t.tanimAdi ?? TASIYICI_TIP_ADLARI[t.tip]} #${t.sira}`] as [string, string]] : []),
     ],
     altYazi: k.etiket.gs1 ? k.etiket.icerik : undefined,
   };
 }
 
 /** Taşıyıcı (palet/koli) lojistik etiketi: SSCC ve içerik bilgisi GS1-128 barkodlarla. */
-export function tasiyiciEtiketVerisi(f: UretimFisDetay, t: Pick<UretimTasiyici, 'sscc' | 'etiket' | 'kayitSayisi' | 'miktar'>, firma?: string): EtiketVerisi {
+export function tasiyiciEtiketVerisi(f: UretimFisDetay, t: Pick<UretimTasiyici, 'sscc' | 'etiket' | 'kayitSayisi' | 'miktar'> & Partial<Pick<UretimTasiyici, 'tanimAdi' | 'tip'>>, firma?: string): EtiketVerisi {
   return {
     boyut: '100x150',
     firma,
     baslik: f.urunAdi,
-    altBaslik: `${f.urunKodu} · ${t.kayitSayisi} kayıt · ${miktar(t.miktar)} ${f.birim}`,
+    altBaslik: `${f.urunKodu} · ${t.tanimAdi ? `${t.tanimAdi} · ` : ''}${t.kayitSayisi} kayıt · ${miktar(t.miktar)} ${f.birim}`,
     sembol: t.etiket.hatalar.length ? undefined : 'gs1datamatrix',
     icerik: t.etiket.metin,
-    rozet: 'SSCC',
+    rozet: t.tip ? `SSCC · ${TASIYICI_TIP_ADLARI[t.tip].toLocaleUpperCase('tr-TR')}` : 'SSCC',
     satirlar: t.etiket.alanlar.map((a) => [a.ad, alanOkunur(a)] as [string, string]),
     dogrusal: t.etiket.hatalar.length ? [] : gs1128Bolumleri(t.etiket.alanlar),
   };
@@ -93,6 +97,40 @@ function Gs1Alanlari({ alanlar }: { alanlar: Gs1Alan[] }) {
       <thead><tr><th>AI</th><th>Alan</th><th>Değer</th></tr></thead>
       <tbody>{alanlar.map((a) => <tr key={a.ai}><td className="kod">({a.ai})</td><td>{a.ad}</td><td><b>{alanOkunur(a)}</b>{alanOkunur(a) !== a.deger && <span className="kod"> {a.deger}</span>}</td></tr>)}</tbody>
     </table>
+  );
+}
+
+/** Taşıyıcının adı: tanım adı ya da tipi ve sırası. */
+const tasiyiciAdi = (t: Pick<UretimTasiyici, 'tanimAdi' | 'tip' | 'sira'>) => `${t.tanimAdi ?? TASIYICI_TIP_ADLARI[t.tip]} #${t.sira}`;
+
+/** Doluluk: kayıt sayısı / adet kapasitesi, net kg / kg kapasitesi. */
+function doluluk(t: UretimTasiyici, birim: string): string {
+  const c = kgCarpani(birim);
+  const kg = c ? m3(t.miktar * c) : null;
+  return [
+    `${t.kayitSayisi}${t.kapasiteAdet ? ` / ${t.kapasiteAdet}` : ''} kayıt`,
+    t.kapasiteKg && kg != null ? `${miktar(kg)} / ${miktar(t.kapasiteKg)} kg` : '',
+  ].filter(Boolean).join(' · ');
+}
+
+/** Yeni taşıyıcı açma: tanım (palet, kasa…) seçilir, varsayılan reçetenin taşıyıcısı. */
+function TasiyiciAcPenceresi({ f, acik, kapat, ac }: { f: UretimFisDetay; acik: boolean; kapat: () => void; ac: (tanimId?: string) => Promise<void> }) {
+  const { api, firmaId, git } = useBaglam();
+  const { veri: tanimlar } = useVeri(() => (acik ? api.tasiyiciTanimlari(firmaId) : Promise.resolve(undefined)), [firmaId, acik]);
+  const [tanimId, setTanimId] = useState('');
+  useEffect(() => { if (acik) setTanimId(f.tasiyiciTanimId ?? ''); }, [acik, f.tasiyiciTanimId]);
+  const t = tanimlar?.find((x) => x.id === tanimId);
+  return (
+    <Pencere baslik="Yeni taşıyıcı aç" acik={acik} kapat={kapat} kaydetYazi="Aç" onKaydet={() => ac(tanimId || undefined)}>
+      <div className="izgara">
+        <label>Taşıyıcı tanımı<select id="tasiyici-tanim" value={tanimId} onChange={(e) => setTanimId(e.target.value)}>
+          <option value="">Tanımsız (yalnız SSCC)</option>
+          {(tanimlar ?? []).map((x) => <option key={x.id} value={x.id}>{x.kod} · {x.ad} ({TASIYICI_TIP_ADLARI[x.tip]})</option>)}
+        </select></label>
+      </div>
+      {t && <p className="not">Dara {miktar(t.dara)} kg{t.kapasiteAdet ? ` · en çok ${t.kapasiteAdet} kayıt` : ''}{t.kapasiteKg ? ` · en çok ${miktar(t.kapasiteKg)} kg` : ''}. Dolunca otomatik kapanır.</p>}
+      {tanimlar && !tanimlar.length && <p className="not">Henüz taşıyıcı tanımı yok. <button type="button" className="sade" onClick={() => git('uretim-tasiyicilar')}>Taşıyıcı tanımları</button></p>}
+    </Pencere>
   );
 }
 
@@ -154,7 +192,7 @@ export function ReceteListesi() {
         <Durum hata={hata ?? islemHata} yukleniyor={!veri && !hata} />
         {iz.izgara}
         {s && <AltPanel ikon="not" baslik={<>{s.kod} · {s.ad} <small>{miktar(s.miktar)} {s.birim} {s.urunAdi}</small></>}>
-          <p className="not">{[s.kgBazli && 'Kg bazlı üretim girişi', s.qrOlustur && 'Üretim kaydında karekodlu etiket', s.tasiyiciZorunlu && 'Taşıyıcı zorunlu', s.satilamaz && 'Satılamaz (ara mamul)', s.sablon && 'Şablon']
+          <p className="not">{[s.kgBazli && 'Kg bazlı üretim girişi', s.qrOlustur && 'Üretim kaydında karekodlu etiket', s.tasiyiciZorunlu && 'Taşıyıcı zorunlu', s.tasiyiciTanimAdi && `Taşıyıcı: ${s.tasiyiciTanimAdi}`, s.satilamaz && 'Satılamaz (ara mamul)', s.sablon && 'Şablon']
             .filter(Boolean).join(' · ') || 'Ek seçenek yok.'}{s.aciklama && ` · ${s.aciklama}`}</p>
         </AltPanel>}
         <ListeSecenekleri><SecenekKutusu etiket="Pasifleri de göster" deger={pasif} degistir={setPasif} /></ListeSecenekleri>
@@ -177,6 +215,7 @@ export function ReceteFormu({ id, kopyaId }: { id?: string; kopyaId?: string }) 
   const { veri: urunler } = useVeri(() => api.urunler(firmaId), [firmaId]);
   const { veri: depolar } = useVeri(() => api.depolar(firmaId), [firmaId]);
   const { veri: receteler } = useVeri(() => api.receteler(firmaId, true), [firmaId]);
+  const { veri: tanimlar } = useVeri(() => api.tasiyiciTanimlari(firmaId, true), [firmaId]);
   const [f, setF] = useState<ReceteForm>();
   const [mesaj, setMesaj] = useState<{ iyi: boolean; metin: string }>();
   const [mesgul, setMesgul] = useState(false);
@@ -189,7 +228,7 @@ export function ReceteFormu({ id, kopyaId }: { id?: string; kopyaId?: string }) 
     setF(detay ? {
       kod: kopyaId ? receteKoduOner((receteler ?? []).map((r) => r.kod)) : detay.kod, ad: kopyaId ? `${detay.ad} (kopya)` : detay.ad, urunId: detay.urunId, miktar: detay.miktar,
       depoId: detay.depoId ?? undefined, tuketimDepoId: detay.tuketimDepoId ?? undefined, uretimGrubu: detay.uretimGrubu ?? undefined,
-      birimIsletmeGideri: detay.birimIsletmeGideri, rafOmruGun: detay.rafOmruGun ?? undefined, kgBazli: detay.kgBazli, tasiyiciZorunlu: detay.tasiyiciZorunlu,
+      birimIsletmeGideri: detay.birimIsletmeGideri, rafOmruGun: detay.rafOmruGun ?? undefined, kgBazli: detay.kgBazli, tasiyiciZorunlu: detay.tasiyiciZorunlu, tasiyiciTanimId: detay.tasiyiciTanimId ?? undefined,
       qrOlustur: detay.qrOlustur, satilamaz: detay.satilamaz, sablon: detay.sablon, aktif: kopyaId ? true : detay.aktif, aciklama: detay.aciklama ?? undefined,
       satirlar: detay.satirlar.map((s) => ({ anahtar: ++anahtarSayaci, urunId: s.urunId, miktar: s.miktar, tolerans: s.tolerans, sabit: s.sabit, aciklama: s.aciklama ?? '' })),
     } : {
@@ -251,6 +290,10 @@ export function ReceteFormu({ id, kopyaId }: { id?: string; kopyaId?: string }) 
               <label>Üretim grubu<input value={f.uretimGrubu ?? ''} disabled={!yaz} onChange={(e) => degis('uretimGrubu', e.target.value || undefined)} /></label>
               <label>Birim işletme gideri (TL)<SayiKutusu deger={f.birimIsletmeGideri} disabled={!yaz} degistir={(n) => degis('birimIsletmeGideri', n ?? 0)} /></label>
               <label>Raf ömrü (gün)<SayiKutusu deger={f.rafOmruGun ?? null} disabled={!yaz} degistir={(n) => degis('rafOmruGun', n ?? undefined)} /></label>
+              <label>Varsayılan taşıyıcı<select id="recete-tasiyici" value={f.tasiyiciTanimId ?? ''} disabled={!yaz} onChange={(e) => degis('tasiyiciTanimId', e.target.value || undefined)}>
+                <option value="">Yok</option>
+                {(tanimlar ?? []).filter((t) => t.aktif || t.id === f.tasiyiciTanimId).map((t) => <option key={t.id} value={t.id}>{t.kod} · {t.ad}</option>)}
+              </select><small className="ipucu">Kayıt girişinde bu taşıyıcı otomatik açılır, dolunca kapanıp yenisi açılır.</small></label>
               <label className="genis">Açıklama<input value={f.aciklama ?? ''} disabled={!yaz} onChange={(e) => degis('aciklama', e.target.value || undefined)} /></label>
             </div>
             <div className="kutular">
@@ -477,7 +520,7 @@ export function UretimFisiSayfasi({ id }: { id: string }) {
   const { api, firmaId, git, izin, ben } = useBaglam();
   const { veri: f, hata, yenile } = useVeri(() => api.uretimFisi(firmaId, id), [firmaId, id]);
   const is = useIslem(yenile);
-  const [pencere, setPencere] = useState<'tamamla' | 'duzenle'>();
+  const [pencere, setPencere] = useState<'tamamla' | 'duzenle' | 'tasiyici'>();
   const [onizleme, setOnizleme] = useState<EtiketVerisi>();
   const [uyarilar, setUyarilar] = useState<string[]>([]);
   const yaz = izin('stok.yaz');
@@ -501,8 +544,8 @@ export function UretimFisiSayfasi({ id }: { id: string }) {
           <IslemGrubu anahtar="uretimfisi.islem" baslik="İşlemler">
             {yaz && f.durum === 'planlandi' && <Islem ikon="uretim" yazi="Üretime başla" disabled={is.mesgul} onClick={() => is.calistir(() => api.uretimBaslat(firmaId, id))} />}
             {yaz && acik && <Islem ikon="karekod" yazi="Üretim kaydı girişi" onClick={() => git(`uretim-kayit-${id}`)} />}
-            {yaz && acik && <Islem ikon="toplama" yazi="Taşıyıcı (palet) aç" disabled={is.mesgul || !f.ayar.gs1FirmaOneki} title={f.ayar.gs1FirmaOneki ? undefined : 'Önce etiket ayarlarına GS1 firma ön ekini girin.'}
-              onClick={() => is.calistir(() => api.uretimTasiyiciAc(firmaId, id))} />}
+            {yaz && acik && <Islem ikon="toplama" yazi="Taşıyıcı aç (palet / kasa)" disabled={is.mesgul || !f.ayar.gs1FirmaOneki} title={f.ayar.gs1FirmaOneki ? undefined : 'Önce etiket ayarlarına GS1 firma ön ekini girin.'}
+              onClick={() => setPencere('tasiyici')} />}
             {yaz && acik && <Islem ikon="onay" yazi="Üretimi tamamla" disabled={is.mesgul} onClick={() => setPencere('tamamla')} />}
             {yaz && f.durum === 'planlandi' && <Islem ikon="not" yazi="Fişi düzenle" onClick={() => setPencere('duzenle')} />}
             <Islem ikon="yazdir" yazi="Tüm etiketleri yazdır" disabled={!f.kayitlar.length} onClick={() => yazdir(f.kayitlar)} />
@@ -575,26 +618,31 @@ export function UretimFisiSayfasi({ id }: { id: string }) {
           </section>
           {f.tasiyicilar.length > 0 && (
             <section className="panel">
-              <h2>Taşıyıcılar <small>SSCC (GS1-128) palet / koli etiketleri</small></h2>
+              <h2>Taşıyıcılar <small>SSCC (GS1-128) palet / kasa / koli etiketleri</small></h2>
               <div className="scroll"><table className="stack veri-izgara sik">
-                <thead><tr><th>#</th><th>SSCC</th><th className="s">Kayıt</th><th className="s">Miktar</th><th>Durum</th><th /></tr></thead>
+                <thead><tr><th>#</th><th>Taşıyıcı</th><th>SSCC</th><th>Doluluk</th><th className="s">Net</th><th className="s">Dara</th><th className="s">Brüt</th><th>Durum</th><th /></tr></thead>
                 <tbody>{f.tasiyicilar.map((t) => (
                   <tr key={t.id}>
                     <td data-l="#">{t.sira}</td>
+                    <td data-l="Taşıyıcı">{t.tanimKodu ? <><b>{t.tanimKodu}</b> {t.tanimAdi}</> : TASIYICI_TIP_ADLARI[t.tip]}</td>
                     <td data-l="SSCC" className="kod">(00) {t.sscc}</td>
-                    <td data-l="Kayıt" className="s">{t.kayitSayisi}</td>
-                    <td data-l="Miktar" className="s">{miktar(t.miktar)} {f.birim}</td>
+                    <td data-l="Doluluk">{doluluk(t, f.birim)}</td>
+                    <td data-l="Net" className="s">{miktar(t.miktar)} {f.birim}</td>
+                    <td data-l="Dara" className="s">{t.daraToplami ? `${miktar(t.daraToplami)} kg` : ''}</td>
+                    <td data-l="Brüt" className="s">{t.brutKg != null ? `${miktar(t.brutKg)} kg` : ''}</td>
                     <td data-l="Durum">{t.kapali ? <span className="etiket durum yesil">Kapalı</span> : <span className="etiket durum mavi">Açık</span>}</td>
                     <td className="dugmeler-hucre">
                       <button className="kucuk" onClick={() => setOnizleme(tasiyiciEtiketVerisi(f, t, firma))}><Ikon ad="karekod" boyut={14} />Etiket</button>
                       <button className="kucuk" onClick={() => etiketleriYazdir([tasiyiciEtiketVerisi(f, t, firma)])}><Ikon ad="yazdir" boyut={14} />Yazdır</button>
                       {yaz && acik && !t.kapali && <button className="kucuk" disabled={is.mesgul} onClick={() => is.calistir(() => api.uretimTasiyiciKapat(firmaId, id, t.id))}>Kapat</button>}
+                      {yaz && acik && t.kapali && <button className="kucuk" disabled={is.mesgul} title="Taşıyıcıyı yeniden açıp kayıt eklemeye devam et" onClick={() => is.calistir(() => api.uretimTasiyiciYenidenAc(firmaId, id, t.id))}>Aç</button>}
                     </td>
                   </tr>))}</tbody>
               </table></div>
             </section>
           )}
           <KayitTablosu f={f} yaz={!!(yaz && acik)} onizle={(k) => setOnizleme(kayitEtiketi(f, k, firma))} yazdir={(k) => yazdir([k])}
+            tasi={(k, tid) => is.calistir(() => api.uretimKaydiTasi(firmaId, id, k.id, tid))}
             sil={async (k) => { if (await onayla(`${k.seriNo} kaydı ve etiketi silinsin mi?`, { tehlike: true })) is.calistir(() => api.uretimKaydiSil(firmaId, id, k.id)); }} />
           {f.hareketler.length > 0 && (
             <section className="panel">
@@ -618,6 +666,9 @@ export function UretimFisiSayfasi({ id }: { id: string }) {
             const d = await api.uretimTamamla(firmaId, id, g);
             setUyarilar(d.uyarilar ?? []); yenile();
           }} />}
+          <TasiyiciAcPenceresi f={f} acik={pencere === 'tasiyici'} kapat={() => setPencere(undefined)} ac={async (tanimId) => {
+            await api.uretimTasiyiciAc(firmaId, id, tanimId); yenile();
+          }} />
           {pencere === 'duzenle' && <DuzenlePenceresi f={f} kapat={() => setPencere(undefined)} kaydet={async (g) => { await api.uretimFisiGuncelle(firmaId, id, g); yenile(); }} />}
           <EtiketPenceresi veri={onizleme} kapat={() => setOnizleme(undefined)} />
         </ListeDuzeni>
@@ -626,9 +677,11 @@ export function UretimFisiSayfasi({ id }: { id: string }) {
   );
 }
 
-function KayitTablosu({ f, yaz, onizle, yazdir, sil, son }: {
-  f: UretimFisDetay; yaz: boolean; onizle: (k: UretimKaydi) => void; yazdir: (k: UretimKaydi) => void; sil: (k: UretimKaydi) => void; son?: number;
+function KayitTablosu({ f, yaz, onizle, yazdir, sil, tasi, son }: {
+  f: UretimFisDetay; yaz: boolean; onizle: (k: UretimKaydi) => void; yazdir: (k: UretimKaydi) => void; sil: (k: UretimKaydi) => void;
+  tasi?: (k: UretimKaydi, tasiyiciId: string | null) => void; son?: number;
 }) {
+  const tasiyici = (tid: string | null) => f.tasiyicilar.find((t) => t.id === tid);
   const liste = son ? [...f.kayitlar].reverse().slice(0, son) : f.kayitlar;
   return (
     <section className="panel">
@@ -640,7 +693,12 @@ function KayitTablosu({ f, yaz, onizle, yazdir, sil, son }: {
             <tr key={k.id}>
               <td data-l="#">{k.sira}</td>
               <td data-l="Seri no" className="kod">{k.seriNo}</td>
-              <td data-l="Taşıyıcı" className="kod">{k.sscc ? `…${k.sscc.slice(-6)}` : ''}</td>
+              <td data-l="Taşıyıcı">{yaz && tasi && f.tasiyicilar.length ? (
+                <select className="kucuk-secim" aria-label={`${k.seriNo} taşıyıcısı`} value={k.tasiyiciId ?? ''} onChange={(e) => tasi(k, e.target.value || null)}>
+                  <option value="">Taşıyıcısız</option>
+                  {f.tasiyicilar.filter((t) => !t.kapali || t.id === k.tasiyiciId).map((t) => <option key={t.id} value={t.id}>{tasiyiciAdi(t)} · …{t.sscc.slice(-6)}</option>)}
+                </select>
+              ) : (() => { const t = tasiyici(k.tasiyiciId); return t ? <span title={`SSCC ${t.sscc}`}>{tasiyiciAdi(t)}</span> : ''; })()}</td>
               <td data-l="Miktar" className="s">{miktar(k.miktar)} {f.birim}</td>
               <td data-l="Dara" className="s">{k.dara ? miktar(k.dara) : ''}</td>
               <td data-l="Karekod"><span className={`etiket ${k.etiket.gs1 ? 'durum yesil' : ''}`} title={k.etiket.icerik}>{k.etiket.gs1 ? (k.etiket.sembol === 'qrcode' ? 'GS1 Digital Link' : k.etiket.sembol === 'gs1qrcode' ? 'GS1 QR' : 'GS1 DataMatrix') : 'İç karekod'}</span></td>
@@ -755,6 +813,9 @@ export function UretimKaydiGirisi({ fisId }: { fisId?: string }) {
   const [personel, setPersonel] = useState('');
   const [otoYazdir, setOtoYazdir] = useState(true);
   const [son, setSon] = useState<EtiketVerisi>();
+  /** 'oto': son açık uygun taşıyıcı (yoksa reçetenin taşıyıcısı açılır), 'yok': taşıyıcısız, aksi halde taşıyıcı id. */
+  const [tasiyiciSecim, setTasiyiciSecim] = useState('oto');
+  const [acPencere, setAcPencere] = useState(false);
   const is = useIslem(() => { yenile(); fisYenile(); });
   const yaz = izin('stok.yaz');
   const firma = ben.firmalar.find((x) => x.id === firmaId)?.unvan;
@@ -763,12 +824,23 @@ export function UretimKaydiGirisi({ fisId }: { fisId?: string }) {
   useEffect(() => { if (f && !kg && m == null) setM(f.qrOlustur && f.receteMiktari ? 1 : f.planlananMiktar); }, [f, kg, m]);
   useEffect(() => { if (f?.personel && !personel) setPersonel(f.personel); }, [f, personel]);
   const kalan = f ? Math.max(0, m3(f.planlananMiktar - f.kayitMiktari)) : 0;
-  const acikTasiyici = f?.tasiyicilar.filter((t) => !t.kapali).at(-1);
+  const aciklarT = f?.tasiyicilar.filter((t) => !t.kapali) ?? [];
+  const seciliT = aciklarT.find((t) => t.id === tasiyiciSecim);
+  // Seçilen taşıyıcı dolup kapanınca otomatiğe dön.
+  useEffect(() => { if (f?.tasiyicilar.find((t) => t.id === tasiyiciSecim)?.kapali) setTasiyiciSecim('oto'); }, [f, tasiyiciSecim]);
+  /** Kapatılacak taşıyıcı: seçilen, yoksa son açık. */
+  const kapanacak = seciliT ?? aciklarT.at(-1);
   const kaydet = async () => {
     if (!f || !(net > 0)) { is.setHata(kg ? 'Brüt tartım daradan büyük olmalı.' : 'Miktar girin.'); return; }
-    const r = await is.calistir(() => api.uretimKaydiEkle(firmaId, f.id, { miktar: net, dara: kg ? dara ?? 0 : undefined, adet: adet ?? 1, personel: personel || undefined }));
+    const r = await is.calistir(() => api.uretimKaydiEkle(firmaId, f.id, {
+      miktar: net, dara: kg ? dara ?? 0 : undefined, adet: adet ?? 1, personel: personel || undefined,
+      ...(seciliT ? { tasiyiciId: seciliT.id } : tasiyiciSecim === 'yok' ? { tasiyicisiz: true } : {}),
+    }));
     if (!r) return;
-    const etiketler = r.eklenen.map((k) => kayitEtiketi(r.fis, k, firma));
+    // Dolup kapanan taşıyıcının lojistik etiketi de basılır.
+    const kapanan = r.fis.tasiyicilar.filter((t) => t.kapali && f.tasiyicilar.some((x) => x.id === t.id && !x.kapali));
+    if (otoYazdir && kapanan.length) etiketleriYazdir(kapanan.map((t) => tasiyiciEtiketVerisi(r.fis, t, firma)));
+    const etiketler = r.eklenen.map((k) => kayitEtiketi(r.fis, r.fis.kayitlar.find((x) => x.id === k.id) ?? k, firma));
     setSon(etiketler.at(-1));
     if (otoYazdir) {
       etiketleriYazdir(etiketler);
@@ -792,17 +864,12 @@ export function UretimKaydiGirisi({ fisId }: { fisId?: string }) {
         <ListeDuzeni panel={<>
           <IslemGrubu anahtar="uretimkayit.islem" baslik="İşlemler">
             <Islem ikon="kaydet" yazi="Kaydet ve etiket bas" kisayol="F2" disabled={!yaz || is.mesgul} onClick={kaydet} />
-            <Islem ikon="toplama" yazi={acikTasiyici ? 'Yeni taşıyıcı aç' : 'Taşıyıcı (palet) aç'} disabled={!yaz || is.mesgul || !f.ayar.gs1FirmaOneki}
+            <Islem ikon="toplama" yazi="Yeni taşıyıcı aç" disabled={!yaz || is.mesgul || !f.ayar.gs1FirmaOneki}
               title={f.ayar.gs1FirmaOneki ? undefined : 'Önce etiket ayarlarına GS1 firma ön ekini girin.'}
-              onClick={async () => {
-                if (acikTasiyici) await is.calistir(() => api.uretimTasiyiciKapat(firmaId, f.id, acikTasiyici.id));
-                const d = await is.calistir(() => api.uretimTasiyiciAc(firmaId, f.id));
-                const t = d?.tasiyicilar.at(-1);
-                if (d && t && otoYazdir) etiketleriYazdir([tasiyiciEtiketVerisi(d, t, firma)]);
-              }} />
-            {acikTasiyici && <Islem ikon="onay" yazi="Taşıyıcıyı kapat ve etiketini bas" disabled={!yaz || is.mesgul} onClick={async () => {
-              const d = await is.calistir(() => api.uretimTasiyiciKapat(firmaId, f.id, acikTasiyici.id));
-              const t = d?.tasiyicilar.find((x) => x.id === acikTasiyici.id);
+              onClick={() => setAcPencere(true)} />
+            {kapanacak && <Islem ikon="onay" yazi="Taşıyıcıyı kapat, etiket bas" title={`${tasiyiciAdi(kapanacak)} · SSCC ${kapanacak.sscc}`} disabled={!yaz || is.mesgul} onClick={async () => {
+              const d = await is.calistir(() => api.uretimTasiyiciKapat(firmaId, f.id, kapanacak.id));
+              const t = d?.tasiyicilar.find((x) => x.id === kapanacak.id);
               if (d && t) etiketleriYazdir([tasiyiciEtiketVerisi(d, t, firma)]);
             }} />}
             <Islem ikon="irsaliye" yazi="Üretim fişini aç" onClick={() => git(`uretim-fis-${f.id}`)} />
@@ -829,7 +896,11 @@ export function UretimKaydiGirisi({ fisId }: { fisId?: string }) {
                 )}
                 <label>Etiket adedi<SayiKutusu id="kayit-adet" deger={adet} disabled={!yaz} degistir={setAdet} /></label>
                 <label>Personel<input value={personel} disabled={!yaz} onChange={(e) => setPersonel(e.target.value)} /></label>
-                <label>Taşıyıcı<input readOnly value={acikTasiyici ? `SSCC ${acikTasiyici.sscc} (${acikTasiyici.kayitSayisi} kayıt)` : f.tasiyiciZorunlu ? 'Taşıyıcı zorunlu: açın' : 'Yok'} /></label>
+                <label>Taşıyıcı<select id="kayit-tasiyici" value={seciliT ? seciliT.id : tasiyiciSecim === 'yok' ? 'yok' : 'oto'} disabled={!yaz} onChange={(e) => setTasiyiciSecim(e.target.value)}>
+                  <option value="oto">Otomatik</option>
+                  {aciklarT.map((t) => <option key={t.id} value={t.id}>{tasiyiciAdi(t)} · {doluluk(t, f.birim)}</option>)}
+                  {!f.tasiyiciZorunlu && <option value="yok">Taşıyıcısız</option>}
+                </select>{seciliT && <small className="ipucu">SSCC {seciliT.sscc}{seciliT.brutKg != null ? ` · brüt ${miktar(seciliT.brutKg)} kg` : ''}</small>}</label>
               </div>
               <label className="kutu"><input type="checkbox" checked={otoYazdir} onChange={(e) => setOtoYazdir(e.target.checked)} />Kaydedince etiketi yazdır</label>
               <button className="ana buyuk" disabled={!yaz || is.mesgul} onClick={kaydet}><Ikon ad="karekod" />Kaydet ve etiket bas <kbd>F2</kbd></button>
@@ -841,7 +912,15 @@ export function UretimKaydiGirisi({ fisId }: { fisId?: string }) {
                 : <p className="bos">Kaydedilen ilk etiket burada görünür.</p>}
             </section>
           </div>
+          <TasiyiciAcPenceresi f={f} acik={acPencere} kapat={() => setAcPencere(false)} ac={async (tanimId) => {
+            const d = await api.uretimTasiyiciAc(firmaId, f.id, tanimId);
+            const t = d.tasiyicilar.at(-1);
+            if (t) setTasiyiciSecim(t.id);
+            if (t && otoYazdir) etiketleriYazdir([tasiyiciEtiketVerisi(d, t, firma)]);
+            yenile();
+          }} />
           <KayitTablosu f={f} yaz={yaz} son={15} onizle={(k) => setSon(kayitEtiketi(f, k, firma))}
+            tasi={(k, tid) => is.calistir(() => api.uretimKaydiTasi(firmaId, f.id, k.id, tid))}
             yazdir={async (k) => { etiketleriYazdir([kayitEtiketi(f, k, firma)]); await api.uretimEtiketBasildi(firmaId, f.id, k.id).catch(() => undefined); yenile(); }}
             sil={async (k) => { if (await onayla(`${k.seriNo} kaydı ve etiketi silinsin mi?`, { tehlike: true })) is.calistir(() => api.uretimKaydiSil(firmaId, f.id, k.id)); }} />
         </ListeDuzeni>
@@ -1043,6 +1122,91 @@ const ornekEtiket = (a: UretimAyari): UretimKaydi['etiket'] => uretimEtiketi({
   barkod: ORNEK_BARKOD, urunKodu: 'MAM-001', birim: 'KG', miktar: 25.12, lotNo: '2612180001', seriNo: '2612180001-001', uretimTarihi: bugun(), skt: sktHesapla(bugun(), 3), ayar: a,
 });
 
+// ------------------------------------------------------------------ Taşıyıcı tanımları
+
+const TANIM_SUTUNLARI: IzgaraSutunu<TasiyiciTanimKaydi>[] = [
+  { ad: 'kod', baslik: 'Kod', deger: (t) => t.kod },
+  { ad: 'ad', baslik: 'Taşıyıcı adı', deger: (t) => t.ad },
+  { ad: 'tip', baslik: 'Tip', deger: (t) => TASIYICI_TIP_ADLARI[t.tip] },
+  { ad: 'dara', baslik: 'Dara (kg)', s: true, deger: (t) => t.dara, goster: (t) => miktar(t.dara) },
+  { ad: 'kapAdet', baslik: 'Kapasite (kayıt)', s: true, deger: (t) => t.kapasiteAdet ?? '', goster: (t) => (t.kapasiteAdet ? miktar(t.kapasiteAdet) : '—') },
+  { ad: 'kapKg', baslik: 'Kapasite (kg)', s: true, deger: (t) => t.kapasiteKg ?? '', goster: (t) => (t.kapasiteKg ? miktar(t.kapasiteKg) : '—') },
+  { ad: 'kullanim', baslik: 'Kullanım', s: true, deger: (t) => t.kullanimSayisi },
+  { ad: 'aciklama', baslik: 'Açıklama', deger: (t) => t.aciklama ?? '' },
+];
+
+const BOS_TANIM: TasiyiciTanimGirdisi = { kod: '', ad: '', tip: 'palet', dara: 0, kapasiteAdet: null, kapasiteKg: null, aktif: true };
+
+export function TasiyiciTanimlari() {
+  const { api, firmaId, izin } = useBaglam();
+  const [pasif, setPasif] = useState(false);
+  const { veri, hata, yenile } = useVeri(() => api.tasiyiciTanimlari(firmaId, true), [firmaId]);
+  const yaz = izin('stok.yaz');
+  const [islemHata, setIslemHata] = useState<string>();
+  const [form, setForm] = useState<{ id?: string; g: TasiyiciTanimGirdisi }>();
+  const iz = useListeIzgarasi({
+    ad: 'tasiyicitanim', satirlar: veri, sutunlar: TANIM_SUTUNLARI, gizli: ['aciklama'], kimlik: (t) => t.id,
+    ac: (t) => duzenle(t), aktif: { deger: (t) => t.aktif, pasifGoster: pasif, setPasifGoster: setPasif },
+    bosMetin: 'Henüz taşıyıcı tanımı yok. Yeni (Ins) ile palet, kasa ya da koli tanımlayın.',
+  });
+  const s = iz.sec;
+  function duzenle(t: TasiyiciTanimKaydi) {
+    if (!yaz) return;
+    setForm({ id: t.id, g: { kod: t.kod, ad: t.ad, tip: t.tip, dara: t.dara, kapasiteAdet: t.kapasiteAdet, kapasiteKg: t.kapasiteKg, aktif: t.aktif, aciklama: t.aciklama ?? undefined } });
+  }
+  const sil = async () => {
+    if (!s || !(await onayla(`${s.kod} taşıyıcı tanımı silinsin mi?`, { tehlike: true }))) return;
+    try { setIslemHata(undefined); await api.tasiyiciTanimSil(firmaId, s.id); yenile(); } catch (e) { setIslemHata(hataMesaji(e)); }
+  };
+  useKisayollar({ Insert: yaz && (() => setForm({ g: { ...BOS_TANIM } })), F4: yaz && !!s && (() => duzenle(s)), F5: yenile, 'Ctrl+Delete': yaz && !!s && sil });
+  const g = form?.g;
+  const degis = <K extends keyof TasiyiciTanimGirdisi>(k: K, v: TasiyiciTanimGirdisi[K]) => setForm((x) => (x ? { ...x, g: { ...x.g, [k]: v } } : x));
+  return (
+    <>
+      <SayfaSerit ikon="toplama" baslik="Taşıyıcı tanımları" sayi={veri && `${veri.filter((t) => t.aktif).length} taşıyıcı`} />
+      <ListeDuzeni panel={<>
+        <IslemGrubu anahtar="tasiyicitanim.islem" baslik="İşlemler">
+          {yaz && <Islem ikon="arti" yazi="Yeni" kisayol="Ins" onClick={() => setForm({ g: { ...BOS_TANIM } })} />}
+          {yaz && <Islem ikon="not" yazi="Düzenle" kisayol="F4" disabled={!s} onClick={() => s && duzenle(s)} />}
+          <Islem ikon="yenile" yazi="Tazele" kisayol="F5" onClick={yenile} />
+        </IslemGrubu>
+        {yaz && <IslemGrubu anahtar="tasiyicitanim.silme" baslik="Silme işlemleri">
+          <Islem ikon="sil" yazi="Sil" kisayol="Ctrl+Del" tehlike disabled={!s} title="Kullanılmış taşıyıcı silinmez; pasife alın." onClick={sil} />
+        </IslemGrubu>}
+      </>}>
+        <Durum hata={hata ?? islemHata} yukleniyor={!veri && !hata} />
+        {iz.izgara}
+        {s && <AltPanel ikon="toplama" baslik={<>{s.kod} · {s.ad} <small>{TASIYICI_TIP_ADLARI[s.tip]}</small></>}>
+          <p className="not">Dara {miktar(s.dara)} kg{s.kapasiteAdet ? ` · en çok ${s.kapasiteAdet} kayıt` : ''}{s.kapasiteKg ? ` · en çok ${miktar(s.kapasiteKg)} kg` : ''} · {s.kullanimSayisi} taşıyıcıda kullanıldı{s.aciklama && ` · ${s.aciklama}`}</p>
+        </AltPanel>}
+        <p className="not">Taşıyıcı, üretim kayıtlarının konduğu palet, kasa ya da kolidir. Her açılan taşıyıcıya SSCC numarası verilir; kapasite dolunca otomatik kapanır
+          ve lojistik etiketinde net ağırlığın yanında taşıyıcı darasıyla brüt ağırlık (330n) basılır. Reçetede varsayılan taşıyıcı seçilirse kayıt girişinde kendiliğinden açılır.</p>
+        <ListeSecenekleri><SecenekKutusu etiket="Pasifleri de göster" deger={pasif} degistir={setPasif} /></ListeSecenekleri>
+      </ListeDuzeni>
+      <Pencere baslik={form?.id ? `Taşıyıcı · ${g?.kod ?? ''}` : 'Yeni taşıyıcı tanımı'} acik={!!form} kapat={() => setForm(undefined)} onKaydet={async () => {
+        if (!form) return;
+        const x = { ...form.g, kod: form.g.kod.trim(), ad: form.g.ad.trim(), aciklama: form.g.aciklama?.trim() || undefined };
+        const h = tasiyiciTanimHatasi({ ...x, kapasiteAdet: x.kapasiteAdet ?? null, kapasiteKg: x.kapasiteKg ?? null });
+        if (h) throw new Error(h);
+        await api.tasiyiciTanimKaydet(firmaId, x, form.id);
+        yenile();
+      }}>
+        {g && <div className="izgara">
+          <label>Kod<input id="tanim-kod" required maxLength={30} value={g.kod} onChange={(e) => degis('kod', e.target.value)} /></label>
+          <label>Ad<input id="tanim-ad" required value={g.ad} onChange={(e) => degis('ad', e.target.value)} /></label>
+          <label>Tip<select id="tanim-tip" value={g.tip} onChange={(e) => degis('tip', e.target.value as TasiyiciTipi)}>
+            {TASIYICI_TIPLERI.map((t) => <option key={t} value={t}>{TASIYICI_TIP_ADLARI[t]}</option>)}</select></label>
+          <label>Dara (kg)<SayiKutusu id="tanim-dara" deger={g.dara} degistir={(n) => degis('dara', n ?? 0)} /></label>
+          <label>Kapasite (kayıt / etiket)<SayiKutusu id="tanim-kap-adet" deger={g.kapasiteAdet ?? null} degistir={(n) => degis('kapasiteAdet', n)} /></label>
+          <label>Kapasite (net kg)<SayiKutusu id="tanim-kap-kg" deger={g.kapasiteKg ?? null} degistir={(n) => degis('kapasiteKg', n)} /></label>
+          <label className="genis">Açıklama<input value={g.aciklama ?? ''} onChange={(e) => degis('aciklama', e.target.value)} /></label>
+          <label className="kutu"><input type="checkbox" checked={g.aktif} onChange={(e) => degis('aktif', e.target.checked)} />Aktif</label>
+        </div>}
+      </Pencere>
+    </>
+  );
+}
+
 // ------------------------------------------------------------------ Sayfa yönlendirme
 
 export function UretimSayfasi({ rota }: { rota: string }): ReactNode {
@@ -1058,6 +1222,7 @@ export function UretimSayfasi({ rota }: { rota: string }): ReactNode {
     case 'uretim-receteler': return <ReceteListesi />;
     case 'uretim-rapor': return <UretimRaporuSayfasi />;
     case 'uretim-ayarlar': return <UretimAyarlari />;
+    case 'uretim-tasiyicilar': return <TasiyiciTanimlari />;
     default: return <FisListesi key="liste" />;
   }
 }

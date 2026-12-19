@@ -142,7 +142,7 @@ export function gs1Coz(ham: string): Gs1Sonucu | undefined {
       const son = s.indexOf(GS);
       veri = son < 0 ? s.slice(2) : s.slice(2, son);
       s = son < 0 ? '' : s.slice(son + 1);
-    } else if (/^310\d/.test(s.slice(0, 4))) {
+    } else if (/^3[1-6]\d\d/.test(s.slice(0, 4))) {
       ai = s.slice(0, 4); veri = s.slice(4, 10); s = s.slice(10);
     } else return undefined;
     if (s.startsWith(GS)) s = s.slice(1);

@@ -1,5 +1,5 @@
 /** Üretim modülü uçlarının tipleri. */
-import type { Gs1Icerik, ToleransDurumu, UretimAyari, UretimDurumu, UretimEtiketi, UretimMaliyeti } from '@erp/ortak';
+import type { Gs1Icerik, TasiyiciTanimi, TasiyiciTipi, ToleransDurumu, UretimAyari, UretimDurumu, UretimEtiketi, UretimMaliyeti } from '@erp/ortak';
 
 export interface ReceteSatiri {
   id?: string; sira?: number; urunId: string; urunKodu?: string; urunAdi?: string; birim?: string; miktar: number; tolerans: number; sabit: boolean;
@@ -9,7 +9,7 @@ export interface ReceteOzeti {
   id: string; kod: string; ad: string; urunId: string; urunKodu: string; urunAdi: string; birim: string; barkod: string | null; miktar: number;
   depoId: string | null; depoAdi: string | null; tuketimDepoId: string | null; tuketimDepoAdi: string | null; uretimGrubu: string | null;
   birimIsletmeGideri: number; rafOmruGun: number | null; kgBazli: boolean; tasiyiciZorunlu: boolean; qrOlustur: boolean; satilamaz: boolean;
-  sablon: boolean; aktif: boolean; aciklama: string | null; satirSayisi?: number; fisSayisi: number; olusturmaZamani: string; guncellemeZamani: string;
+  sablon: boolean; aktif: boolean; aciklama: string | null; tasiyiciTanimId: string | null; tasiyiciTanimAdi: string | null; satirSayisi?: number; fisSayisi: number; olusturmaZamani: string; guncellemeZamani: string;
 }
 export interface ReceteDetay extends ReceteOzeti {
   satirlar: (ReceteSatiri & { id: string; urunKodu: string; urunAdi: string; birim: string; birimMaliyet: number; stok: number | null })[];
@@ -17,7 +17,7 @@ export interface ReceteDetay extends ReceteOzeti {
 }
 export interface ReceteGirdisi {
   kod: string; ad: string; urunId: string; miktar: number; depoId?: string; tuketimDepoId?: string; uretimGrubu?: string; birimIsletmeGideri: number;
-  rafOmruGun?: number; kgBazli: boolean; tasiyiciZorunlu: boolean; qrOlustur: boolean; satilamaz: boolean; sablon: boolean; aktif: boolean; aciklama?: string;
+  rafOmruGun?: number; kgBazli: boolean; tasiyiciZorunlu: boolean; tasiyiciTanimId?: string; qrOlustur: boolean; satilamaz: boolean; sablon: boolean; aktif: boolean; aciklama?: string;
   satirlar: { urunId: string; miktar: number; tolerans: number; sabit: boolean; aciklama?: string }[];
 }
 export interface IhtiyacListesi {
@@ -41,9 +41,16 @@ export interface UretimKaydi {
   id: string; sira: number; seriNo: string; miktar: number; dara: number; tasiyiciId: string | null; sscc: string | null; personel: string | null;
   karekod: string; basimSayisi: number; zaman: string; etiket: UretimEtiketi;
 }
-export interface UretimTasiyici { id: string; sira: number; sscc: string; kapali: boolean; zaman: string; miktar: number; kayitSayisi: number; etiket: Gs1Icerik }
+export interface UretimTasiyici {
+  id: string; sira: number; sscc: string; kapali: boolean; zaman: string; miktar: number; kayitSayisi: number; etiket: Gs1Icerik;
+  tanimId: string | null; tanimKodu: string | null; tanimAdi: string | null; tip: TasiyiciTipi; dara: number; kapasiteAdet: number | null; kapasiteKg: number | null;
+  /** Taşıyıcı darası + kayıtların darası (kg). */
+  daraToplami: number; brutKg: number | null;
+}
+export type TasiyiciTanimKaydi = TasiyiciTanimi & { kullanimSayisi: number };
+export type TasiyiciTanimGirdisi = Omit<TasiyiciTanimi, 'id' | 'aciklama' | 'kapasiteAdet' | 'kapasiteKg'> & { kapasiteAdet?: number | null; kapasiteKg?: number | null; aciklama?: string };
 export interface UretimFisDetay extends UretimFisOzeti {
-  kgBazli: boolean; tasiyiciZorunlu: boolean; qrOlustur: boolean; satilamaz: boolean; receteMiktari: number; lotTakibi: boolean; sktTakibi: boolean;
+  kgBazli: boolean; tasiyiciZorunlu: boolean; tasiyiciTanimId: string | null; qrOlustur: boolean; satilamaz: boolean; receteMiktari: number; lotTakibi: boolean; sktTakibi: boolean;
   ayar: UretimAyari; satirlar: UretimFisSatiri[]; kayitlar: UretimKaydi[]; tasiyicilar: UretimTasiyici[];
   hareketler: { id: string; urunId: string; urunKodu: string; urunAdi: string; birim: string; depoId: string; depoAdi: string; tur: string; yon: 1 | -1;
     miktar: number; birimMaliyet: number | null; lotNo: string | null; skt: string | null; tarih: string }[];
@@ -57,7 +64,7 @@ export interface UretimFisGirdisi {
   baslat?: boolean; tamamla?: boolean;
 }
 export type UretimFisGuncelle = Partial<Omit<UretimFisGirdisi, 'receteId' | 'baslat' | 'tamamla'>> & { satirlar?: { id: string; miktar: number }[] };
-export interface UretimKayitGirdisi { miktar: number; dara?: number; adet?: number; personel?: string; tasiyiciId?: string }
+export interface UretimKayitGirdisi { miktar: number; dara?: number; adet?: number; personel?: string; tasiyiciId?: string; tasiyicisiz?: boolean }
 export interface UretimTamamlaGirdisi { uretilen?: number; satirlar?: { id: string; miktar: number }[]; ekGider?: number }
 export interface UretimRaporu {
   baslangic: string; bitis: string; durumlar: { planlandi: number; uretimde: number; tamamlandi: number };
@@ -85,7 +92,12 @@ export interface UretimApi {
   uretimKaydiEkle(firmaId: string, id: string, g: UretimKayitGirdisi): Promise<{ eklenen: Pick<UretimKaydi, 'id' | 'sira' | 'seriNo' | 'miktar' | 'etiket'>[]; fis: UretimFisDetay }>;
   uretimKaydiSil(firmaId: string, id: string, kayitId: string): Promise<UretimFisDetay>;
   uretimEtiketBasildi(firmaId: string, id: string, kayitId: string): Promise<{ basimSayisi: number }>;
-  uretimTasiyiciAc(firmaId: string, id: string): Promise<UretimFisDetay>;
+  uretimTasiyiciAc(firmaId: string, id: string, tanimId?: string): Promise<UretimFisDetay>;
+  uretimTasiyiciYenidenAc(firmaId: string, id: string, tasiyiciId: string): Promise<UretimFisDetay>;
+  uretimKaydiTasi(firmaId: string, id: string, kayitId: string, tasiyiciId: string | null): Promise<UretimFisDetay>;
+  tasiyiciTanimlari(firmaId: string, hepsi?: boolean): Promise<TasiyiciTanimKaydi[]>;
+  tasiyiciTanimKaydet(firmaId: string, g: TasiyiciTanimGirdisi, id?: string): Promise<TasiyiciTanimKaydi>;
+  tasiyiciTanimSil(firmaId: string, id: string): Promise<{ silindi: boolean }>;
   uretimTasiyiciKapat(firmaId: string, id: string, tasiyiciId: string): Promise<UretimFisDetay>;
   uretimTamamla(firmaId: string, id: string, g?: UretimTamamlaGirdisi): Promise<UretimFisDetay>;
   uretimGeriAl(firmaId: string, id: string): Promise<UretimFisDetay>;

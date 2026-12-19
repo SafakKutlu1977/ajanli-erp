@@ -4,7 +4,7 @@
  */
 import {
   ALIS_HAREKETLERI, VARSAYILAN_URETIM_AYARI, eanKontrolHanesi, gs1Coz, lotNoUret, ortalamaBirimMaliyet, receteHatasi, receteIhtiyaci,
-  seriNoUret, sktHesapla, ssccOlustur, tasiyiciEtiketi, toleransDurumu, uretilebilirMiktar, uretimAyariHatasi, uretimEtiketi, uretimFisNo,
+  seriNoUret, sktHesapla, ssccOlustur, tasiyiciEtiketi, kgCarpani, tasiyiciDoldu, tasiyiciSigmaHatasi, tasiyiciTanimHatasi, type TasiyiciTanimi, toleransDurumu, uretilebilirMiktar, uretimAyariHatasi, uretimEtiketi, uretimFisNo,
   uretimMaliyeti, type UretimAyari, type UretimDurumu,
 } from '@erp/ortak';
 import type {
@@ -13,13 +13,15 @@ import type {
 
 // ------------------------------------------------------------------ Durum
 
-interface DRecete extends Omit<ReceteGirdisi, 'satirlar' | 'depoId' | 'tuketimDepoId' | 'uretimGrubu' | 'rafOmruGun' | 'aciklama'> {
+interface DRecete extends Omit<ReceteGirdisi, 'satirlar' | 'depoId' | 'tuketimDepoId' | 'uretimGrubu' | 'rafOmruGun' | 'aciklama' | 'tasiyiciTanimId'> {
+  tasiyiciTanimId?: string | null;
   id: string; firmaId: string; depoId: string | null; tuketimDepoId: string | null; uretimGrubu: string | null; rafOmruGun: number | null; aciklama: string | null;
   satirlar: { id: string; urunId: string; miktar: number; tolerans: number; sabit: boolean; aciklama: string | null }[];
   olusturmaZamani: string; guncellemeZamani: string;
 }
 interface DKayit { id: string; sira: number; seriNo: string; miktar: number; dara: number; tasiyiciId: string | null; personel: string | null; karekod: string; basimSayisi: number; zaman: string }
-interface DTasiyici { id: string; sira: number; sscc: string; kapali: boolean; zaman: string }
+interface DTasiyici { id: string; sira: number; sscc: string; kapali: boolean; zaman: string; tanimId?: string | null; dara?: number; kapasiteAdet?: number | null; kapasiteKg?: number | null }
+type DTanim = TasiyiciTanimi & { firmaId: string };
 interface DFis {
   id: string; firmaId: string; sira: number; no: string; tarih: string; receteId: string; urunId: string; depoId: string; tuketimDepoId: string; durum: UretimDurumu;
   planlananMiktar: number; uretilenMiktar: number; planlananBaslangic: string | null; planlananBitis: string | null; uretimTarihi: string; skt: string | null;
@@ -32,6 +34,7 @@ export interface UretimDurumuDemo {
   uretimAyar?: Record<string, UretimAyari & { ssccSira: number }>;
   uretimReceteler?: DRecete[];
   uretimFisler?: DFis[];
+  uretimTasiyiciTanimlari?: DTanim[];
 }
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -65,6 +68,8 @@ export function uretimDemo(y: UretimYardimcilari) {
   const D = () => y.d();
   const receteler = () => (D().uretimReceteler ??= []);
   const fisler = () => (D().uretimFisler ??= []);
+  const tanimlar = () => (D().uretimTasiyiciTanimlari ??= []);
+  const tanim = (id: string | null | undefined) => (id ? tanimlar().find((t) => t.id === id) : undefined);
   const urun = (id: string) => (D().urunler as any[]).find((u) => u.id === id);
   const depo = (id: string | null) => (D().depolar as any[]).find((x) => x.id === id);
   const gorunurUrun = (firmaId: string, id: string) => {
@@ -102,7 +107,7 @@ export function uretimDemo(y: UretimYardimcilari) {
   const receteOzeti = (r: DRecete): ReceteOzeti => {
     const u = urun(r.urunId);
     return { ...r, urunKodu: u?.kod ?? '?', urunAdi: u?.ad ?? '?', birim: u?.birim ?? '', barkod: u?.barkod ?? null, depoAdi: depo(r.depoId)?.ad ?? null,
-      tuketimDepoAdi: depo(r.tuketimDepoId)?.ad ?? null, satirSayisi: r.satirlar.length, fisSayisi: fisler().filter((f) => f.receteId === r.id).length };
+      tuketimDepoAdi: depo(r.tuketimDepoId)?.ad ?? null, tasiyiciTanimId: r.tasiyiciTanimId ?? null, tasiyiciTanimAdi: tanim(r.tasiyiciTanimId)?.ad ?? null, satirSayisi: r.satirlar.length, fisSayisi: fisler().filter((f) => f.receteId === r.id).length };
   };
   const receteDetay = (r: DRecete): ReceteDetay => {
     const depoId = r.tuketimDepoId ?? r.depoId;
@@ -144,7 +149,7 @@ export function uretimDemo(y: UretimYardimcilari) {
     const hs = (D().hareketler as any[]).filter((h) => h.uretimFisId === f.id);
     const mf = y.muhasebeFisi(f.firmaId, f.id);
     return {
-      ...ozet(f), kgBazli: r.kgBazli, tasiyiciZorunlu: r.tasiyiciZorunlu, qrOlustur: r.qrOlustur, satilamaz: r.satilamaz, receteMiktari: r.miktar,
+      ...ozet(f), kgBazli: r.kgBazli, tasiyiciZorunlu: r.tasiyiciZorunlu, tasiyiciTanimId: r.tasiyiciTanimId ?? null, qrOlustur: r.qrOlustur, satilamaz: r.satilamaz, receteMiktari: r.miktar,
       lotTakibi: !!u?.lotTakibi, sktTakibi: !!u?.sktTakibi, ayar: ayar(f.firmaId),
       satirlar: f.satirlar.map((s) => {
         const su = urun(s.urunId);
@@ -157,8 +162,13 @@ export function uretimDemo(y: UretimYardimcilari) {
       tasiyicilar: f.tasiyicilar.map((t) => {
         const ks = f.kayitlar.filter((k) => k.tasiyiciId === t.id);
         const miktar = y4(ks.reduce((x, k) => x + k.miktar, 0));
-        return { ...t, miktar, kayitSayisi: ks.length, etiket: tasiyiciEtiketi({ sscc: t.sscc, barkod: u?.barkod, birim: u?.birim ?? '', toplamMiktar: miktar,
-          kayitSayisi: ks.length, lotNo: f.lotNo, skt: f.skt, uretimTarihi: f.uretimTarihi }) };
+        const tn = tanim(t.tanimId);
+        const daraToplami = y4((t.dara ?? 0) + ks.reduce((x, k) => x + k.dara, 0));
+        const carpan = kgCarpani(u?.birim);
+        return { ...t, tanimId: t.tanimId ?? null, tanimKodu: tn?.kod ?? null, tanimAdi: tn?.ad ?? null, tip: tn?.tip ?? 'palet', dara: t.dara ?? 0,
+          kapasiteAdet: t.kapasiteAdet ?? null, kapasiteKg: t.kapasiteKg ?? null, daraToplami, brutKg: carpan ? y4(miktar * carpan + daraToplami) : null,
+          miktar, kayitSayisi: ks.length, etiket: tasiyiciEtiketi({ sscc: t.sscc, barkod: u?.barkod, birim: u?.birim ?? '', toplamMiktar: miktar,
+          kayitSayisi: ks.length, lotNo: f.lotNo, skt: f.skt, uretimTarihi: f.uretimTarihi, daraKg: daraToplami }) };
       }),
       hareketler: hs.map((h) => { const hu = urun(h.urunId); return { id: h.id, urunId: h.urunId, urunKodu: hu?.kod ?? '?', urunAdi: hu?.ad ?? '?', birim: hu?.birim ?? '',
         depoId: h.depoId, depoAdi: depo(h.depoId)?.ad ?? '', tur: h.tur, yon: h.yon, miktar: h.miktar, birimMaliyet: h.birimMaliyet ?? null, lotNo: h.lotNo ?? null, skt: h.skt ?? null, tarih: h.tarih }; })
@@ -185,27 +195,66 @@ export function uretimDemo(y: UretimYardimcilari) {
     return r;
   };
 
+  const tanimListesi = (firmaId: string, hepsi?: boolean) => tanimlar().filter((t) => t.firmaId === firmaId && (hepsi || t.aktif))
+    .sort((a, b) => a.kod.localeCompare(b.kod, 'tr'))
+    .map(({ firmaId: _f, ...t }) => ({ ...t, kullanimSayisi: fisler().reduce((n, f) => n + f.tasiyicilar.filter((x) => x.tanimId === t.id).length, 0) }));
+  const kapasite = (t: DTasiyici) => ({ kapasiteAdet: t.kapasiteAdet ?? null, kapasiteKg: t.kapasiteKg ?? null });
+  const doluluk = (f: DFis, tasiyiciId: string) => {
+    const ks = f.kayitlar.filter((k) => k.tasiyiciId === tasiyiciId);
+    const c = kgCarpani(urun(f.urunId)?.birim) ?? 0;
+    return { adet: ks.length, kg: y4(ks.reduce((x, k) => x + k.miktar, 0) * c) };
+  };
+  const doluysaKapat = (f: DFis, tasiyiciId: string) => {
+    const t = f.tasiyicilar.find((x) => x.id === tasiyiciId);
+    if (t && !t.kapali && tasiyiciDoldu(kapasite(t), doluluk(f, t.id))) t.kapali = true;
+  };
+  const tasiyiciAc = (firmaId: string, f: DFis, tanimId?: string): DTasiyici => {
+    const a = ayar(firmaId);
+    if (!a.gs1FirmaOneki) throw hata(409, 'ayar_eksik', 'SSCC için Üretim ayarlarında GS1 firma ön ekini girin.');
+    const tn = tanimId ? tanimlar().find((x) => x.id === tanimId && x.firmaId === firmaId && x.aktif) : undefined;
+    if (tanimId && !tn) throw hata(404, 'bulunamadi', 'Taşıyıcı tanımı bulunamadı.');
+    const sira = a.ssccSira + 1;
+    D().uretimAyar = { ...(D().uretimAyar ?? {}), [firmaId]: { ...a, ssccSira: sira } };
+    const t: DTasiyici = { id: yeniId(), sira: f.tasiyicilar.length + 1, sscc: ssccOlustur(a.gs1FirmaOneki, sira, a.ssccUzanti), kapali: false, zaman: simdi(),
+      tanimId: tn?.id ?? null, dara: tn?.dara ?? 0, kapasiteAdet: tn?.kapasiteAdet ?? null, kapasiteKg: tn?.kapasiteKg ?? null };
+    f.tasiyicilar.push(t);
+    return t;
+  };
+
   const kayitEkle = (firmaId: string, f: DFis, g: UretimKayitGirdisi) => {
     if (f.durum === 'planlandi') Object.assign(f, { durum: 'uretimde', baslamaZamani: simdi() });
     else if (f.durum !== 'uretimde') throw hata(409, 'gecersiz_durum', 'Yalnızca planlanan ya da üretimdeki fişe üretim kaydı girilir.');
     if (!(g.miktar > 0)) throw hata(400, 'gecersiz_girdi', 'Miktar sıfırdan büyük olmalı.');
     const adet = Math.max(1, Math.min(500, Math.floor(g.adet ?? 1)));
-    let tasiyiciId = g.tasiyiciId ?? null;
-    if (tasiyiciId) {
-      const t = f.tasiyicilar.find((x) => x.id === tasiyiciId);
-      if (!t) throw hata(404, 'bulunamadi', 'Taşıyıcı bulunamadı.');
-      if (t.kapali) throw hata(409, 'gecersiz_durum', 'Taşıyıcı kapatılmış; yeni taşıyıcı açın.');
-    } else tasiyiciId = [...f.tasiyicilar].reverse().find((t) => !t.kapali)?.id ?? null;
     const r = receteler().find((x) => x.id === f.receteId)!;
-    if (r.tasiyiciZorunlu && !tasiyiciId) throw hata(409, 'tasiyici_gerekli', 'Bu reçetede taşıyıcı zorunlu: önce taşıyıcı (palet) açın.');
+    const carpan = kgCarpani(urun(f.urunId)?.birim);
+    const kg = carpan ? g.miktar * carpan : undefined;
+    let secili: DTasiyici | undefined;
+    if (g.tasiyiciId) {
+      secili = f.tasiyicilar.find((x) => x.id === g.tasiyiciId);
+      if (!secili) throw hata(404, 'bulunamadi', 'Taşıyıcı bulunamadı.');
+      if (secili.kapali) throw hata(409, 'gecersiz_durum', 'Taşıyıcı kapatılmış; yeni taşıyıcı açın.');
+      const h = tasiyiciSigmaHatasi(kapasite(secili), doluluk(f, secili.id), { adet, kg: kg != null ? kg * adet : undefined });
+      if (h) throw hata(409, 'tasiyici_dolu', h);
+    }
+    if (r.tasiyiciZorunlu && g.tasiyicisiz) throw hata(409, 'tasiyici_gerekli', 'Bu reçetede taşıyıcı zorunlu.');
     const son = Math.max(0, ...f.kayitlar.map((k) => k.sira));
     const eklenen = [];
     for (let i = 1; i <= adet; i++) {
       const sira = son + i; const seriNo = seriNoUret(f.lotNo, sira);
       const e = etiket(f, { seriNo, miktar: g.miktar });
+      // Taşıyıcı: seçilen; yoksa sığan son açık taşıyıcı; o da yoksa reçetenin taşıyıcı tanımıyla yenisi.
+      let tasiyiciId: string | null = secili?.id ?? null;
+      if (!secili && !g.tasiyicisiz) {
+        let t = [...f.tasiyicilar].reverse().find((x) => !x.kapali && !tasiyiciSigmaHatasi(kapasite(x), doluluk(f, x.id), { adet: 1, kg }));
+        if (!t && (r.tasiyiciTanimId || r.tasiyiciZorunlu) && ayar(firmaId).gs1FirmaOneki) t = tasiyiciAc(firmaId, f, r.tasiyiciTanimId ?? undefined);
+        tasiyiciId = t?.id ?? null;
+      }
+      if (r.tasiyiciZorunlu && !tasiyiciId) throw hata(409, 'tasiyici_gerekli', 'Bu reçetede taşıyıcı zorunlu: önce taşıyıcı (palet) açın.');
       const k: DKayit = { id: yeniId(), sira, seriNo, miktar: g.miktar, dara: g.dara ?? 0, tasiyiciId, personel: g.personel || f.personel, karekod: e.icerik, basimSayisi: 0, zaman: simdi() };
       f.kayitlar.push(k);
       eklenen.push({ id: k.id, sira, seriNo, miktar: k.miktar, etiket: e });
+      if (tasiyiciId) doluysaKapat(f, tasiyiciId);
     }
     return eklenen;
   };
@@ -288,6 +337,7 @@ export function uretimDemo(y: UretimYardimcilari) {
     gorunurUrun(firmaId, g.urunId);
     for (const s of g.satirlar) gorunurUrun(firmaId, s.urunId);
     for (const x of [g.depoId, g.tuketimDepoId]) if (x) depoDenetle(firmaId, x);
+    if (g.tasiyiciTanimId && !tanimlar().some((t) => t.id === g.tasiyiciTanimId && t.firmaId === firmaId)) throw hata(404, 'bulunamadi', 'Taşıyıcı tanımı bulunamadı.');
     if (!g.kod?.trim()) throw hata(400, 'gecersiz_girdi', 'Reçete kodu girilmeli.');
     if (!g.ad || g.ad.trim().length < 2) throw hata(400, 'gecersiz_girdi', 'Reçete adı en az 2 karakter olmalı.');
     const h = receteHatasi(g, agac(firmaId, id));
@@ -296,7 +346,7 @@ export function uretimDemo(y: UretimYardimcilari) {
     const v = {
       kod: g.kod.trim(), ad: g.ad.trim(), urunId: g.urunId, miktar: g.miktar, depoId: g.depoId || null, tuketimDepoId: g.tuketimDepoId || null, uretimGrubu: g.uretimGrubu || null,
       birimIsletmeGideri: g.birimIsletmeGideri ?? 0, rafOmruGun: g.rafOmruGun || null, kgBazli: !!g.kgBazli, tasiyiciZorunlu: !!g.tasiyiciZorunlu, qrOlustur: g.qrOlustur !== false,
-      satilamaz: !!g.satilamaz, sablon: !!g.sablon, aktif: g.aktif !== false, aciklama: g.aciklama || null,
+      satilamaz: !!g.satilamaz, sablon: !!g.sablon, aktif: g.aktif !== false, aciklama: g.aciklama || null, tasiyiciTanimId: g.tasiyiciTanimId || null,
       satirlar: g.satirlar.map((s) => ({ id: yeniId(), urunId: s.urunId, miktar: s.miktar, tolerans: s.tolerans ?? 0, sabit: !!s.sabit, aciklama: s.aciklama || null })),
       guncellemeZamani: simdi(),
     };
@@ -313,8 +363,27 @@ export function uretimDemo(y: UretimYardimcilari) {
 
   // ---------------------------------------------------------------- Örnek veri
   /** Önizlemede üretim örneği: köfte reçeteleri, hammaddeler (lotlu kıyma) ve örnek fişler. Bir kez kurulur. */
+  /** Örnek taşıyıcı tanımları (palet, kasa). */
+  const tanimKur = (M: string) => {
+    const tn = (kod: string, ad: string, tip: TasiyiciTanimi['tip'], dara: number, kapasiteAdet: number | null, kapasiteKg: number | null, aciklama: string | null = null) => {
+      const t: DTanim = { id: yeniId(), firmaId: M, kod, ad, tip, dara, kapasiteAdet, kapasiteKg, aktif: true, aciklama };
+      tanimlar().push(t);
+      return t.id;
+    };
+    const euro = tn('PL-01', 'Euro palet 80×120', 'palet', 25, 40, 800, 'Koli istifi en fazla 40 koli');
+    const yarim = tn('PL-02', 'Yarım palet 60×80', 'palet', 12, 8, 220, 'Soğuk oda için 8 kasa');
+    tn('KS-01', 'Gıda kasası (mavi)', 'kasa', 1.8, 4, 25);
+    return { euro, yarim };
+  };
+
   const kur = (): boolean => {
     const d = D();
+    // Taşıyıcı tanımları sonradan geldi: önceki önizleme verisine de eklenir.
+    if (d.uretimReceteler?.length && !tanimlar().length) {
+      const { euro, yarim } = tanimKur('f-merkez');
+      for (const r of receteler()) if (r.firmaId === 'f-merkez' && !r.tasiyiciTanimId) r.tasiyiciTanimId = r.kod === 'RCT.0001' ? euro : r.kod === 'RCT.0002' ? yarim : null;
+      return true;
+    }
     if (d.uretimReceteler?.length || !d.depolar?.some((x: any) => x.id === 'd-ana')) return false;
     const M = 'f-merkez';
     const barkod = (govde: string) => govde + eanKontrolHanesi(govde);
@@ -342,25 +411,24 @@ export function uretimDemo(y: UretimYardimcilari) {
       }
     }
     d.uretimAyar = { ...(d.uretimAyar ?? {}), [M]: { ...VARSAYILAN_URETIM_AYARI, gs1FirmaOneki: '8690000', ssccSira: 0 } };
-    const r1 = receteYaz(M, { kod: 'RCT.0001', ad: 'Burger köftesi 120 g (100 adet)', urunId: 'u1', miktar: 100, depoId: 'd-ana', uretimGrubu: 'Et hazırlık',
+    const { euro, yarim } = tanimKur(M);
+    const r1 = receteYaz(M, { kod: 'RCT.0001', ad: 'Burger köftesi 120 g (100 adet)', urunId: 'u1', miktar: 100, depoId: 'd-ana', uretimGrubu: 'Et hazırlık', tasiyiciTanimId: euro,
       birimIsletmeGideri: 0.6, rafOmruGun: 5, kgBazli: false, tasiyiciZorunlu: false, qrOlustur: true, satilamaz: false, sablon: false, aktif: true,
       aciklama: 'Kasap hattında şekillendirilir, -18 °C şoklanır.',
       satirlar: [{ urunId: 'u-kiyma', miktar: 10.5, tolerans: 3, sabit: false }, { urunId: 'u-sogan', miktar: 1.2, tolerans: 5, sabit: false },
         { urunId: 'u-baharat', miktar: 0.3, tolerans: 0, sabit: false }, { urunId: 'u-galeta', miktar: 0.5, tolerans: 5, sabit: false }] });
-    const r2 = receteYaz(M, { kod: 'RCT.0002', ad: 'Köfte harcı 25 kg', urunId: 'u-harc', miktar: 25, depoId: 'd-ana', uretimGrubu: 'Et hazırlık',
+    const r2 = receteYaz(M, { kod: 'RCT.0002', ad: 'Köfte harcı 25 kg', urunId: 'u-harc', miktar: 25, depoId: 'd-ana', uretimGrubu: 'Et hazırlık', tasiyiciTanimId: yarim,
       birimIsletmeGideri: 4, rafOmruGun: 3, kgBazli: true, tasiyiciZorunlu: false, qrOlustur: true, satilamaz: false, sablon: false, aktif: true,
       satirlar: [{ urunId: 'u-kiyma', miktar: 21.5, tolerans: 2, sabit: false }, { urunId: 'u-sogan', miktar: 2.4, tolerans: 5, sabit: false },
         { urunId: 'u-baharat', miktar: 0.6, tolerans: 0, sabit: false }, { urunId: 'u-galeta', miktar: 0.5, tolerans: 5, sabit: false }] });
     // Dün tamamlanan köfte üretimi (2 koli × 48 + 4 adet), bugün tartılan harç kasaları ve planlanan üretim.
     const f1 = fisler()[fisOlusturIc(M, { receteId: r1.id, planlananMiktar: 100, tarih: y.gunOnce(1), personel: 'Ali Usta' })];
-    f1.tasiyicilar.push({ id: yeniId(), sira: 1, sscc: ssccOlustur('8690000', 1), kapali: false, zaman: simdi() });
-    d.uretimAyar[M].ssccSira = 1;
     kayitEkle(M, f1, { miktar: 48, adet: 2, personel: 'Ali Usta' });
     kayitEkle(M, f1, { miktar: 4, personel: 'Ali Usta' });
     tamamla(M, f1, {});
     const f2 = fisler()[fisOlusturIc(M, { receteId: r2.id, planlananMiktar: 75, personel: 'Ayşe Kaya' })];
-    kayitEkle(M, f2, { miktar: 25.12, personel: 'Ayşe Kaya' });
-    kayitEkle(M, f2, { miktar: 24.86, personel: 'Ayşe Kaya' });
+    kayitEkle(M, f2, { miktar: 25.12, dara: 1.8, personel: 'Ayşe Kaya' });
+    kayitEkle(M, f2, { miktar: 24.86, dara: 1.8, personel: 'Ayşe Kaya' });
     fisOlusturIc(M, { receteId: r1.id, planlananMiktar: 200, tarih: y.gunOnce(-1), planlananBaslangic: `${y.gunOnce(-1)}T07:00`, planlananBitis: `${y.gunOnce(-1)}T12:00` });
     return true;
   };
@@ -464,18 +532,71 @@ export function uretimDemo(y: UretimYardimcilari) {
       k.basimSayisi += 1; kaydet();
       return bekle({ basimSayisi: k.basimSayisi });
     },
-    async uretimTasiyiciAc(firmaId, id) {
+    async uretimTasiyiciAc(firmaId, id, tanimId) {
       izin(firmaId, 'stok.yaz');
       const f = fisGetir(firmaId, id);
       if (!['planlandi', 'uretimde'].includes(f.durum)) throw hata(409, 'gecersiz_durum', 'Tamamlanan fişe taşıyıcı açılmaz.');
-      const a = ayar(firmaId);
-      if (!a.gs1FirmaOneki) throw hata(409, 'ayar_eksik', 'SSCC için Üretim ayarlarında GS1 firma ön ekini girin.');
-      const sira = a.ssccSira + 1;
-      D().uretimAyar = { ...(D().uretimAyar ?? {}), [firmaId]: { ...a, ssccSira: sira } };
-      for (const t of f.tasiyicilar) t.kapali = true;
-      f.tasiyicilar.push({ id: yeniId(), sira: f.tasiyicilar.length + 1, sscc: ssccOlustur(a.gs1FirmaOneki, sira, a.ssccUzanti), kapali: false, zaman: simdi() });
+      islem(() => tasiyiciAc(firmaId, f, tanimId ?? receteler().find((x) => x.id === f.receteId)?.tasiyiciTanimId ?? undefined));
       kaydet();
       return bekle(detay(f));
+    },
+    async uretimTasiyiciYenidenAc(firmaId, id, tasiyiciId) {
+      izin(firmaId, 'stok.yaz');
+      const f = fisGetir(firmaId, id);
+      if (!['planlandi', 'uretimde'].includes(f.durum)) throw hata(409, 'gecersiz_durum', 'Tamamlanan fişin taşıyıcısı açılamaz.');
+      const t = f.tasiyicilar.find((x) => x.id === tasiyiciId);
+      if (!t) throw hata(404, 'bulunamadi', 'Taşıyıcı bulunamadı.');
+      t.kapali = false; kaydet();
+      return bekle(detay(f));
+    },
+    async uretimKaydiTasi(firmaId, id, kayitId, tasiyiciId) {
+      izin(firmaId, 'stok.yaz');
+      const f = fisGetir(firmaId, id);
+      if (!['planlandi', 'uretimde'].includes(f.durum)) throw hata(409, 'gecersiz_durum', 'Tamamlanan fişin kaydı taşınamaz; önce üretimi geri alın.');
+      const k = f.kayitlar.find((x) => x.id === kayitId);
+      if (!k) throw hata(404, 'bulunamadi', 'Üretim kaydı bulunamadı.');
+      if (k.tasiyiciId === tasiyiciId) return bekle(detay(f));
+      if (!tasiyiciId && receteler().find((x) => x.id === f.receteId)?.tasiyiciZorunlu) throw hata(409, 'tasiyici_gerekli', 'Bu reçetede taşıyıcı zorunlu.');
+      if (tasiyiciId) {
+        const t = f.tasiyicilar.find((x) => x.id === tasiyiciId);
+        if (!t) throw hata(404, 'bulunamadi', 'Taşıyıcı bulunamadı.');
+        if (t.kapali) throw hata(409, 'gecersiz_durum', 'Kapalı taşıyıcıya kayıt eklenemez; önce taşıyıcıyı açın.');
+        const c = kgCarpani(urun(f.urunId)?.birim);
+        const h = tasiyiciSigmaHatasi(kapasite(t), doluluk(f, t.id), { adet: 1, kg: c ? k.miktar * c : undefined });
+        if (h) throw hata(409, 'tasiyici_dolu', h);
+      }
+      k.tasiyiciId = tasiyiciId;
+      if (tasiyiciId) doluysaKapat(f, tasiyiciId);
+      kaydet();
+      return bekle(detay(f));
+    },
+    async tasiyiciTanimlari(firmaId, hepsi) {
+      izin(firmaId, 'stok.oku');
+      return bekle(tanimListesi(firmaId, hepsi));
+    },
+    async tasiyiciTanimKaydet(firmaId, g, id) {
+      izin(firmaId, 'stok.yaz');
+      const v = { kod: (g.kod ?? '').trim(), ad: (g.ad ?? '').trim(), tip: g.tip ?? 'palet', dara: g.dara ?? 0, kapasiteAdet: g.kapasiteAdet ?? null, kapasiteKg: g.kapasiteKg ?? null,
+        aktif: g.aktif !== false, aciklama: g.aciklama || null };
+      const h = tasiyiciTanimHatasi(v);
+      if (h) throw hata(400, 'gecersiz_girdi', h);
+      if (tanimlar().some((t) => t.firmaId === firmaId && t.kod === v.kod && t.id !== id)) throw hata(409, 'cakisma', `${v.kod} kodlu taşıyıcı zaten var.`);
+      let t = id ? tanimlar().find((x) => x.id === id && x.firmaId === firmaId) : undefined;
+      if (id && !t) throw hata(404, 'bulunamadi', 'Taşıyıcı tanımı bulunamadı.');
+      if (t) Object.assign(t, v);
+      else { t = { id: yeniId(), firmaId, ...v }; tanimlar().push(t); }
+      kaydet();
+      return bekle(tanimListesi(firmaId, true).find((x) => x.id === t!.id)!);
+    },
+    async tasiyiciTanimSil(firmaId, id) {
+      izin(firmaId, 'stok.yaz');
+      const t = tanimlar().find((x) => x.id === id && x.firmaId === firmaId);
+      if (!t) throw hata(404, 'bulunamadi', 'Taşıyıcı tanımı bulunamadı.');
+      if (fisler().some((f) => f.tasiyicilar.some((x) => x.tanimId === id)) || receteler().some((r) => r.tasiyiciTanimId === id)) {
+        throw hata(409, 'kullaniliyor', 'Bu taşıyıcı tanımı kullanılmış ya da reçeteye bağlı; silinemez, pasife alın.');
+      }
+      D().uretimTasiyiciTanimlari = tanimlar().filter((x) => x.id !== id); kaydet();
+      return bekle({ silindi: true });
     },
     async uretimTasiyiciKapat(firmaId, id, tasiyiciId) {
       izin(firmaId, 'stok.yaz');
