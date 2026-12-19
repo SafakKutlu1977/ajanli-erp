@@ -10,7 +10,7 @@ export const URETIM_MENUSU: Grup[] = [
     [{ yazi: 'Üretim fişleri detaylı raporu', rota: 'uretim-rapor', ikon: 'rapor' }, { yazi: 'Lot / karekod izlenebilirlik', rota: 'uretim-izle', ikon: 'karekod' }],
   ] },
   { baslik: 'Tanımlar', sutunlar: [
-    [{ yazi: 'Etiket ve üretim ayarları', rota: 'uretim-ayarlar', ikon: 'etiket' }],
+    [{ yazi: 'Taşıyıcı tanımları', rota: 'uretim-tasiyicilar', ikon: 'toplama' }, { yazi: 'Etiket ve üretim ayarları', rota: 'uretim-ayarlar', ikon: 'etiket' }],
   ] },
 ];
 

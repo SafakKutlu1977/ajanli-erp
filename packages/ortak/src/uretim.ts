@@ -212,6 +212,8 @@ export interface EtiketGirdisi {
   seriNo?: string | null;
   /** Net ağırlık, kg (AI 310n). */
   netKg?: number | null;
+  /** Lojistik brüt ağırlık, kg (AI 330n): taşıyıcı darası dahil. */
+  brutKg?: number | null;
   /** Değişken adetli üründe adet (AI 30). */
   adet?: number | null;
   /** Taşıyıcıdaki ticari ürün adedi (AI 37). */
@@ -235,7 +237,7 @@ export const GS1_AI_ADLARI: Record<string, string> = {
   '00': 'SSCC', '01': 'GTIN', '02': 'İçerik GTIN', '10': 'Lot / parti', '11': 'Üretim tarihi', '17': 'Son kullanma', '21': 'Seri no',
   '30': 'Adet', '37': 'İçerik adedi',
 };
-export const gs1AiAdi = (ai: string) => GS1_AI_ADLARI[ai] ?? (/^310\d$/.test(ai) ? 'Net ağırlık (kg)' : `AI ${ai}`);
+export const gs1AiAdi = (ai: string) => GS1_AI_ADLARI[ai] ?? (/^310\d$/.test(ai) ? 'Net ağırlık (kg)' : /^330\d$/.test(ai) ? 'Brüt ağırlık (kg)' : `AI ${ai}`);
 
 /**
  * GS1 uygulama tanımlayıcılarıyla etiket içeriği. Sıra GS1 genel kurallarındaki önerilere uyar:
@@ -264,6 +266,9 @@ export function gs1EtiketIcerigi(g: EtiketGirdisi): Gs1Icerik {
   if (g.uretimTarihi && g.skt && g.skt < g.uretimTarihi) hatalar.push('Son kullanma tarihi üretim tarihinden önce olamaz.');
   if (g.netKg != null && g.netKg > 0) {
     try { const a = agirlikAi(g.netKg); ekle(a.ai, a.deger); } catch (e) { hatalar.push((e as Error).message); }
+  }
+  if (g.brutKg != null && g.brutKg > 0) {
+    try { const a = agirlikAi(g.brutKg); ekle(`330${a.ai[3]}`, a.deger); } catch (e) { hatalar.push((e as Error).message); }
   }
   for (const [ai, v] of [['30', g.adet], ['37', g.icerikAdet]] as const) {
     if (v == null) continue;
@@ -382,11 +387,61 @@ export function uretimEtiketi(g: {
 /** Taşıyıcı (palet/koli) lojistik etiketi: SSCC + içerik GTIN + adet/ağırlık + lot + SKT. GS1-128 ile basılır. */
 export function tasiyiciEtiketi(g: {
   sscc: string; barkod?: string | null; birim: string; toplamMiktar: number; kayitSayisi: number; lotNo?: string | null; skt?: string | null; uretimTarihi?: string | null;
+  /** Taşıyıcının kendi darası ve kayıtların darası (kg); ağırlık birimli üründe brüt ağırlık (330n) basılır. */
+  daraKg?: number | null;
 }): Gs1Icerik {
   const gtin = gtin14(g.barkod);
   const carpan = kgCarpani(g.birim);
   return gs1EtiketIcerigi({
     sscc: g.sscc, icerikGtin: gtin, uretimTarihi: g.uretimTarihi, skt: g.skt, lotNo: g.lotNo,
     netKg: carpan ? y3(g.toplamMiktar * carpan) : undefined, icerikAdet: gtin ? g.kayitSayisi : undefined,
+    brutKg: carpan && g.daraKg ? y3(g.toplamMiktar * carpan + g.daraKg) : undefined,
   });
+}
+
+// ------------------------------------------------------------------ Taşıyıcı tanımları
+
+export const TASIYICI_TIPLERI = ['palet', 'kasa', 'koli', 'sepet', 'diger'] as const;
+export type TasiyiciTipi = typeof TASIYICI_TIPLERI[number];
+export const TASIYICI_TIP_ADLARI: Record<TasiyiciTipi, string> = { palet: 'Palet', kasa: 'Kasa', koli: 'Koli', sepet: 'Sepet', diger: 'Diğer' };
+
+/** Palet, kasa, koli gibi üretim kayıtlarının konduğu taşıyıcı türü. */
+export interface TasiyiciTanimi {
+  id: string; kod: string; ad: string; tip: TasiyiciTipi;
+  /** Boş taşıyıcının ağırlığı (kg). */
+  dara: number;
+  /** En fazla kaç üretim kaydı (etiketli birim) alır. Boşsa sınırsız. */
+  kapasiteAdet: number | null;
+  /** En fazla net ağırlık (kg). Boşsa sınırsız. */
+  kapasiteKg: number | null;
+  aktif: boolean; aciklama: string | null;
+}
+
+export function tasiyiciTanimHatasi(t: Pick<TasiyiciTanimi, 'kod' | 'ad' | 'tip' | 'dara' | 'kapasiteAdet' | 'kapasiteKg'>): string | null {
+  if (!t.kod?.trim() || t.kod.trim().length > 30) return 'Taşıyıcı kodu 1-30 karakter olmalı.';
+  if (!t.ad || t.ad.trim().length < 2) return 'Taşıyıcı adı en az 2 karakter olmalı.';
+  if (!TASIYICI_TIPLERI.includes(t.tip)) return 'Geçersiz taşıyıcı tipi.';
+  if (!(t.dara >= 0) || t.dara > 10_000) return 'Dara 0 ile 10.000 kg arasında olmalı.';
+  if (t.kapasiteAdet != null && (!Number.isInteger(t.kapasiteAdet) || t.kapasiteAdet < 1)) return 'Adet kapasitesi 1 ya da daha büyük tam sayı olmalı.';
+  if (t.kapasiteKg != null && !(t.kapasiteKg > 0)) return 'Kg kapasitesi sıfırdan büyük olmalı.';
+  return null;
+}
+
+/**
+ * Taşıyıcıya bir kayıt daha sığar mı? Sığmazsa nedeni döner. `kg`, kaydın kilogram cinsinden net
+ * ağırlığıdır (ağırlık birimi olmayan üründe undefined: kg kapasitesi denetlenmez).
+ */
+export function tasiyiciSigmaHatasi(
+  t: { kapasiteAdet: number | null; kapasiteKg: number | null },
+  mevcut: { adet: number; kg: number },
+  ek: { adet: number; kg?: number },
+): string | null {
+  if (t.kapasiteAdet != null && mevcut.adet + ek.adet > t.kapasiteAdet) return `Taşıyıcı dolu: en fazla ${t.kapasiteAdet} kayıt alır (${mevcut.adet} var).`;
+  if (t.kapasiteKg != null && ek.kg != null && y3(mevcut.kg + ek.kg) > t.kapasiteKg + 1e-9) return `Taşıyıcı kapasitesi aşılıyor: en fazla ${t.kapasiteKg} kg (${y3(mevcut.kg)} kg var).`;
+  return null;
+}
+
+/** Taşıyıcı kapasitesine ulaştı mı (kapatılmalı mı)? */
+export function tasiyiciDoldu(t: { kapasiteAdet: number | null; kapasiteKg: number | null }, mevcut: { adet: number; kg: number }): boolean {
+  return (t.kapasiteAdet != null && mevcut.adet >= t.kapasiteAdet) || (t.kapasiteKg != null && mevcut.kg >= t.kapasiteKg - 1e-9);
 }

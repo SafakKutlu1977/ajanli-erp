@@ -11,7 +11,7 @@ import type { TxSql } from '@erp/db';
 import { z } from 'zod';
 import {
   ALIS_HAREKETLERI, ETIKET_BOYUTLARI, KAREKOD_TIPLERI, VARSAYILAN_URETIM_AYARI, gs1Coz, lotNoUret, ortalamaBirimMaliyet, receteHatasi,
-  receteIhtiyaci, seriNoUret, sktHesapla, ssccOlustur, tasiyiciEtiketi, toleransDurumu, uretilebilirMiktar, uretimAyariHatasi, uretimEtiketi,
+  receteIhtiyaci, seriNoUret, sktHesapla, ssccOlustur, tasiyiciEtiketi, TASIYICI_TIPLERI, kgCarpani, tasiyiciDoldu, tasiyiciSigmaHatasi, toleransDurumu, uretilebilirMiktar, uretimAyariHatasi, uretimEtiketi,
   uretimFisNo, uretimMaliyeti, type UretimAyari,
 } from '@erp/ortak';
 import { IsHatasi, bulunamadi } from '../hata.js';
@@ -41,7 +41,7 @@ const receteGirdisi = z.object({
   uretimGrubu: metin(60),
   birimIsletmeGideri: z.preprocess(bos, z.coerce.number().nonnegative().default(0)),
   rafOmruGun: z.preprocess(bos, z.coerce.number().int().min(1).max(3650).optional()),
-  kgBazli: z.boolean().default(false), tasiyiciZorunlu: z.boolean().default(false),
+  kgBazli: z.boolean().default(false), tasiyiciZorunlu: z.boolean().default(false), tasiyiciTanimId: uuidOps,
   qrOlustur: z.boolean().default(true), satilamaz: z.boolean().default(false), sablon: z.boolean().default(false), aktif: z.boolean().default(true),
   aciklama: metin(500),
   satirlar: z.array(z.object({
@@ -72,7 +72,21 @@ const kayitGirdisi = z.object({
   adet: z.preprocess(bos, z.coerce.number().int().min(1).max(500).default(1)),
   personel: metin(120),
   tasiyiciId: uuidOps,
+  /** Kaydı taşıyıcısız gir (açık taşıyıcı olsa da). */
+  tasiyicisiz: z.boolean().default(false),
 });
+const tanimGirdisi = z.object({
+  kod: z.string().trim().min(1, 'Taşıyıcı kodu girilmeli').max(30),
+  ad: z.string().trim().min(2, 'Taşıyıcı adı en az 2 karakter olmalı').max(100),
+  tip: z.enum(TASIYICI_TIPLERI).default('palet'),
+  dara: z.preprocess(bos, z.coerce.number().min(0).max(10_000).default(0)),
+  kapasiteAdet: z.preprocess(bos, z.coerce.number().int().min(1).optional()),
+  kapasiteKg: z.preprocess(bos, z.coerce.number().positive().optional()),
+  aktif: z.boolean().default(true),
+  aciklama: metin(500),
+});
+const TANIM_ALANLARI = `t.id, t.kod, t.ad, t.tip, t.dara::float8 AS dara, t.kapasite_adet AS "kapasiteAdet", t.kapasite_kg::float8 AS "kapasiteKg", t.aktif, t.aciklama,
+  (SELECT count(*) FROM erp.uretim_tasiyici x WHERE x.tanim_id = t.id)::int AS "kullanimSayisi"`;
 const tamamlaGirdisi = z.object({
   /** Kayıt yoksa üretilen miktar (boşsa planlanan). */
   uretilen: z.preprocess(bos, z.coerce.number().positive().optional()),
@@ -101,6 +115,11 @@ export async function uretimAyari(tx: TxSql, firmaId: string): Promise<UretimAya
 async function depoDenetle(tx: TxSql, firmaId: string, depoId: string) {
   const [d] = await tx`SELECT id FROM erp.depo WHERE id = ${depoId} AND firma_id = ${firmaId} AND aktif`;
   if (!d) throw bulunamadi('Depo');
+}
+
+async function tanimDenetle(tx: TxSql, firmaId: string, id: string) {
+  const [t] = await tx`SELECT id FROM erp.uretim_tasiyici_tanim WHERE id = ${id} AND firma_id = ${firmaId}`;
+  if (!t) throw bulunamadi('Taşıyıcı tanımı');
 }
 
 /** Firmanın diğer aktif reçeteleri: mamul → bileşenler (döngü denetimi için). */
@@ -132,9 +151,11 @@ const RECETE_ALANLARI = `r.id, r.kod, r.ad, r.urun_id AS "urunId", u.kod AS "uru
   r.miktar::float8 AS miktar, r.depo_id AS "depoId", d.ad AS "depoAdi", r.tuketim_depo_id AS "tuketimDepoId", td.ad AS "tuketimDepoAdi",
   r.uretim_grubu AS "uretimGrubu", r.birim_isletme_gideri::float8 AS "birimIsletmeGideri", r.raf_omru_gun AS "rafOmruGun",
   r.kg_bazli AS "kgBazli", r.tasiyici_zorunlu AS "tasiyiciZorunlu", r.qr_olustur AS "qrOlustur", r.satilamaz, r.sablon, r.aktif, r.aciklama,
+  r.tasiyici_tanim_id AS "tasiyiciTanimId", tt.ad AS "tasiyiciTanimAdi",
   r.olusturma_zamani AS "olusturmaZamani", r.guncelleme_zamani AS "guncellemeZamani"`;
 const RECETE_JOIN = `FROM erp.uretim_recete r JOIN erp.urun u ON u.id = r.urun_id
-  LEFT JOIN erp.depo d ON d.id = r.depo_id LEFT JOIN erp.depo td ON td.id = r.tuketim_depo_id`;
+  LEFT JOIN erp.depo d ON d.id = r.depo_id LEFT JOIN erp.depo td ON td.id = r.tuketim_depo_id
+  LEFT JOIN erp.uretim_tasiyici_tanim tt ON tt.id = r.tasiyici_tanim_id`;
 
 interface ReceteSatirKaydi { id: string; sira: number; urunId: string; urunKodu: string; urunAdi: string; birim: string; miktar: number; tolerans: number; sabit: boolean; aciklama: string | null; lotTakibi: boolean }
 interface ReceteKaydi {
@@ -184,7 +205,7 @@ type FisSatiri = { id: string; urunId: string; urunKodu: string; urunAdi: string
 
 async function fisGetir(tx: TxSql, firmaId: string, id: string, kilitle = false) {
   const [f] = await tx`SELECT ${tx.unsafe(FIS_ALANLARI)}, r.kg_bazli AS "kgBazli", r.tasiyici_zorunlu AS "tasiyiciZorunlu", r.qr_olustur AS "qrOlustur",
-      r.satilamaz, r.miktar::float8 AS "receteMiktari", u.lot_takibi AS "lotTakibi", u.skt_takibi AS "sktTakibi"
+      r.satilamaz, r.miktar::float8 AS "receteMiktari", r.tasiyici_tanim_id AS "tasiyiciTanimId", u.lot_takibi AS "lotTakibi", u.skt_takibi AS "sktTakibi"
     ${tx.unsafe(FIS_JOIN)} WHERE f.id = ${id} AND f.firma_id = ${firmaId} ${kilitle ? tx`FOR UPDATE OF f` : tx``}`;
   if (!f) throw bulunamadi('Üretim fişi');
   return f as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -211,10 +232,13 @@ async function fisDetay(tx: TxSql, firmaId: string, id: string) {
   const kayitlar = await tx`SELECT k.id, k.sira, k.seri_no AS "seriNo", k.miktar::float8 AS miktar, k.dara::float8 AS dara, k.tasiyici_id AS "tasiyiciId",
       t.sscc, k.personel, k.karekod, k.basim_sayisi AS "basimSayisi", k.olusturma_zamani AS zaman
     FROM erp.uretim_kayit k LEFT JOIN erp.uretim_tasiyici t ON t.id = k.tasiyici_id WHERE k.fis_id = ${id} ORDER BY k.sira`;
-  const tasiyicilar = await tx`SELECT t.id, t.sira, t.sscc, t.kapali, t.olusturma_zamani AS zaman,
+  const tasiyicilar = await tx`SELECT t.id, t.sira, t.sscc, t.kapali, t.olusturma_zamani AS zaman, t.tanim_id AS "tanimId", tt.kod AS "tanimKodu", tt.ad AS "tanimAdi",
+      coalesce(tt.tip, 'palet') AS tip, t.dara::float8 AS dara, t.kapasite_adet AS "kapasiteAdet", t.kapasite_kg::float8 AS "kapasiteKg",
       coalesce((SELECT sum(k.miktar) FROM erp.uretim_kayit k WHERE k.tasiyici_id = t.id), 0)::float8 AS miktar,
+      coalesce((SELECT sum(k.dara) FROM erp.uretim_kayit k WHERE k.tasiyici_id = t.id), 0)::float8 AS "kayitDarasi",
       (SELECT count(*) FROM erp.uretim_kayit k WHERE k.tasiyici_id = t.id)::int AS "kayitSayisi"
-    FROM erp.uretim_tasiyici t WHERE t.fis_id = ${id} ORDER BY t.sira`;
+    FROM erp.uretim_tasiyici t LEFT JOIN erp.uretim_tasiyici_tanim tt ON tt.id = t.tanim_id WHERE t.fis_id = ${id} ORDER BY t.sira`;
+  const carpan = kgCarpani(f.birim);
   const hareketler = await tx`SELECT h.id, h.urun_id AS "urunId", u.kod AS "urunKodu", u.ad AS "urunAdi", u.birim, h.depo_id AS "depoId", d.ad AS "depoAdi",
       h.tur, h.yon, h.miktar::float8 AS miktar, h.birim_maliyet::float8 AS "birimMaliyet", h.lot_no AS "lotNo", h.skt::text, h.tarih
     FROM erp.stok_hareket h JOIN erp.urun u ON u.id = h.urun_id JOIN erp.depo d ON d.id = h.depo_id
@@ -231,8 +255,12 @@ async function fisDetay(tx: TxSql, firmaId: string, id: string) {
         stok: stok.get(s.urunId) ?? 0, toleransDurumu: toleransDurumu(beklenen, gercek, s.tolerans) };
     }),
     kayitlar: kayitlar.map((k) => ({ ...k, etiket: etiketYap(f, k as never, ayar) })),
-    tasiyicilar: tasiyicilar.map((t) => ({ ...t, etiket: tasiyiciEtiketi({ sscc: t.sscc, barkod: f.barkod, birim: f.birim, toplamMiktar: t.miktar,
-      kayitSayisi: t.kayitSayisi, lotNo: f.lotNo, skt: f.skt, uretimTarihi: f.uretimTarihi }) })),
+    tasiyicilar: tasiyicilar.map(({ kayitDarasi, ...t }) => {
+      const daraKg = y4(t.dara + kayitDarasi);
+      return { ...t, daraToplami: daraKg, brutKg: carpan ? y4(t.miktar * carpan + daraKg) : null,
+        etiket: tasiyiciEtiketi({ sscc: t.sscc, barkod: f.barkod, birim: f.birim, toplamMiktar: t.miktar, kayitSayisi: t.kayitSayisi, lotNo: f.lotNo, skt: f.skt,
+          uretimTarihi: f.uretimTarihi, daraKg }) };
+    }),
     hareketler,
     muhasebeFisId: m?.id ?? null, muhasebeFisNo: m?.no ?? null,
   };
@@ -260,31 +288,80 @@ async function sonrakiSira(tx: TxSql, firmaId: string, yil: number) {
   return sira as number;
 }
 
+interface TasiyiciDurumu { id: string; kapali: boolean; kapasiteAdet: number | null; kapasiteKg: number | null; adet: number; kg: number }
+/** Taşıyıcının doluluğu (kg: ağırlık birimli üründe net kg). */
+const TASIYICI_DURUM = `SELECT t.id, t.kapali, t.kapasite_adet AS "kapasiteAdet", t.kapasite_kg::float8 AS "kapasiteKg",
+    (SELECT count(*) FROM erp.uretim_kayit k WHERE k.tasiyici_id = t.id)::int AS adet,
+    coalesce((SELECT sum(k.miktar) * coalesce(CASE upper(u.birim) WHEN 'KG' THEN 1 WHEN 'GR' THEN 0.001 WHEN 'TON' THEN 1000 END, 0)
+      FROM erp.uretim_kayit k WHERE k.tasiyici_id = t.id), 0)::float8 AS kg
+  FROM erp.uretim_tasiyici t JOIN erp.uretim_fis f ON f.id = t.fis_id JOIN erp.urun u ON u.id = f.urun_id`;
+async function tasiyiciDurumu(tx: TxSql, fisId: string, tasiyiciId: string) {
+  const [t] = await tx<TasiyiciDurumu[]>`${tx.unsafe(TASIYICI_DURUM)} WHERE t.id = ${tasiyiciId} AND t.fis_id = ${fisId}`;
+  return t;
+}
+async function doluysaKapat(tx: TxSql, fisId: string, tasiyiciId: string) {
+  const t = await tasiyiciDurumu(tx, fisId, tasiyiciId);
+  if (t && !t.kapali && tasiyiciDoldu(t, t)) await tx`UPDATE erp.uretim_tasiyici SET kapali = true WHERE id = ${tasiyiciId}`;
+}
+
+/** Fişe yeni taşıyıcı açar: SSCC verilir, tanımın darası ve kapasitesi saklanır. */
+async function tasiyiciAc(tx: TxSql, yetki: Yetki, firmaId: string, fisId: string, ayar: UretimAyari, tanimId?: string) {
+  if (!ayar.gs1FirmaOneki) throw new IsHatasi(409, 'ayar_eksik', 'SSCC için Üretim ayarlarında GS1 firma ön ekini girin.');
+  let tanim: { id: string; dara: number; kapasiteAdet: number | null; kapasiteKg: number | null } | undefined;
+  if (tanimId) {
+    [tanim] = await tx<{ id: string; dara: number; kapasiteAdet: number | null; kapasiteKg: number | null }[]>`SELECT id, dara::float8 AS dara, kapasite_adet AS "kapasiteAdet", kapasite_kg::float8 AS "kapasiteKg"
+      FROM erp.uretim_tasiyici_tanim WHERE id = ${tanimId} AND firma_id = ${firmaId} AND aktif`;
+    if (!tanim) throw bulunamadi('Taşıyıcı tanımı');
+  }
+  const [a] = await tx`UPDATE erp.uretim_ayar SET sscc_sira = sscc_sira + 1 WHERE firma_id = ${firmaId} RETURNING sscc_sira::float8 AS s`;
+  const sscc = ssccOlustur(ayar.gs1FirmaOneki, a.s, ayar.ssccUzanti);
+  const [{ sira }] = await tx`SELECT coalesce(max(sira), 0) + 1 AS sira FROM erp.uretim_tasiyici WHERE fis_id = ${fisId}`;
+  const [t] = await tx`INSERT INTO erp.uretim_tasiyici (firma_id, fis_id, sira, sscc, tanim_id, dara, kapasite_adet, kapasite_kg)
+    VALUES (${firmaId}, ${fisId}, ${sira}, ${sscc}, ${tanim?.id ?? null}, ${tanim?.dara ?? 0}, ${tanim?.kapasiteAdet ?? null}, ${tanim?.kapasiteKg ?? null}) RETURNING id`;
+  await degisiklikKaydet(tx, yetki, { firmaId, islem: 'ekle', tablo: 'uretim_tasiyici', kayitId: t.id, sonraki: { fisId, sscc, tanimId: tanim?.id ?? null } });
+  return t.id as string;
+}
+
 async function kayitEkle(tx: TxSql, yetki: Yetki, firmaId: string, id: string, g: z.infer<typeof kayitGirdisi>) {
   const f = await fisGetir(tx, firmaId, id, true);
   if (f.durum === 'planlandi') await tx`UPDATE erp.uretim_fis SET durum = 'uretimde', baslama_zamani = now(), guncelleme_zamani = now() WHERE id = ${id}`;
   else if (f.durum !== 'uretimde') throw new IsHatasi(409, 'gecersiz_durum', 'Yalnızca planlanan ya da üretimdeki fişe üretim kaydı girilir.');
-  let tasiyiciId = g.tasiyiciId ?? null;
-  if (tasiyiciId) {
-    const [t] = await tx`SELECT kapali FROM erp.uretim_tasiyici WHERE id = ${tasiyiciId} AND fis_id = ${id}`;
-    if (!t) throw bulunamadi('Taşıyıcı');
-    if (t.kapali) throw new IsHatasi(409, 'gecersiz_durum', 'Taşıyıcı kapatılmış; yeni taşıyıcı açın.');
-  } else {
-    const [t] = await tx`SELECT id FROM erp.uretim_tasiyici WHERE fis_id = ${id} AND NOT kapali ORDER BY sira DESC LIMIT 1`;
-    tasiyiciId = t?.id ?? null;
-  }
-  if (f.tasiyiciZorunlu && !tasiyiciId) throw new IsHatasi(409, 'tasiyici_gerekli', 'Bu reçetede taşıyıcı zorunlu: önce taşıyıcı (palet) açın.');
   const ayar = await uretimAyari(tx, firmaId);
+  const carpan = kgCarpani(f.birim);
+  const kg = carpan ? g.miktar * carpan : undefined;
+  let secili: TasiyiciDurumu | undefined;
+  if (g.tasiyiciId) {
+    secili = await tasiyiciDurumu(tx, id, g.tasiyiciId);
+    if (!secili) throw bulunamadi('Taşıyıcı');
+    if (secili.kapali) throw new IsHatasi(409, 'gecersiz_durum', 'Taşıyıcı kapatılmış; yeni taşıyıcı açın.');
+    const h = tasiyiciSigmaHatasi(secili, secili, { adet: g.adet, kg: kg != null ? kg * g.adet : undefined });
+    if (h) throw new IsHatasi(409, 'tasiyici_dolu', h);
+  }
+  if (f.tasiyiciZorunlu && g.tasiyicisiz) throw new IsHatasi(409, 'tasiyici_gerekli', 'Bu reçetede taşıyıcı zorunlu.');
   const [{ son }] = await tx`SELECT coalesce(max(sira), 0) AS son FROM erp.uretim_kayit WHERE fis_id = ${id}`;
   const eklenen = [];
   for (let i = 1; i <= g.adet; i++) {
     const sira = son + i;
     const seriNo = seriNoUret(f.lotNo, sira);
     const etiket = etiketYap(f, { seriNo, miktar: g.miktar }, ayar);
+    // Taşıyıcı: seçilen; yoksa sığan son açık taşıyıcı; o da yoksa reçetenin taşıyıcı tanımıyla yenisi açılır.
+    let tasiyiciId: string | null = null;
+    if (secili) tasiyiciId = secili.id;
+    else if (!g.tasiyicisiz) {
+      const acik = await tx<TasiyiciDurumu[]>`${tx.unsafe(TASIYICI_DURUM)} WHERE t.fis_id = ${id} AND NOT t.kapali ORDER BY t.sira DESC`;
+      let t = acik.find((x) => !tasiyiciSigmaHatasi(x, x, { adet: 1, kg }));
+      if (!t && (f.tasiyiciTanimId || f.tasiyiciZorunlu) && ayar.gs1FirmaOneki) {
+        await tasiyiciAc(tx, yetki, firmaId, id, ayar, f.tasiyiciTanimId ?? undefined);
+        [t] = await tx<TasiyiciDurumu[]>`${tx.unsafe(TASIYICI_DURUM)} WHERE t.fis_id = ${id} AND NOT t.kapali ORDER BY t.sira DESC LIMIT 1`;
+      }
+      tasiyiciId = t?.id ?? null;
+    }
+    if (f.tasiyiciZorunlu && !tasiyiciId) throw new IsHatasi(409, 'tasiyici_gerekli', 'Bu reçetede taşıyıcı zorunlu: önce taşıyıcı (palet) açın.');
     const [k] = await tx`INSERT INTO erp.uretim_kayit (firma_id, fis_id, sira, seri_no, miktar, dara, tasiyici_id, personel, karekod, olusturan)
       VALUES (${firmaId}, ${id}, ${sira}, ${seriNo}, ${g.miktar}, ${g.dara ?? 0}, ${tasiyiciId}, ${g.personel ?? f.personel ?? null}, ${etiket.icerik}, ${yetki.kullaniciId})
       RETURNING id, sira, seri_no AS "seriNo", miktar::float8 AS miktar`;
     eklenen.push({ ...(k as { id: string; sira: number; seriNo: string; miktar: number }), etiket });
+    if (tasiyiciId) await doluysaKapat(tx, id, tasiyiciId);
   }
   await degisiklikKaydet(tx, yetki, { firmaId, islem: 'ekle', tablo: 'uretim_kayit', kayitId: eklenen[0].id,
     sonraki: { fisId: id, no: f.no, adet: g.adet, miktar: g.miktar, seriler: eklenen.map((k) => k.seriNo) }, olay: 'UretimKaydiOlustu' });
@@ -409,14 +486,15 @@ export async function uretimRotalari(app: FastifyInstance): Promise<void> {
     const r = await app.baglamla(istek, async (tx) => {
       await urunKontrol(tx, g.urunId);
       for (const d of [g.depoId, g.tuketimDepoId]) if (d) await depoDenetle(tx, firmaId, d);
+      if (g.tasiyiciTanimId) await tanimDenetle(tx, firmaId, g.tasiyiciTanimId);
       const h = receteHatasi(g, await receteAgaci(tx, firmaId));
       if (h) throw new IsHatasi(400, 'gecersiz_girdi', h);
       const [var_] = await tx`SELECT 1 FROM erp.uretim_recete WHERE firma_id = ${firmaId} AND kod = ${g.kod}`;
       if (var_) throw new IsHatasi(409, 'cakisma', `${g.kod} kodlu reçete zaten var.`);
       const [x] = await tx`INSERT INTO erp.uretim_recete (firma_id, kod, ad, urun_id, miktar, depo_id, tuketim_depo_id, uretim_grubu, birim_isletme_gideri,
-          raf_omru_gun, kg_bazli, tasiyici_zorunlu, qr_olustur, satilamaz, sablon, aktif, aciklama, olusturan)
+          raf_omru_gun, kg_bazli, tasiyici_zorunlu, qr_olustur, satilamaz, sablon, aktif, aciklama, tasiyici_tanim_id, olusturan)
         VALUES (${firmaId}, ${g.kod}, ${g.ad}, ${g.urunId}, ${g.miktar}, ${g.depoId ?? null}, ${g.tuketimDepoId ?? null}, ${g.uretimGrubu ?? null}, ${g.birimIsletmeGideri},
-          ${g.rafOmruGun ?? null}, ${g.kgBazli}, ${g.tasiyiciZorunlu}, ${g.qrOlustur}, ${g.satilamaz}, ${g.sablon}, ${g.aktif}, ${g.aciklama ?? null}, ${yetki.kullaniciId})
+          ${g.rafOmruGun ?? null}, ${g.kgBazli}, ${g.tasiyiciZorunlu}, ${g.qrOlustur}, ${g.satilamaz}, ${g.sablon}, ${g.aktif}, ${g.aciklama ?? null}, ${g.tasiyiciTanimId ?? null}, ${yetki.kullaniciId})
         RETURNING id`;
       await receteYaz(tx, firmaId, x.id, g.satirlar);
       await degisiklikKaydet(tx, yetki, { firmaId, islem: 'ekle', tablo: 'uretim_recete', kayitId: x.id, sonraki: g });
@@ -431,6 +509,7 @@ export async function uretimRotalari(app: FastifyInstance): Promise<void> {
       const once = await receteOku(tx, firmaId, id);
       await urunKontrol(tx, g.urunId);
       for (const d of [g.depoId, g.tuketimDepoId]) if (d) await depoDenetle(tx, firmaId, d);
+      if (g.tasiyiciTanimId) await tanimDenetle(tx, firmaId, g.tasiyiciTanimId);
       const h = receteHatasi(g, await receteAgaci(tx, firmaId, id));
       if (h) throw new IsHatasi(400, 'gecersiz_girdi', h);
       if (once.fisSayisi > 0 && g.urunId !== once.urunId) throw new IsHatasi(409, 'gecersiz_durum', 'Üretim fişi olan reçetenin mamulü değiştirilemez; yeni reçete açın.');
@@ -439,7 +518,8 @@ export async function uretimRotalari(app: FastifyInstance): Promise<void> {
       await tx`UPDATE erp.uretim_recete SET kod = ${g.kod}, ad = ${g.ad}, urun_id = ${g.urunId}, miktar = ${g.miktar}, depo_id = ${g.depoId ?? null},
           tuketim_depo_id = ${g.tuketimDepoId ?? null}, uretim_grubu = ${g.uretimGrubu ?? null}, birim_isletme_gideri = ${g.birimIsletmeGideri},
           raf_omru_gun = ${g.rafOmruGun ?? null}, kg_bazli = ${g.kgBazli}, tasiyici_zorunlu = ${g.tasiyiciZorunlu}, qr_olustur = ${g.qrOlustur},
-          satilamaz = ${g.satilamaz}, sablon = ${g.sablon}, aktif = ${g.aktif}, aciklama = ${g.aciklama ?? null}, guncelleme_zamani = now()
+          satilamaz = ${g.satilamaz}, sablon = ${g.sablon}, aktif = ${g.aktif}, aciklama = ${g.aciklama ?? null}, tasiyici_tanim_id = ${g.tasiyiciTanimId ?? null},
+          guncelleme_zamani = now()
         WHERE id = ${id}`;
       await receteYaz(tx, firmaId, id, g.satirlar);
       await degisiklikKaydet(tx, yetki, { firmaId, islem: 'guncelle', tablo: 'uretim_recete', kayitId: id, onceki: once, sonraki: g });
@@ -507,7 +587,7 @@ export async function uretimRotalari(app: FastifyInstance): Promise<void> {
       await degisiklikKaydet(tx, yetki, { firmaId, islem: 'ekle', tablo: 'uretim_fis', kayitId: f.id, sonraki: { no, receteId: r.id, planlananMiktar: g.planlananMiktar, lotNo }, olay: 'UretimFisiOlustu' });
       let uyarilar: string[] = [];
       if (g.tamamla) {
-        if (r.qrOlustur) await kayitEkle(tx, yetki, firmaId, f.id, { miktar: g.planlananMiktar, adet: 1, personel: g.personel });
+        if (r.qrOlustur) await kayitEkle(tx, yetki, firmaId, f.id, { miktar: g.planlananMiktar, adet: 1, personel: g.personel, tasiyicisiz: false });
         uyarilar = await tamamla(tx, yetki, firmaId, f.id, { uretilen: r.qrOlustur ? undefined : g.planlananMiktar });
       } else if (g.baslat) {
         await tx`UPDATE erp.uretim_fis SET durum = 'uretimde', baslama_zamani = now() WHERE id = ${f.id}`;
@@ -579,6 +659,32 @@ export async function uretimRotalari(app: FastifyInstance): Promise<void> {
       return fisDetay(tx, firmaId, id);
     });
   });
+  /** Kaydı başka bir taşıyıcıya atar (ya da taşıyıcıdan çıkarır). */
+  app.put(`${P}/fisler/:id/kayitlar/:kayitId`, async (istek) => {
+    const { firmaId, id, yetki } = yaz(istek);
+    const { kayitId } = z.object({ kayitId: z.string().uuid() }).parse(istek.params);
+    const { tasiyiciId } = z.object({ tasiyiciId: z.string().uuid().nullable() }).parse(istek.body);
+    return app.baglamla(istek, async (tx) => {
+      const f = await fisGetir(tx, firmaId, id, true);
+      if (f.durum !== 'uretimde' && f.durum !== 'planlandi') throw new IsHatasi(409, 'gecersiz_durum', 'Tamamlanan fişin kaydı taşınamaz; önce üretimi geri alın.');
+      const [k] = await tx`SELECT id, miktar::float8 AS miktar, tasiyici_id AS "tasiyiciId" FROM erp.uretim_kayit WHERE id = ${kayitId} AND fis_id = ${id}`;
+      if (!k) throw bulunamadi('Üretim kaydı');
+      if (k.tasiyiciId === tasiyiciId) return fisDetay(tx, firmaId, id);
+      if (!tasiyiciId && f.tasiyiciZorunlu) throw new IsHatasi(409, 'tasiyici_gerekli', 'Bu reçetede taşıyıcı zorunlu.');
+      if (tasiyiciId) {
+        const t = await tasiyiciDurumu(tx, id, tasiyiciId);
+        if (!t) throw bulunamadi('Taşıyıcı');
+        if (t.kapali) throw new IsHatasi(409, 'gecersiz_durum', 'Kapalı taşıyıcıya kayıt eklenemez; önce taşıyıcıyı açın.');
+        const carpan = kgCarpani(f.birim);
+        const h = tasiyiciSigmaHatasi(t, t, { adet: 1, kg: carpan ? k.miktar * carpan : undefined });
+        if (h) throw new IsHatasi(409, 'tasiyici_dolu', h);
+      }
+      await tx`UPDATE erp.uretim_kayit SET tasiyici_id = ${tasiyiciId} WHERE id = ${kayitId}`;
+      if (tasiyiciId) await doluysaKapat(tx, id, tasiyiciId);
+      await degisiklikKaydet(tx, yetki, { firmaId, islem: 'guncelle', tablo: 'uretim_kayit', kayitId, onceki: { tasiyiciId: k.tasiyiciId }, sonraki: { tasiyiciId } });
+      return fisDetay(tx, firmaId, id);
+    });
+  });
   app.post(`${P}/fisler/:id/kayitlar/:kayitId/basim`, async (istek) => {
     const { firmaId, id } = yaz(istek);
     const { kayitId } = z.object({ kayitId: z.string().uuid() }).parse(istek.params);
@@ -594,14 +700,8 @@ export async function uretimRotalari(app: FastifyInstance): Promise<void> {
     const r = await app.baglamla(istek, async (tx) => {
       const f = await fisGetir(tx, firmaId, id, true);
       if (!['planlandi', 'uretimde'].includes(f.durum)) throw new IsHatasi(409, 'gecersiz_durum', 'Tamamlanan fişe taşıyıcı açılmaz.');
-      const ayar = await uretimAyari(tx, firmaId);
-      if (!ayar.gs1FirmaOneki) throw new IsHatasi(409, 'ayar_eksik', 'SSCC için Üretim ayarlarında GS1 firma ön ekini girin.');
-      const [a] = await tx`UPDATE erp.uretim_ayar SET sscc_sira = sscc_sira + 1 WHERE firma_id = ${firmaId} RETURNING sscc_sira::float8 AS s`;
-      const sscc = ssccOlustur(ayar.gs1FirmaOneki, a.s, ayar.ssccUzanti);
-      await tx`UPDATE erp.uretim_tasiyici SET kapali = true WHERE fis_id = ${id}`;
-      const [{ sira }] = await tx`SELECT coalesce(max(sira), 0) + 1 AS sira FROM erp.uretim_tasiyici WHERE fis_id = ${id}`;
-      const [t] = await tx`INSERT INTO erp.uretim_tasiyici (firma_id, fis_id, sira, sscc) VALUES (${firmaId}, ${id}, ${sira}, ${sscc}) RETURNING id`;
-      await degisiklikKaydet(tx, yetki, { firmaId, islem: 'ekle', tablo: 'uretim_tasiyici', kayitId: t.id, sonraki: { fisId: id, sscc } });
+      const { tanimId } = z.object({ tanimId: uuidOps }).parse(istek.body ?? {});
+      await tasiyiciAc(tx, yetki, firmaId, id, await uretimAyari(tx, firmaId), tanimId ?? f.tasiyiciTanimId ?? undefined);
       return fisDetay(tx, firmaId, id);
     });
     return yanit.code(201).send(r);
@@ -613,6 +713,68 @@ export async function uretimRotalari(app: FastifyInstance): Promise<void> {
       const [t] = await tx`UPDATE erp.uretim_tasiyici SET kapali = true WHERE id = ${tasiyiciId} AND fis_id = ${id} AND firma_id = ${firmaId} RETURNING id`;
       if (!t) throw bulunamadi('Taşıyıcı');
       return fisDetay(tx, firmaId, id);
+    });
+  });
+
+  app.post(`${P}/fisler/:id/tasiyicilar/:tasiyiciId/ac`, async (istek) => {
+    const { firmaId, id } = yaz(istek);
+    const { tasiyiciId } = z.object({ tasiyiciId: z.string().uuid() }).parse(istek.params);
+    return app.baglamla(istek, async (tx) => {
+      const f = await fisGetir(tx, firmaId, id, true);
+      if (!['planlandi', 'uretimde'].includes(f.durum)) throw new IsHatasi(409, 'gecersiz_durum', 'Tamamlanan fişin taşıyıcısı açılamaz.');
+      const [t] = await tx`UPDATE erp.uretim_tasiyici SET kapali = false WHERE id = ${tasiyiciId} AND fis_id = ${id} AND firma_id = ${firmaId} RETURNING id`;
+      if (!t) throw bulunamadi('Taşıyıcı');
+      return fisDetay(tx, firmaId, id);
+    });
+  });
+
+  // ------------------------------------------------------------ Taşıyıcı tanımları
+  app.get(`${P}/tasiyici-tanimlari`, async (istek) => {
+    const firmaId = oku(istek);
+    const { hepsi } = z.object({ hepsi: z.string().optional() }).parse(istek.query);
+    return app.baglamla(istek, (tx) => tx`SELECT ${tx.unsafe(TANIM_ALANLARI)} FROM erp.uretim_tasiyici_tanim t
+      WHERE t.firma_id = ${firmaId} ${hepsi ? tx`` : tx`AND t.aktif`} ORDER BY t.kod`);
+  });
+  const tanimOku = async (tx: TxSql, firmaId: string, id: string) => {
+    const [t] = await tx`SELECT ${tx.unsafe(TANIM_ALANLARI)} FROM erp.uretim_tasiyici_tanim t WHERE t.id = ${id} AND t.firma_id = ${firmaId}`;
+    if (!t) throw bulunamadi('Taşıyıcı tanımı');
+    return t;
+  };
+  app.post(`${P}/tasiyici-tanimlari`, async (istek, yanit) => {
+    const { firmaId, yetki } = yaz(istek);
+    const g = tanimGirdisi.parse(istek.body);
+    const r = await app.baglamla(istek, async (tx) => {
+      const [var_] = await tx`SELECT 1 FROM erp.uretim_tasiyici_tanim WHERE firma_id = ${firmaId} AND kod = ${g.kod}`;
+      if (var_) throw new IsHatasi(409, 'cakisma', `${g.kod} kodlu taşıyıcı zaten var.`);
+      const [x] = await tx`INSERT INTO erp.uretim_tasiyici_tanim (firma_id, kod, ad, tip, dara, kapasite_adet, kapasite_kg, aktif, aciklama)
+        VALUES (${firmaId}, ${g.kod}, ${g.ad}, ${g.tip}, ${g.dara}, ${g.kapasiteAdet ?? null}, ${g.kapasiteKg ?? null}, ${g.aktif}, ${g.aciklama ?? null}) RETURNING id`;
+      await degisiklikKaydet(tx, yetki, { firmaId, islem: 'ekle', tablo: 'uretim_tasiyici_tanim', kayitId: x.id, sonraki: g });
+      return tanimOku(tx, firmaId, x.id);
+    });
+    return yanit.code(201).send(r);
+  });
+  app.put(`${P}/tasiyici-tanimlari/:id`, async (istek) => {
+    const { firmaId, id, yetki } = yaz(istek);
+    const g = tanimGirdisi.parse(istek.body);
+    return app.baglamla(istek, async (tx) => {
+      const once = await tanimOku(tx, firmaId, id);
+      const [var_] = await tx`SELECT 1 FROM erp.uretim_tasiyici_tanim WHERE firma_id = ${firmaId} AND kod = ${g.kod} AND id <> ${id}`;
+      if (var_) throw new IsHatasi(409, 'cakisma', `${g.kod} kodlu taşıyıcı zaten var.`);
+      await tx`UPDATE erp.uretim_tasiyici_tanim SET kod = ${g.kod}, ad = ${g.ad}, tip = ${g.tip}, dara = ${g.dara}, kapasite_adet = ${g.kapasiteAdet ?? null},
+        kapasite_kg = ${g.kapasiteKg ?? null}, aktif = ${g.aktif}, aciklama = ${g.aciklama ?? null}, guncelleme_zamani = now() WHERE id = ${id}`;
+      await degisiklikKaydet(tx, yetki, { firmaId, islem: 'guncelle', tablo: 'uretim_tasiyici_tanim', kayitId: id, onceki: once, sonraki: g });
+      return tanimOku(tx, firmaId, id);
+    });
+  });
+  app.delete(`${P}/tasiyici-tanimlari/:id`, async (istek) => {
+    const { firmaId, id, yetki } = yaz(istek);
+    return app.baglamla(istek, async (tx) => {
+      const once = await tanimOku(tx, firmaId, id);
+      const [r] = await tx`SELECT count(*)::int AS n FROM erp.uretim_recete WHERE tasiyici_tanim_id = ${id}`;
+      if (once.kullanimSayisi > 0 || r.n > 0) throw new IsHatasi(409, 'kullaniliyor', 'Bu taşıyıcı tanımı kullanılmış ya da reçeteye bağlı; silinemez, pasife alın.');
+      await tx`DELETE FROM erp.uretim_tasiyici_tanim WHERE id = ${id}`;
+      await degisiklikKaydet(tx, yetki, { firmaId, islem: 'sil', tablo: 'uretim_tasiyici_tanim', kayitId: id, onceki: once });
+      return { silindi: true };
     });
   });
 
