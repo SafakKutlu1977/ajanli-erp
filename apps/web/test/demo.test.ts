@@ -156,7 +156,8 @@ describe('demo API', () => {
     // Stok kartı: grup fiyatı ağa tavsiye edilemez; aynı kademe iki kez girilemez
     const k = await api.urun('f-merkez', 'u1');
     expect(k.fiyatAyar).toMatchObject({ satisFiyati: 27, hedefKarlilik: 30 });
-    expect(k.maliyet?.ortalama).toBe(18.5);
+    // Ortalama maliyete örnek üretim fişinin (100 adet burger köftesi) üretim maliyeti de girer.
+    expect(k.maliyet?.ortalama).toBe(19.594);
     const { id: _i, sahipFirmaId: _s, duzenlenebilir: _d, tavsiyeFiyatlar: _t, dokumanlar: _k, maliyet: _m, ...g } = k;
     const girdi = { ...g, depolar: [], tedarikciler: [], alternatifler: [], bilesenler: [] } as never;
     const fiyatlar = k.fiyatlar.map((f) => (f.fiyatGrubuId ? { ...f, ortak: true } : f));
@@ -228,7 +229,7 @@ describe('demo API', () => {
     expect(d('depo')).toBe('tamam');
     expect(d('hesap-plani')).toBe('tamam');
     expect(d('acilis-stok')).toBe('kismi');
-    expect(a.find((x) => x.kod === 'acilis-stok')!.detay).toMatch(/^6 stoklu üründen 1 tanesinin stoğu sıfır$/);
+    expect(a.find((x) => x.kod === 'acilis-stok')!.detay).toMatch(/^11 stoklu üründen 2 tanesinin stoğu sıfır$/);
   });
   it('evraklar arka planda muhasebeleşir, mizan denk kalır', async () => {
     await api.giris('merkez@ornek.test', 'demo');

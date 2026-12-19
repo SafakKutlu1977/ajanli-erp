@@ -223,7 +223,7 @@ export function PartiListesi({ mod }: { mod: PartiModu }) {
 // ===================================================================== Stok hareket listesi
 const HAREKET_ADI: Record<string, string> = {
   acilis: 'Açılış', giris: 'Giriş', cikis: 'Çıkış', transfer: 'Transfer', sayim_fazlasi: 'Sayım fazlası', sayim_eksigi: 'Sayım eksiği',
-  fire: 'Fire', sevk: 'Satış sevki', kabul: 'Mal kabul',
+  fire: 'Fire', sevk: 'Satış sevki', kabul: 'Mal kabul', iade: 'İade', uretim_giris: 'Üretim girişi', uretim_cikis: 'Üretime çıkış',
 };
 const ayBasi = () => `${bugun().slice(0, 8)}01`;
 

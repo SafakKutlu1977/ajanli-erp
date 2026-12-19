@@ -253,7 +253,7 @@ export const HAZIR_RAPORLAR: { ad: string; tanim: RaporTanimi }[] = [
 
 /** Görünen değerler: hareket türü ve cari/belge türleri için Türkçe adlar. */
 export const ETIKETLER: Record<string, Record<string, string>> = {
-  tur: { acilis: 'Açılış', giris: 'Giriş', cikis: 'Çıkış', sayim_fazlasi: 'Sayım fazlası', sayim_eksigi: 'Sayım eksiği', fire: 'Fire', transfer: 'Transfer', sevk: 'Satış sevki', kabul: 'Mal kabul' },
+  tur: { acilis: 'Açılış', giris: 'Giriş', cikis: 'Çıkış', sayim_fazlasi: 'Sayım fazlası', sayim_eksigi: 'Sayım eksiği', fire: 'Fire', transfer: 'Transfer', sevk: 'Satış sevki', kabul: 'Mal kabul', uretim_giris: 'Üretim girişi', uretim_cikis: 'Üretime çıkış' },
   cariTuru: { musteri: 'Müşteri', tedarikci: 'Tedarikçi', her_ikisi: 'Müşteri ve tedarikçi' },
   belgeTuru: { acilis: 'Açılış', fatura: 'Fatura', tahsilat: 'Tahsilat', odeme: 'Ödeme', iade: 'İade', duzeltme: 'Düzeltme' },
 };

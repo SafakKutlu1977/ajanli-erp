@@ -9,7 +9,7 @@ import { z } from 'zod';
 import {
   BAGLANTI_ROLLERI, FINANS_EVRAK_TURLERI, HESAP_KODU_DESENI, HesapCozucu, MUH_FIS_TURLERI, VARSAYILAN_MUHASEBE_AYARI,
   cariHareketFisi, faturaFisi, finansFisi, fisHatasi, hesapKoduKarsilastir, mizanHesapla, muhFisNo, satirlariBirlestir,
-  standartHesapPlani, stokFisi, ustKod, bordroToplami, ikFisi, type BordroSonucu, type IkFisTuru,
+  standartHesapPlani, stokFisi, ustKod, bordroToplami, ikFisi, uretimFisi, type BordroSonucu, type IkFisTuru,
   type CariMuh, type FaturaMuh, type FinansEvrakTuru, type FisTaslagi, type MuhBaglanti, type MuhFisTuru, type MuhHesap, type MuhKaynakTuru,
   type MuhasebeAyari,
 } from '@erp/ortak';
@@ -22,7 +22,7 @@ const idParam = firmaParam.extend({ id: z.string().uuid() });
 const bos = (v: unknown) => (v === '' || v === null ? undefined : v);
 const tarihAlani = z.preprocess(bos, z.string().date().optional());
 const bugunIst = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' });
-const KAYNAK_TURLERI = ['fatura', 'finans', 'stok', 'cari', 'ik'] as const;
+const KAYNAK_TURLERI = ['fatura', 'finans', 'stok', 'cari', 'ik', 'uretim'] as const;
 
 // ------------------------------------------------------------------ Ortak yükleyiciler
 
@@ -101,6 +101,18 @@ async function kaynakTaslagi(tx: TxSql, firmaId: string, tur: MuhKaynakTuru, id:
       toplam: bordroToplami(satirlar.map((s) => s.sonuc as BordroSonucu)) }, c);
     return { ozet: { kaynakTur: tur, kaynakId: id, no: e.no, tarih: e.tarih, aciklama: taslak.aciklama, tutar: e.tutar }, taslak };
   }
+  if (tur === 'uretim') {
+    const [e] = await tx`SELECT f.id, f.no, f.tarih::text, f.uretilen_miktar::float8 AS uretilen, coalesce(f.gider_toplami, 0)::float8 AS gider,
+        coalesce(f.toplam_maliyet, 0)::float8 AS tutar, f.durum, row_to_json(x) AS urun
+      FROM erp.uretim_fis f JOIN LATERAL (SELECT ${tx.unsafe(URUN_MUH)} FROM erp.urun u WHERE u.id = f.urun_id) x ON true
+      WHERE f.id = ${id} AND f.firma_id = ${firmaId}`;
+    if (!e || e.durum !== 'tamamlandi') return undefined;
+    const satirlar = await tx`SELECT s.miktar::float8, coalesce(s.birim_maliyet, 0)::float8 AS "birimMaliyet", row_to_json(x) AS urun
+      FROM erp.uretim_fis_satir s JOIN LATERAL (SELECT ${tx.unsafe(URUN_MUH)} FROM erp.urun u WHERE u.id = s.urun_id) x ON true
+      WHERE s.fis_id = ${id} ORDER BY s.sira`;
+    const taslak = uretimFisi({ no: e.no, tarih: e.tarih, mamul: { urun: e.urun as never, miktar: e.uretilen }, tuketim: satirlar as never, gider: e.gider }, c);
+    return { ozet: { kaynakTur: tur, kaynakId: id, no: e.no, tarih: e.tarih, aciklama: taslak.aciklama, tutar: e.tutar }, taslak };
+  }
   const [h] = await tx`SELECT h.id, h.belge_turu AS "belgeTuru", h.belge_no AS "belgeNo", h.tarih::text, h.aciklama, h.borc::float8, h.alacak::float8,
       row_to_json(x) AS cari
     FROM erp.cari_hareket h JOIN LATERAL (SELECT ${tx.unsafe(CARI_MUH)} FROM erp.cari c WHERE c.id = h.cari_id) x ON true
@@ -177,6 +189,7 @@ async function bekleyenKaynaklar(tx: TxSql, firmaId: string, f: { tur?: MuhKayna
   if (!f.tur || f.tur === 'stok') r.push(...(await tx`SELECT 'stok' AS tur, id, tarih::text FROM erp.stok_evrak x WHERE firma_id = ${firmaId} AND tur <> 'transfer' AND ${yok('stok', 'x.id')} ${tarih('x.tarih')}`) as never[]);
   if (!f.tur || f.tur === 'cari') r.push(...(await tx`SELECT 'cari' AS tur, id, tarih::text FROM erp.cari_hareket x WHERE firma_id = ${firmaId} AND fatura_id IS NULL AND finans_evrak_id IS NULL AND ${yok('cari', 'x.id')} ${tarih('x.tarih')}`) as never[]);
   if (!f.tur || f.tur === 'ik') r.push(...(await tx`SELECT 'ik' AS tur, id, tarih::text FROM erp.ik_fis x WHERE firma_id = ${firmaId} AND ${yok('ik', 'x.id')} ${tarih('x.tarih')}`) as never[]);
+  if (!f.tur || f.tur === 'uretim') r.push(...(await tx`SELECT 'uretim' AS tur, id, tarih::text FROM erp.uretim_fis x WHERE firma_id = ${firmaId} AND durum = 'tamamlandi' AND ${yok('uretim', 'x.id')} ${tarih('x.tarih')}`) as never[]);
   return r.sort((a, b) => a.tarih.localeCompare(b.tarih));
 }
 

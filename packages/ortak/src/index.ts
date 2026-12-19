@@ -24,3 +24,4 @@ export * from './maliyetAnalizi.js';
 export * from './ik.js';
 export * from './wms.js';
 export * from './tms.js';
+export * from './uretim.js';

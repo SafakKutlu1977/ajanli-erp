@@ -1,6 +1,7 @@
 import { ApiHatasi, type Api } from './tipler';
 import { ikHttp } from './ikHttp';
 import { lojistikHttp } from './lojistikHttp';
+import { uretimHttp } from './uretimHttp';
 
 const ANAHTAR = 'erp.token';
 const oku = () => { try { return localStorage.getItem(ANAHTAR); } catch { return null; } };
@@ -40,6 +41,7 @@ export function httpApi(taban = ''): Api {
   return {
     ...ikHttp(istek, q),
     ...lojistikHttp(istek, q),
+    ...uretimHttp(istek, q),
     async giris(eposta, parola) {
       const r = await istek<{ token: string }>('POST', '/auth/giris', { eposta, parola });
       token = r.token; yaz(token);

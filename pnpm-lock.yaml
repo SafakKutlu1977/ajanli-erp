@@ -63,6 +63,9 @@ importers:
       '@erp/ortak':
         specifier: workspace:*
         version: link:../../packages/ortak
+      bwip-js:
+        specifier: ^4.11.4
+        version: 4.11.4
       papaparse:
         specifier: ^5.4.1
         version: 5.7.2
@@ -823,6 +826,10 @@ packages:
   browserslist@4.29.6:
     resolution: {integrity: sha512-CmVVIQ3RVc5HxYEc9X84GvxK/C8C1wH8TlKAiO7uTxF8PDwt7r8t9Qk3J9NkMOVzX5O/HbLv3yzxZg9HPrnI9w==}
     engines: {node: ^6 || ^7 || ^8 || ^9 || ^10 || ^11 || ^12 || >=13.7}
+    hasBin: true
+
+  bwip-js@4.11.4:
+    resolution: {integrity: sha512-FOXnOQkinxog8FwxdnPB+8k2wRqwPnqXwxX37KcXOtMNW+9CinOkGv9MtIoRC4HX/UyogT0/9lIp6FDm2DcquQ==}
     hasBin: true
 
   cac@6.7.14:
@@ -1847,6 +1854,8 @@ snapshots:
       electron-to-chromium: 1.5.508
       node-releases: 2.0.69
       update-browserslist-db: 1.4.0(browserslist@4.29.6)
+
+  bwip-js@4.11.4: {}
 
   cac@6.7.14: {}
 
